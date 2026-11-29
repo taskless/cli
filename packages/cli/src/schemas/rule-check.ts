@@ -123,6 +123,23 @@ const ruleResultSchema = z.object({
     .describe(
       "Things true about the rule that do not make it a failure, reported even on a pass. One notice per element, so a consumer can render each on its own; empty when there is nothing to say, never absent"
     ),
+  acknowledged: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .describe(
+            "The notice's stable id, as the rule names it under `metadata.taskless.acknowledge`"
+          ),
+        notice: z
+          .string()
+          .describe("The notice text that would have been printed"),
+      })
+    )
+    .default([])
+    .describe(
+      "Notices the rule acknowledged, and which are therefore NOT in `notices`. Only an ast-grep authoring-trap notice can be acknowledged, by listing its id under `metadata.taskless.acknowledge` in the rule file. ALWAYS PRESENT, empty when the rule acknowledged nothing or nothing it acknowledged fired. Read it to tell a notice the author silenced from one that was never raised"
+    ),
   findings: z
     .array(fixtureFindingSchema)
     .default([])

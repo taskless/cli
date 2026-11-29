@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { findSgTraps } from "../src/rules/sg-traps";
 
+/** The notices `validate` would print for a rule. */
+function trapNotices(rule: Record<string, unknown>): string[] {
+  return findSgTraps(rule).notices;
+}
+
 /** A TypeScript rule around the given `rule:` body. */
 function typescript(rule: unknown, language = "TypeScript") {
   return {
@@ -15,14 +20,14 @@ function typescript(rule: unknown, language = "TypeScript") {
 
 describe("$$$ beside a comma", () => {
   it("notices the trailing form in a plain pattern", () => {
-    const notices = findSgTraps(typescript({ pattern: "foo($A, $$$)" }));
+    const notices = trapNotices(typescript({ pattern: "foo($A, $$$)" }));
     expect(notices).toHaveLength(1);
     expect(notices[0]).toContain("foo($A, $$$)");
     expect(notices[0]).toContain("strictness: ast");
   });
 
   it("is silent when the pattern object already declares strictness: ast", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         pattern: {
           context: "foo($A, $$$)",
@@ -37,7 +42,7 @@ describe("$$$ beside a comma", () => {
   // The mirror case: the recipe says `strictness: ast` does not rescue it, so
   // declaring it must not silence the notice.
   it("notices the leading form even under strictness: ast", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         pattern: {
           context: "foo($$$REST, $LAST)",
@@ -54,7 +59,7 @@ describe("$$$ beside a comma", () => {
   // first would leave an author who fixes the leading form with no word of the
   // trailing one.
   it("notices both forms when one pattern holds both", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({ pattern: "foo($$$HEAD, $A, $$$TAIL)" })
     );
     expect(notices).toHaveLength(2);
@@ -65,11 +70,11 @@ describe("$$$ beside a comma", () => {
   });
 
   it("is silent for a standalone $$$", () => {
-    expect(findSgTraps(typescript({ pattern: "foo($$$)" }))).toEqual([]);
+    expect(trapNotices(typescript({ pattern: "foo($$$)" }))).toEqual([]);
   });
 
   it("finds a pattern nested inside a relation", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         kind: "expression_statement",
         has: { pattern: "foo($A, $$$)", stopBy: "end" },
@@ -82,7 +87,7 @@ describe("$$$ beside a comma", () => {
 
 describe("a sibling relation without stopBy", () => {
   it("notices follows with no stopBy", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({ kind: "number", follows: { kind: "number" } })
     );
     expect(notices).toHaveLength(1);
@@ -91,7 +96,7 @@ describe("a sibling relation without stopBy", () => {
   });
 
   it("notices precedes the same way", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({ kind: "number", precedes: { kind: "number" } })
     );
     expect(notices).toHaveLength(1);
@@ -100,7 +105,7 @@ describe("a sibling relation without stopBy", () => {
 
   it("is silent once stopBy is declared", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "number",
           follows: { kind: "number", stopBy: "end" },
@@ -112,7 +117,7 @@ describe("a sibling relation without stopBy", () => {
 
 describe("a descent relation without stopBy", () => {
   it("notices inside with no stopBy", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         kind: "call_expression",
         not: { inside: { kind: "try_statement" } },
@@ -126,7 +131,7 @@ describe("a descent relation without stopBy", () => {
   });
 
   it("notices has with no stopBy", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         kind: "template_string",
         has: { kind: "template_substitution" },
@@ -140,7 +145,7 @@ describe("a descent relation without stopBy", () => {
   });
 
   it("finds one nested under constraints and utils", () => {
-    const notices = findSgTraps({
+    const notices = trapNotices({
       ...typescript({ pattern: "$F()" }),
       constraints: { F: { kind: "identifier", inside: { kind: "program" } } },
       utils: { u: { kind: "identifier", has: { kind: "identifier" } } },
@@ -152,7 +157,7 @@ describe("a descent relation without stopBy", () => {
 
   it("is silent once stopBy is declared, end or neighbor", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "call_expression",
           not: { inside: { kind: "try_statement", stopBy: "end" } },
@@ -166,7 +171,7 @@ describe("a descent relation without stopBy", () => {
   // the author has already said how far to look.
   it("is silent when the relation names a field", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "variable_declarator",
           has: { field: "name", kind: "identifier" },
@@ -174,7 +179,7 @@ describe("a descent relation without stopBy", () => {
       )
     ).toEqual([]);
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "statement_block",
           inside: { field: "body", kind: "function_declaration" },
@@ -191,21 +196,21 @@ describe("an awaited generic call hides its callee", () => {
   };
 
   it("notices a callee regex under TypeScript", () => {
-    const notices = findSgTraps(typescript(plain));
+    const notices = trapNotices(typescript(plain));
     expect(notices).toHaveLength(1);
     expect(notices[0]).toContain("await_expression");
   });
 
   it("notices it under Tsx", () => {
-    expect(findSgTraps(typescript(plain, "Tsx"))).toHaveLength(1);
+    expect(trapNotices(typescript(plain, "Tsx"))).toHaveLength(1);
   });
 
   it("is silent under any other language", () => {
-    expect(findSgTraps(typescript(plain, "JavaScript"))).toEqual([]);
+    expect(trapNotices(typescript(plain, "JavaScript"))).toEqual([]);
   });
 
   it("notices a method callee", () => {
-    const notices = findSgTraps(
+    const notices = trapNotices(
       typescript({
         kind: "call_expression",
         has: {
@@ -226,7 +231,7 @@ describe("an awaited generic call hides its callee", () => {
   // flagged the recipe's own fix would teach authors to ignore it.
   it("is silent for the recipe's function workaround", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "call_expression",
           has: {
@@ -246,7 +251,7 @@ describe("an awaited generic call hides its callee", () => {
 
   it("is silent for the recipe's method workaround", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "call_expression",
           has: {
@@ -281,7 +286,7 @@ describe("an awaited generic call hides its callee", () => {
 
   it("is silent when the callee is matched without a regex", () => {
     expect(
-      findSgTraps(
+      trapNotices(
         typescript({
           kind: "call_expression",
           has: { field: "function", pattern: "rpc" },
@@ -293,6 +298,111 @@ describe("an awaited generic call hides its callee", () => {
 
 describe("a rule with none of the traps", () => {
   it("carries no notices", () => {
-    expect(findSgTraps(typescript({ pattern: "eval($ARG)" }))).toEqual([]);
+    expect(trapNotices(typescript({ pattern: "eval($ARG)" }))).toEqual([]);
+  });
+});
+
+/** A TypeScript rule that acknowledges `acknowledge` in its metadata. */
+function acknowledging(rule: unknown, acknowledge: unknown) {
+  return {
+    ...typescript(rule),
+    metadata: { taskless: { acknowledge } },
+  };
+}
+
+describe("acknowledging a trap", () => {
+  /** The issue's reproduction: a member callee never called with type arguments. */
+  const updateMany = {
+    kind: "call_expression",
+    has: {
+      field: "function",
+      kind: "member_expression",
+      regex: String.raw`\.updateMany$`,
+    },
+  };
+
+  it("still notices the callee without an acknowledgement", () => {
+    const report = findSgTraps(typescript(updateMany));
+    expect(report.notices).toHaveLength(1);
+    expect(report.notices[0]).toContain("await_expression");
+    expect(report.notices[0]).toContain("metadata.taskless.acknowledge");
+    expect(report.acknowledged).toEqual([]);
+  });
+
+  it("moves an acknowledged notice out of the printed list", () => {
+    const report = findSgTraps(
+      acknowledging(updateMany, ["awaited-generic-callee"])
+    );
+    expect(report.notices).toEqual([]);
+    expect(report.acknowledged).toHaveLength(1);
+    expect(report.acknowledged[0]?.id).toBe("awaited-generic-callee");
+    expect(report.acknowledged[0]?.notice).toContain("await_expression");
+  });
+
+  it("leaves another trap on the same rule audible", () => {
+    const report = findSgTraps(
+      acknowledging({ ...updateMany, follows: { kind: "number" } }, [
+        "awaited-generic-callee",
+      ])
+    );
+    expect(report.notices).toHaveLength(1);
+    expect(report.notices[0]).toContain("follows");
+    expect(report.acknowledged.map((trap) => trap.id)).toEqual([
+      "awaited-generic-callee",
+    ]);
+  });
+
+  it("keeps the two $$$ forms apart", () => {
+    const report = findSgTraps(
+      acknowledging({ pattern: "foo($$$HEAD, $A, $$$TAIL)" }, [
+        "comma-before-ellipsis",
+      ])
+    );
+    expect(report.notices).toHaveLength(1);
+    expect(report.notices[0]).toContain("before a `,`");
+    expect(report.acknowledged.map((trap) => trap.id)).toEqual([
+      "comma-before-ellipsis",
+    ]);
+  });
+
+  it("keeps the sibling and descent stopBy traps apart", () => {
+    const report = findSgTraps(
+      acknowledging(
+        {
+          kind: "number",
+          follows: { kind: "number" },
+          inside: { kind: "array" },
+        },
+        ["descent-without-stopby"]
+      )
+    );
+    expect(report.notices).toHaveLength(1);
+    expect(report.notices[0]).toContain("follows");
+  });
+
+  it("notices an id no trap carries, naming the known ids", () => {
+    const report = findSgTraps(acknowledging(updateMany, ["missing-stopby"]));
+    expect(report.acknowledged).toEqual([]);
+    expect(report.notices).toHaveLength(2);
+    expect(report.notices[1]).toContain("`missing-stopby`");
+    expect(report.notices[1]).toContain("`awaited-generic-callee`");
+  });
+
+  it("notices an acknowledgement that is not a list of strings", () => {
+    const report = findSgTraps(
+      acknowledging(updateMany, "awaited-generic-callee")
+    );
+    expect(report.acknowledged).toEqual([]);
+    expect(report.notices).toHaveLength(2);
+    expect(report.notices[1]).toContain("must be a list");
+  });
+
+  it("ignores metadata that says nothing about Taskless", () => {
+    const report = findSgTraps({
+      ...typescript(updateMany),
+      metadata: { owner: "payments" },
+    });
+    expect(report.notices).toHaveLength(1);
+    expect(report.acknowledged).toEqual([]);
   });
 });

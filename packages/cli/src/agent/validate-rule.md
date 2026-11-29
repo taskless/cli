@@ -1,4 +1,4 @@
-# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v12)
+# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v13)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -100,6 +100,15 @@ Both commands answer in the same shape, one entry per rule:
   `%(RECIPE_FETCH)screate-sg-rule --section quirks`,
   `%(RECIPE_FETCH)screate-sg-rule --section pattern-quirks` and
   `%(RECIPE_FETCH)screate-sg-rule --section relational-quirks`.
+- A trap notice repeats on every run until the rule changes. If you
+  have checked that a trap cannot bite the rule, list its id under
+  `metadata.taskless.acknowledge` in the rule file and it stops; the
+  ids are under "Acknowledging a notice" in the `quirks` section. Do
+  not acknowledge a trap to quiet a rule you have not checked.
+  `acknowledged` lists each notice a rule silenced this way, with the
+  id and the text it would have printed, so a quiet rule can be told
+  from one that never drew the notice. It is always present, empty
+  when nothing was acknowledged.
 
 A green Vale `verify` also assumes Vale read every fixture. A fixture
 whose front matter Vale cannot parse is excluded from the run and

@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v18)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v19)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -261,6 +261,39 @@ sometimes what the author meant. Read it and decide.
 | `has` or `inside` without `stopBy`             | silent                  | as a notice                 |
 | a `not` containing a bare metavariable         | silent                  | no                          |
 
+### Acknowledging a notice
+
+A notice repeats on every `validate` run until the rule changes. Once
+you have checked that a trap cannot bite this rule, say so in the rule
+file and the notice stops:
+
+```yaml
+metadata:
+  taskless:
+    acknowledge: [awaited-generic-callee]
+```
+
+| notice id                | trap                                                    | say it in the rule instead          |
+|--------------------------|---------------------------------------------------------|-------------------------------------|
+| `ellipsis-before-comma`  | `$$$` before a `,` (`foo($$$A, $B)`)                    | none                                |
+| `comma-before-ellipsis`  | `,` before `$$$` (`foo($A, $$$)`)                       | `strictness: ast` on the pattern    |
+| `sibling-without-stopby` | `follows` or `precedes` without `stopBy`                | `stopBy: neighbor`                  |
+| `descent-without-stopby` | `has` or `inside` without `stopBy` or `field`           | `stopBy: neighbor`                  |
+| `awaited-generic-callee` | a callee `regex` with no `await_expression` branch      | none                                |
+
+Where the last column names a spelling, prefer it: it states what the
+relation does, and the notice goes away on its own. Acknowledge only
+the traps that have no such spelling, and only after checking the
+codebase. For `awaited-generic-callee`, that means confirming this
+callee is never called as `await f<T>(...)`; a method such as
+`await api.get<Foo>()` is a member callee and is affected too.
+
+An acknowledgement covers every notice with that id on the rule and
+nothing else, so a second trap on the same rule still reports. An id
+that is not in the table draws a notice of its own. `validate --json`
+lists what was silenced under each rule's `acknowledged`, so a quiet
+rule can be told from one that never drew the notice.
+
 ### Every `regex`, at any depth, needs a `kind`
 
 This one is a Taskless rule, wider than ast-grep's own check. ast-grep
@@ -478,6 +511,11 @@ both branches test that instead:
 Add a `unary_expression` branch the same way if `!`, `void` or
 `typeof` matter. The wrapped match spans the `await` too, so a `fix:`
 on this rule rewrites it along with the call.
+
+`validate` notices this shape whether or not the codebase ever awaits
+the callee with type arguments. If it never does (a Prisma
+`updateMany`, a logger), acknowledge `awaited-generic-callee`; see
+"Acknowledging a notice" under [Quirks](#quirks).
 
 <!-- on-demand -->
 ## Relational quirks
