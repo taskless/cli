@@ -25,4 +25,11 @@ describe("the check recipe", () => {
     expect(summary).toBeGreaterThan(-1);
     expect(rule).toBeGreaterThan(summary);
   });
+
+  it("lists RULE_NOT_FOUND for an unknown --rule id", () => {
+    const errors = check.slice(check.indexOf("## Errors"));
+    expect(errors).toContain(
+      "| `RULE_NOT_FOUND` | a `--rule` id names no rule"
+    );
+  });
 });
