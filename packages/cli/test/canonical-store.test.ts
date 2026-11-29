@@ -101,6 +101,17 @@ describe("buildSkillStub", () => {
     expect(content).toContain(`\`${PROD_INVOCATION} init\``);
   });
 
+  it("says any launcher works in place of npx", () => {
+    // taskless/cli#717: a harness that denies npx left the agent at a command
+    // it could not run, with nothing saying pnpm dlx would do.
+    const { content } = parseFrontmatter(
+      buildSkillStub({ name: "taskless", description: "d" })
+    );
+    expect(content).toContain(
+      "to restore it, then read it. Use the same launcher you installed Taskless with: `pnpm dlx`, `yarn dlx` and `bunx` work in place of `npx`.\n"
+    );
+  });
+
   it("embeds nothing that varies per release", () => {
     const stub = buildSkillStub({ name: "taskless", description: "d" });
     // The stub lives outside `.taskless`, so its bytes must not move when only
@@ -218,6 +229,18 @@ describe("stubPredatesRecovery", () => {
       "",
     ].join("\n");
     expect(stubPredatesRecovery(legacyStub)).toBe(true);
+  });
+
+  it("returns true once for a stub with the one-sentence recovery line", () => {
+    const current = buildSkillStub({ name: "taskless", description: "d" });
+    const oneSentence = current.replace(
+      / Use the same launcher you installed Taskless with:[^\n]*/,
+      ""
+    );
+    expect(oneSentence).not.toBe(current);
+    expect(stubPredatesRecovery(oneSentence)).toBe(true);
+    // The rewrite produces `current`, which is then left alone.
+    expect(stubPredatesRecovery(current)).toBe(false);
   });
 });
 
