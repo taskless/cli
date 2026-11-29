@@ -27,6 +27,17 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+# One run per pull request: a new push cancels the run for the head it replaced,
+# so superseded commits stop holding runners. The group keys on the PR NUMBER,
+# which survives a force-push (the head SHA and branch tip do not). A push to
+# `main` keys on its own SHA and is never cancelled: every `main` commit gets a
+# full `Validate`, because `release-cli-nightly.yml` publishes from that verdict.
+# A shared group on `main` would also be wrong without cancellation, since a
+# group holds at most one PENDING run and silently drops the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

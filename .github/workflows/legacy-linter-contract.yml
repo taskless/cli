@@ -17,6 +17,12 @@ on:
       - ".github/workflows/legacy-linter-contract.yml"
   workflow_dispatch:
 
+# One run per pull request; a new push cancels the superseded one. Keyed on the
+# PR number so a force-push still cancels. See the note in `validate.yml`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
