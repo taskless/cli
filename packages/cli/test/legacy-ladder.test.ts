@@ -223,18 +223,40 @@ describe("the per-tool legacy recipes", () => {
     );
   });
 
+  it("has golangci-lint check its catch-alls in the config's own version", () => {
+    const golangci = tool("golangci-lint");
+    const catchAll = golangci.indexOf(
+      "**Always check the catch-all linters first.**"
+    );
+    expect(catchAll).toBeGreaterThan(-1);
+    expect(catchAll).toBeLessThan(
+      golangci.indexOf("**Otherwise, find a bundled linter.**")
+    );
+    expect(golangci).toContain("`forbidigo`");
+    expect(golangci).toContain("`depguard`");
+    expect(golangci).toContain("`golangci-lint help linters`");
+    expect(golangci).toContain("`linters.settings.<linter>`");
+    expect(golangci).toContain("`linters-settings.<linter>`");
+    expect(golangci).toContain("Do not write a `ruleguard` rule");
+  });
+
   it("sends flake8 straight to banned-modules with no discovery step", () => {
     const flake8 = tool("flake8");
     expect(flake8).toContain("**Use `banned-modules`.**");
     expect(flake8).not.toContain("--list");
   });
 
-  it.each(["ruff", "eslint", "biome", "oxlint", "pylint", "flake8"])(
-    "has the %s recipe say Taskless does not run the linter",
-    (name) => {
-      expect(tool(name)).toMatch(/check` does NOT run /);
-    }
-  );
+  it.each([
+    "ruff",
+    "eslint",
+    "biome",
+    "oxlint",
+    "pylint",
+    "flake8",
+    "golangci-lint",
+  ])("has the %s recipe say Taskless does not run the linter", (name) => {
+    expect(tool(name)).toMatch(/check` does NOT run /);
+  });
 });
 
 describe("the custom-rule threshold", () => {
