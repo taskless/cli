@@ -397,6 +397,20 @@ describe("acknowledging a trap", () => {
     expect(report.notices[1]).toContain("must be a list");
   });
 
+  it.each([
+    ["a list", ["awaited-generic-callee"]],
+    ["a string", "awaited-generic-callee"],
+    ["an object with no acknowledge", { acknowledges: ["x"] }],
+  ])("notices a taskless block that is %s", (_label, taskless) => {
+    const report = findSgTraps({
+      ...typescript(updateMany),
+      metadata: { taskless },
+    });
+    expect(report.acknowledged).toEqual([]);
+    expect(report.notices).toHaveLength(2);
+    expect(report.notices[1]).toContain("holds no `acknowledge` list");
+  });
+
   it("ignores metadata that says nothing about Taskless", () => {
     const report = findSgTraps({
       ...typescript(updateMany),

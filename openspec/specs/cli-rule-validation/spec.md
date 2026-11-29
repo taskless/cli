@@ -589,7 +589,7 @@ An `sg` rule SHALL be able to acknowledge a trap by listing its id in the rule f
 
 Under `--json`, every per-rule result SHALL carry an `acknowledged` array, empty rather than absent, with one entry per silenced notice giving its `id` and the `notice` text that would have been printed.
 
-An acknowledgement that names an id no trap carries, or a `metadata.taskless.acknowledge` that is not a list of strings, SHALL draw a notice naming the known ids. It SHALL NOT fail the rule.
+An acknowledgement that names an id no trap carries, a `metadata.taskless.acknowledge` that is not a list of strings, or a `metadata.taskless` that holds no `acknowledge` list, SHALL draw a notice naming the known ids. It SHALL NOT fail the rule.
 
 #### Scenario: An acknowledged awaited-generic notice is silent
 

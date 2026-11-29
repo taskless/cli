@@ -99,19 +99,31 @@ export interface SgTrapReport {
  * acknowledgement keyed on it would stop matching silently.
  *
  * A malformed list or an unknown id is a notice rather than an error, like the
- * traps themselves: the rule still runs, and the author decides.
+ * traps themselves: the rule still runs, and the author decides. So is a
+ * `taskless` block that holds no `acknowledge` list, such as the id placed one
+ * level too high: an acknowledgement that does nothing must say so, or the
+ * author reads the repeating notice as a bug rather than a typo.
  */
 function readAcknowledgements(rule: Record<string, unknown>): {
   ids: Set<string>;
   notices: string[];
 } {
   const ids = new Set<string>();
-  const taskless = field(field(rule, "metadata"), "taskless");
-  if (taskless === undefined || !("acknowledge" in taskless)) {
+  const known = SG_TRAP_IDS.map((id) => `\`${id}\``).join(", ");
+  const metadata = field(rule, "metadata");
+  if (metadata === undefined || !("taskless" in metadata)) {
     return { ids, notices: [] };
   }
+  const taskless = field(metadata, "taskless");
+  if (taskless === undefined || !("acknowledge" in taskless)) {
+    return {
+      ids,
+      notices: [
+        `metadata.taskless holds no \`acknowledge\` list, so it acknowledges nothing. Write \`metadata: { taskless: { acknowledge: [<id>] } }\`. Known ids: ${known}.`,
+      ],
+    };
+  }
   const list = taskless.acknowledge;
-  const known = SG_TRAP_IDS.map((id) => `\`${id}\``).join(", ");
   if (!Array.isArray(list) || list.some((item) => typeof item !== "string")) {
     return {
       ids,
