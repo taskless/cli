@@ -223,6 +223,19 @@ describe("taskless init (the batch install)", () => {
     expect(stdout).not.toMatch(/@taskless\/cli@latest onboard/);
   });
 
+  it("does not point at the wizard when it could not have run", async () => {
+    // A spawned CLI is never on a TTY, so this is the agent and script case:
+    // the wizard hint is for a person at a terminal only.
+    const { stdout } = await execFileAsync("node", [
+      binPath,
+      "init",
+      "-d",
+      cwd,
+    ]);
+
+    expect(stdout).not.toContain("with no arguments");
+  });
+
   it("prints the same skill-only trailer when no commands were installed", async () => {
     // .agents/ fallback receives no commands; the trailer is the same.
     const { stdout } = await execFileAsync("node", [

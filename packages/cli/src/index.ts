@@ -33,7 +33,11 @@ import {
   joinDirectoryValues,
   splitRawArguments,
 } from "./util/argv";
-import { shouldLaunchWizard } from "./util/interactive";
+import {
+  nonInteractivePreamble,
+  shouldLaunchWizard,
+  wizardBlocker,
+} from "./util/interactive";
 import { showResolvedUsage } from "./util/help";
 import { getCliPrefix } from "./util/package-manager";
 import { CLIError } from "./util/cli-error";
@@ -141,13 +145,12 @@ const main = defineCommand({
     // prompts, and it calls the wizard rather than `init`. The guard carries
     // the `CI` check `init` used to apply, since a pseudo-terminal in CI is
     // still nobody to answer a prompt.
-    if (
-      shouldLaunchWizard({
-        stdoutIsTTY: process.stdout.isTTY,
-        stdinIsTTY: process.stdin.isTTY,
-        ci: process.env.CI,
-      })
-    ) {
+    const context = {
+      stdoutIsTTY: process.stdout.isTTY,
+      stdinIsTTY: process.stdin.isTTY,
+      ci: process.env.CI,
+    };
+    if (shouldLaunchWizard(context)) {
       const result = await runWizard({ cwd: resolveCwd(rawArgs) });
       if (result.status === "cancelled") {
         process.exitCode = 1;
@@ -164,10 +167,12 @@ const main = defineCommand({
         ? launcher
         : prefix;
     console.error(
-      "Taskless CLI — non-interactive context detected.\n" +
-        "  For interactive install, run from a terminal.\n" +
-        `  For scripted install, run \`${prefix} init\`.\n` +
-        `  For agent recipes, run \`${recipes} agent\` (no args) for the topic index.\n`
+      nonInteractivePreamble({
+        blocker: wizardBlocker(context) ?? "no-tty",
+        ci: context.ci,
+        prefix,
+        recipes,
+      })
     );
     // Forward the parent's rawArgs (e.g. `-d <path>`) so the agent command
     // doesn't mis-parse them as positional topic names.
