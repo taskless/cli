@@ -111,6 +111,17 @@ describe("cli", () => {
       }
     );
 
+    it("says CI is why a bare run skipped the wizard", async () => {
+      const { stderr } = await execFileAsync(
+        "node",
+        [binPath, "-d", temporaryDirectory],
+        { env: { ...process.env, CI: "true" } }
+      );
+      expect(stderr).toContain("non-interactive context detected");
+      expect(stderr).toContain("`CI=true`");
+      expect(stderr).not.toContain("run from a terminal");
+    });
+
     it("sends recipes to the project launcher when the project has one", async () => {
       await mkdir(join(temporaryDirectory, ".taskless", "bin"), {
         recursive: true,

@@ -67,6 +67,7 @@ import {
 } from "../rules/reconcile-status";
 import { TASKLESS_DIRECTORY } from "../rules/vale/formats";
 import { CLIError } from "../util/cli-error";
+import { getWizardHint, shouldLaunchWizard } from "../util/interactive";
 import { buildInvocation } from "../util/invocation";
 import { makeErrorEnvelope } from "../types/errors";
 
@@ -229,6 +230,17 @@ export const initCommand = defineCommand({
       }
       if (result.reloadNotice !== undefined) {
         console.log(result.reloadNotice);
+      }
+      // Only where the wizard could have run: `init` never prompts, and a
+      // person who ran it from a terminal may have wanted the wizard back.
+      if (
+        shouldLaunchWizard({
+          stdoutIsTTY: process.stdout.isTTY,
+          stdinIsTTY: process.stdin.isTTY,
+          ci: process.env.CI,
+        })
+      ) {
+        console.log(getWizardHint(getCliPrefix()));
       }
       if (telemetryEnabled) {
         console.log(TELEMETRY_NOTICE);
