@@ -17,9 +17,14 @@ import { resolveAstGrepLanguage } from "./capabilities";
  *
  * A trap ast-grep refuses outright (a keyword named as a `kind`, a Markdown
  * inline construct) is not here: `parseSgRuleAlone` rejects those.
+ *
+ * Every trap carries a stable id, and a rule that has decided a trap does not
+ * apply says so by listing that id under `metadata.taskless.acknowledge`. An
+ * acknowledged trap moves from `notices` to `acknowledged`, so it stops
+ * repeating on every run while `--json` still shows why it went quiet.
  */
-export function findSgTraps(rule: Record<string, unknown>): string[] {
-  const notices: string[] = [];
+export function findSgTraps(rule: Record<string, unknown>): SgTrapReport {
+  const traps: SgTrap[] = [];
   const language =
     typeof rule.language === "string"
       ? resolveAstGrepLanguage(rule.language)
@@ -30,7 +35,7 @@ export function findSgTraps(rule: Record<string, unknown>): string[] {
     const container = rule[key];
     if (container === undefined) continue;
     walk(container, key, (node, path) => {
-      notices.push(
+      traps.push(
         ...separatorTraps(node, path),
         ...siblingTraps(node, path),
         ...descentTraps(node, path),
@@ -39,7 +44,105 @@ export function findSgTraps(rule: Record<string, unknown>): string[] {
     });
   }
 
-  return notices;
+  const { ids, notices } = readAcknowledgements(rule);
+  return {
+    notices: [
+      ...traps.filter((trap) => !ids.has(trap.id)).map((trap) => trap.notice),
+      ...notices,
+    ],
+    acknowledged: traps.filter((trap) => ids.has(trap.id)),
+  };
+}
+
+/**
+ * The stable id of each trap: what a rule names to acknowledge one.
+ *
+ * One id per remedy rather than per kind of relation. The two `$$$` forms and
+ * the two `stopBy` forms are separate decisions, so acknowledging one must
+ * leave the other audible. Rules name these strings, so an id is a contract:
+ * renaming one would un-acknowledge it everywhere without a word.
+ */
+export const SG_TRAP_IDS = [
+  "ellipsis-before-comma",
+  "comma-before-ellipsis",
+  "sibling-without-stopby",
+  "descent-without-stopby",
+  "awaited-generic-callee",
+] as const;
+
+export type SgTrapId = (typeof SG_TRAP_IDS)[number];
+
+/** One trap found in a rule: its id and the notice that describes it. */
+export interface SgTrap {
+  id: SgTrapId;
+  notice: string;
+}
+
+/**
+ * What `validate` has to say about a rule's traps.
+ *
+ * `notices` is what prints: every trap the rule did not acknowledge, then any
+ * complaint about the acknowledgement itself. `acknowledged` is what does not.
+ */
+export interface SgTrapReport {
+  notices: string[];
+  acknowledged: SgTrap[];
+}
+
+/**
+ * The trap ids a rule acknowledges under `metadata.taskless.acknowledge`.
+ *
+ * `metadata` is ast-grep's own free-form field, so the acknowledgement lives in
+ * the rule file `validate` already reads, passes ast-grep's schema untouched,
+ * and travels with the rule. Per rule and per id, never per relation: a
+ * relation's dotted path shifts whenever a branch is added, and an
+ * acknowledgement keyed on it would stop matching silently.
+ *
+ * A malformed list or an unknown id is a notice rather than an error, like the
+ * traps themselves: the rule still runs, and the author decides.
+ */
+function readAcknowledgements(rule: Record<string, unknown>): {
+  ids: Set<string>;
+  notices: string[];
+} {
+  const ids = new Set<string>();
+  const taskless = field(field(rule, "metadata"), "taskless");
+  if (taskless === undefined || !("acknowledge" in taskless)) {
+    return { ids, notices: [] };
+  }
+  const list = taskless.acknowledge;
+  const known = SG_TRAP_IDS.map((id) => `\`${id}\``).join(", ");
+  if (!Array.isArray(list) || list.some((item) => typeof item !== "string")) {
+    return {
+      ids,
+      notices: [
+        `metadata.taskless.acknowledge must be a list of notice ids, so it acknowledges nothing. Known ids: ${known}.`,
+      ],
+    };
+  }
+  const notices: string[] = [];
+  for (const id of list as string[]) {
+    if ((SG_TRAP_IDS as readonly string[]).includes(id)) {
+      ids.add(id);
+    } else {
+      notices.push(
+        `metadata.taskless.acknowledge names \`${id}\`, which is not a notice id, so it acknowledges nothing. Known ids: ${known}.`
+      );
+    }
+  }
+  return { ids, notices };
+}
+
+/** A child object of `value`, or undefined when either is not one. */
+function field(
+  value: Record<string, unknown> | undefined,
+  key: string
+): Record<string, unknown> | undefined {
+  const child = value?.[key];
+  if (child === null || typeof child !== "object" || Array.isArray(child)) {
+    return undefined;
+  }
+  return child as Record<string, unknown>;
 }
 
 type Visit = (node: Record<string, unknown>, path: string) => void;
@@ -76,7 +179,7 @@ const TRAILING_ELLIPSIS = /,\s*\$\$\$/;
  * so each is reported on its own: an author who fixes one must still hear
  * about the other.
  */
-function separatorTraps(node: Record<string, unknown>, path: string): string[] {
+function separatorTraps(node: Record<string, unknown>, path: string): SgTrap[] {
   const pattern = node.pattern;
   let text: string | undefined;
   let astStrict = false;
@@ -93,18 +196,24 @@ function separatorTraps(node: Record<string, unknown>, path: string): string[] {
   }
   if (text === undefined) return [];
 
-  const notices: string[] = [];
+  const traps: SgTrap[] = [];
   if (LEADING_ELLIPSIS.test(text)) {
-    notices.push(
-      `${path}.pattern \`${text}\` puts \`$$$\` before a \`,\`, so it never matches a call where nothing precedes the last item: the comma is a node the target must also have. \`strictness: ast\` does not rescue this form. Match each arity as its own branch of an \`any\` instead.`
+    traps.push(
+      trap(
+        "ellipsis-before-comma",
+        `${path}.pattern \`${text}\` puts \`$$$\` before a \`,\`, so it never matches a call where nothing precedes the last item: the comma is a node the target must also have. \`strictness: ast\` does not rescue this form. Match each arity as its own branch of an \`any\` instead.`
+      )
     );
   }
   if (TRAILING_ELLIPSIS.test(text) && !astStrict) {
-    notices.push(
-      `${path}.pattern \`${text}\` puts a \`,\` before \`$$$\`, so under the default \`smart\` strictness it never matches zero trailing items (\`foo($A, $$$)\` misses \`foo(1)\`). Write it as a pattern object with \`context\`, \`selector\` and \`strictness: ast\`, which ignores the separator.`
+    traps.push(
+      trap(
+        "comma-before-ellipsis",
+        `${path}.pattern \`${text}\` puts a \`,\` before \`$$$\`, so under the default \`smart\` strictness it never matches zero trailing items (\`foo($A, $$$)\` misses \`foo(1)\`). Write it as a pattern object with \`context\`, \`selector\` and \`strictness: ast\`, which ignores the separator.`
+      )
     );
   }
-  return notices;
+  return traps;
 }
 
 /**
@@ -112,19 +221,22 @@ function separatorTraps(node: Record<string, unknown>, path: string): string[] {
  * immediate sibling, and separators are siblings too, so the previous element
  * of `[10, 10]` is the `,` rather than the `10`.
  */
-function siblingTraps(node: Record<string, unknown>, path: string): string[] {
-  const notices: string[] = [];
+function siblingTraps(node: Record<string, unknown>, path: string): SgTrap[] {
+  const traps: SgTrap[] = [];
   for (const relation of ["follows", "precedes"] as const) {
     const value = node[relation];
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       continue;
     }
     if ("stopBy" in value) continue;
-    notices.push(
-      `${path}.${relation} declares no \`stopBy\`, so it checks only the immediately adjacent sibling, and punctuation such as \`,\` counts as one: in \`[10, 10]\` the second \`10\` does not follow a number. Add \`stopBy: end\` inside \`${relation}\` unless stopping at the neighbour is what you mean.`
+    traps.push(
+      trap(
+        "sibling-without-stopby",
+        `${path}.${relation} declares no \`stopBy\`, so it checks only the immediately adjacent sibling, and punctuation such as \`,\` counts as one: in \`[10, 10]\` the second \`10\` does not follow a number. Add \`stopBy: end\` inside \`${relation}\` unless stopping at the neighbour is what you mean.`
+      )
     );
   }
-  return notices;
+  return traps;
 }
 
 /** How far `has` and `inside` look under the default `stopBy: neighbor`. */
@@ -150,8 +262,8 @@ const DESCENT = {
  * A relation that names a `field` is left alone: the field already pins one
  * particular parent-child link, which is exactly what the default looks at.
  */
-function descentTraps(node: Record<string, unknown>, path: string): string[] {
-  const notices: string[] = [];
+function descentTraps(node: Record<string, unknown>, path: string): SgTrap[] {
+  const traps: SgTrap[] = [];
   for (const relation of ["has", "inside"] as const) {
     const value = node[relation];
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -164,11 +276,14 @@ function descentTraps(node: Record<string, unknown>, path: string): string[] {
     const negated = /(^|\.)not(\.|$)/.test(path)
       ? `, so the \`not\` around it excludes nothing nested deeper`
       : "";
-    notices.push(
-      `${path}.${relation} declares no \`stopBy\`, so it checks ${reach}: ${missed}${negated}. Add \`stopBy: end\` inside \`${relation}\` to search the ${scope}, or \`stopBy: neighbor\` if stopping there is what you mean.`
+    traps.push(
+      trap(
+        "descent-without-stopby",
+        `${path}.${relation} declares no \`stopBy\`, so it checks ${reach}: ${missed}${negated}. Add \`stopBy: end\` inside \`${relation}\` to search the ${scope}, or \`stopBy: neighbor\` if stopping there is what you mean.`
+      )
     );
   }
-  return notices;
+  return traps;
 }
 
 /**
@@ -180,7 +295,7 @@ function descentTraps(node: Record<string, unknown>, path: string): string[] {
  * Any `await_expression` inside the relation counts as handling it, which is
  * how both of the recipe's workarounds (function and method) are written.
  */
-function calleeTraps(node: Record<string, unknown>, path: string): string[] {
+function calleeTraps(node: Record<string, unknown>, path: string): SgTrap[] {
   if (node.field !== "function") return [];
   if (
     !subtreeHas(node, (key, value) => key === "regex" && value !== undefined)
@@ -196,8 +311,15 @@ function calleeTraps(node: Record<string, unknown>, path: string): string[] {
     return [];
   }
   return [
-    `${path} matches the callee by \`regex\` under \`field: function\`, which misses every awaited generic call: TypeScript parses \`await rpc<Foo>()\` as a call of the \`await_expression\`, so the callee is never \`rpc\`. Add an \`any\` branch with \`kind: await_expression\` that matches the same callee inside it.`,
+    trap(
+      "awaited-generic-callee",
+      `${path} matches the callee by \`regex\` under \`field: function\`, which misses every awaited generic call: TypeScript parses \`await rpc<Foo>()\` as a call of the \`await_expression\`, so the callee is never \`rpc\`. Add an \`any\` branch with \`kind: await_expression\` that matches the same callee inside it. If this callee is never awaited with type arguments, acknowledge the notice instead: list \`awaited-generic-callee\` under \`metadata.taskless.acknowledge\`.`
+    ),
   ];
+}
+
+function trap(id: SgTrapId, notice: string): SgTrap {
+  return { id, notice };
 }
 
 function subtreeHas(

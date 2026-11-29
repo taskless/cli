@@ -1324,3 +1324,86 @@ export default async function (root, matches) {
     });
   });
 });
+
+describe("validate honors a rule's trap acknowledgement (#713)", () => {
+  let cwd: string;
+
+  beforeEach(async () => {
+    cwd = await mkdtemp(join(tmpdir(), "tskl-acknowledge-"));
+    await runVerifyMixedRunCli(["init", "-d", cwd]);
+  });
+
+  afterEach(async () => {
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  /** The issue's reproduction: a member callee never awaited with type arguments. */
+  const UPDATE_MANY = {
+    id: "prisma-updatemany-where",
+    language: "TypeScript",
+    severity: "error",
+    message: "updateMany needs a where",
+    rule: {
+      kind: "call_expression",
+      has: {
+        field: "function",
+        kind: "member_expression",
+        regex: String.raw`\.updateMany$`,
+      },
+    },
+  };
+
+  const CASES = {
+    pass: ["db.user.update({ where: {} });"],
+    fail: ["db.user.updateMany({ data: {} });"],
+  };
+
+  interface AcknowledgeReport {
+    ok: boolean;
+    rules: {
+      ok: boolean;
+      errors: string[];
+      notices: string[];
+      acknowledged: { id: string; notice: string }[];
+    }[];
+  }
+
+  async function validateJson(): Promise<AcknowledgeReport> {
+    const { stdout } = await runVerifyMixedRunCli([
+      "validate",
+      ".taskless/rules/sg/prisma-updatemany-where",
+      "-d",
+      cwd,
+      "--json",
+    ]);
+    return JSON.parse(stdout) as AcknowledgeReport;
+  }
+
+  it("prints the awaited-generic notice without an acknowledgement", async () => {
+    await sgProject(cwd, UPDATE_MANY, CASES);
+    const report = await validateJson();
+    expect(report.rules[0]?.ok).toBe(true);
+    expect(report.rules[0]?.notices.join("\n")).toContain("await_expression");
+    expect(report.rules[0]?.acknowledged).toEqual([]);
+  });
+
+  it("silences it, and reports it as acknowledged, once the rule says so", async () => {
+    // Also proves ast-grep itself accepts the `metadata` block: the engine
+    // parse runs on every rule the schema passes, and would fail it here.
+    await sgProject(
+      cwd,
+      {
+        ...UPDATE_MANY,
+        metadata: { taskless: { acknowledge: ["awaited-generic-callee"] } },
+      },
+      CASES
+    );
+    const report = await validateJson();
+    expect(report.rules[0]?.errors).toEqual([]);
+    expect(report.rules[0]?.ok).toBe(true);
+    expect(report.rules[0]?.notices).toEqual([]);
+    expect(report.rules[0]?.acknowledged.map((entry) => entry.id)).toEqual([
+      "awaited-generic-callee",
+    ]);
+  });
+});

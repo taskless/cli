@@ -31,6 +31,7 @@ import { valeTreeGrammarsViolation } from "./vale/grammar-tree";
 import { validateValeRule } from "../schemas/vale-rule";
 import { collectNotices } from "../util/notices";
 import { verifyRule, type VerifyResult } from "./verify";
+import type { SgTrap } from "./sg-traps";
 import { violate, type RuleViolation } from "./constraints";
 import { describeRuleIdCollision, findRuleIdCollision } from "./id-uniqueness";
 import { verifyValeRule } from "./vale/verify";
@@ -70,6 +71,13 @@ export interface RuleValidation {
    * joining two independent advisories with a space into one run-on line.
    */
   notices: string[];
+  /**
+   * Notices the rule acknowledged and so are not in `notices`, each with the
+   * id the rule named and the text that would have printed. Only an sg trap
+   * notice can be acknowledged (`metadata.taskless.acknowledge`); every other
+   * engine reports `[]`. Empty, never absent, for `findings`' reason.
+   */
+  acknowledged: SgTrap[];
 }
 
 /**
@@ -146,6 +154,8 @@ export interface RuleVerification {
    * on a pass, since a pass is the case it exists for.
    */
   notices: string[];
+  /** As {@link RuleValidation.acknowledged}. */
+  acknowledged: SgTrap[];
   /**
    * Every finding this rule's fixtures produced, tagged with its bucket.
    *
@@ -233,6 +243,7 @@ export function verification(
     ran: status === "passed" || status === "failed",
     ...(outcome.status === "refused" ? { refused: outcome.reason } : {}),
     notices: body.notices,
+    acknowledged: body.acknowledged,
     findings: body.findings,
     cases: body.cases,
   };
@@ -281,6 +292,7 @@ async function validateSgRule(
       errors,
       violations,
       notices: result.schema.notices,
+      acknowledged: result.schema.acknowledged,
     },
     result,
   };
@@ -448,6 +460,7 @@ async function validateRuleComponents(
       errors,
       violations,
       notices: collectNotices(advisories),
+      acknowledged: [],
     };
   }
 
@@ -503,6 +516,7 @@ async function validateRuleComponents(
     errors,
     violations: [],
     notices: [],
+    acknowledged: [],
   };
 }
 
@@ -554,6 +568,7 @@ export async function verifyOneRule(
         ...validation.notices,
         await describeEmptySgScope(cwd, ruleId),
       ]),
+      acknowledged: validation.acknowledged,
       // The findings that decided the verdict, as the scan reported them:
       // rendered messages, and `file` naming the fixture in its case.
       findings: result.tests.findings,
@@ -575,6 +590,7 @@ export async function verifyOneRule(
         errors: [result.outcome.message],
         violations: [],
         notices: [],
+        acknowledged: [],
         findings: [],
         cases: [],
       });
@@ -589,6 +605,7 @@ export async function verifyOneRule(
       errors,
       violations: [],
       notices: result.notices,
+      acknowledged: [],
       findings: result.findings,
       cases: result.cases,
     });
@@ -632,6 +649,7 @@ export async function verifyOneRule(
         findings: [],
         cases: [],
         notices: [],
+        acknowledged: [],
       }
     );
   }
@@ -658,6 +676,7 @@ export async function verifyOneRule(
         findings: [],
         cases: [],
         notices: [],
+        acknowledged: [],
       }
     );
   }
@@ -676,6 +695,7 @@ export async function verifyOneRule(
       errors: [error instanceof Error ? error.message : String(error)],
       violations: [],
       notices: [],
+      acknowledged: [],
       findings: [],
       cases: [],
     });
@@ -692,6 +712,7 @@ export async function verifyOneRule(
     errors: describeFixtureReport(ruleId, report),
     violations: [],
     notices: [],
+    acknowledged: [],
     findings: report.findings,
     cases: report.cases,
   });

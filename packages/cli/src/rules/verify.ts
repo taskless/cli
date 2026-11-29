@@ -37,7 +37,7 @@ import { RULE_EXAMPLES } from "./verify-examples";
 import { violate, type RuleViolation } from "./constraints";
 import { isValidRuleId } from "./validate-id";
 import { parseSgRuleAlone } from "./sg-parse";
-import { findSgTraps } from "./sg-traps";
+import { findSgTraps, type SgTrap } from "./sg-traps";
 import { getCliPrefix } from "../util/package-manager";
 
 /**
@@ -83,6 +83,11 @@ export interface LayerResult {
  */
 export interface SchemaLayerResult extends LayerResult {
   notices: string[];
+  /**
+   * Trap notices the rule acknowledged under `metadata.taskless.acknowledge`,
+   * and so left out of `notices`. Empty, never absent.
+   */
+  acknowledged: SgTrap[];
 }
 
 export interface RequirementsResult extends LayerResult {
@@ -506,7 +511,12 @@ export async function verifyRule(
     return {
       success: false,
       ruleId,
-      schema: { valid: false, errors: [errorMessage], notices: [] },
+      schema: {
+        valid: false,
+        errors: [errorMessage],
+        notices: [],
+        acknowledged: [],
+      },
       requirements: { valid: false, errors: [errorMessage] },
       tests: {
         valid: false,
@@ -542,6 +552,7 @@ export async function verifyRule(
           `Rule file not found: .taskless/${RULES_DIRECTORY}/sg/${ruleId}/${ruleId}.yml`,
         ],
         notices: [],
+        acknowledged: [],
       },
       requirements: {
         valid: false,
@@ -567,7 +578,12 @@ export async function verifyRule(
     return {
       success: false,
       ruleId,
-      schema: { valid: false, errors: [message], notices: [] },
+      schema: {
+        valid: false,
+        errors: [message],
+        notices: [],
+        acknowledged: [],
+      },
       requirements: {
         valid: false,
         errors: ["Cannot check requirements: invalid YAML"],
@@ -603,11 +619,13 @@ export async function verifyRule(
     const refusal = await parseSgRuleAlone(cwd, ruleId);
     if (refusal !== undefined) schemaErrors.push(refusal);
   }
+  const traps = findSgTraps(ruleRecord);
   const schemaResult: SchemaLayerResult = {
     valid: schemaErrors.length === 0,
     errors: schemaErrors,
     violations: [...(parsed.violations ?? []), ...language.violations],
-    notices: [...language.notices, ...findSgTraps(ruleRecord)],
+    notices: [...language.notices, ...traps.notices],
+    acknowledged: traps.acknowledged,
   };
 
   // Layer 2

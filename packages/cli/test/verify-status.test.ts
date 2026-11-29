@@ -9,6 +9,7 @@ const BODY = {
   errors: [],
   violations: [],
   notices: [],
+  acknowledged: [],
   findings: [],
   cases: [],
 };
