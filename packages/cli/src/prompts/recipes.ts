@@ -704,6 +704,13 @@ check them first, with the \`deprecated-modules\`,
 from \`flake8-tidy-imports\` first, which bans a module with a message.
 It is a plugin package, so the repo may need to add it.`,
   ],
+  [
+    "golangci-lint",
+    `**golangci-lint** runs a bundle of Go linters from one config. Always
+check \`forbidigo\` (bans identifiers by pattern, each with a message)
+and \`depguard\` (bans imports, each with a reason) first: they are the
+catch-alls, and a search for the request's subject will not surface them.`,
+  ],
 ];
 
 /**

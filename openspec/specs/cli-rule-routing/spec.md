@@ -373,6 +373,12 @@ When the recipe is rendered from a scan, it SHALL state that `detect` recognizes
 - **WHEN** `detect` reports `eslint` and `prettier`
 - **THEN** the served `route` recipe SHALL NOT name `prettier` as a linter to fetch a recipe for
 
+#### Scenario: golangci-lint is described when detected
+
+- **WHEN** `detect` reports `golangci-lint` and no other linter
+- **THEN** the served `route` recipe SHALL contain the golangci-lint paragraph, naming `forbidigo` and `depguard` as its catch-alls
+- **AND** SHALL NOT list golangci-lint among the tools with no guide of their own
+
 ### Requirement: Route asks the user only when the ladder does not decide
 
 The `route` recipe SHALL present the viable options to the user with their

@@ -637,20 +637,25 @@ describe("taskless agent --tool (variant lookup)", () => {
     await rm(cwd, { recursive: true, force: true });
   });
 
-  it.each(["ruff", "eslint", "biome", "oxlint", "pylint", "flake8"])(
-    "serves the %s variant of create-legacy-rule",
-    async (tool) => {
-      const result = await runCli([
-        "agent",
-        "create-legacy-rule",
-        `--tool=${tool}`,
-        "-d",
-        cwd,
-      ]);
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain(`# Topic: create-legacy-rule (${tool})`);
-    }
-  );
+  it.each([
+    "ruff",
+    "eslint",
+    "biome",
+    "oxlint",
+    "pylint",
+    "flake8",
+    "golangci-lint",
+  ])("serves the %s variant of create-legacy-rule", async (tool) => {
+    const result = await runCli([
+      "agent",
+      "create-legacy-rule",
+      `--tool=${tool}`,
+      "-d",
+      cwd,
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`# Topic: create-legacy-rule (${tool})`);
+  });
 
   it("takes the value as a separate argument, not as a second topic", async () => {
     const result = await runCli([

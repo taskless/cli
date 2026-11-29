@@ -18,6 +18,7 @@ A per-tool recipe SHALL state the check its tool always performs first:
 - Oxlint: whether an existing rule makes the problem go away, with `no-restricted-imports` and `no-restricted-globals` named as the catch-alls. The recipe SHALL state that Oxlint has no `no-restricted-syntax`.
 - pylint: whether a shipped message or the `deprecated-modules`, `preferred-modules`, or `bad-functions` options cover it.
 - flake8: whether `banned-modules` from `flake8-tidy-imports` covers it. The flake8 recipe SHALL NOT include a discovery step.
+- golangci-lint: whether `forbidigo` or `depguard` covers it. The recipe SHALL state that neither is a no-op when unconfigured, and SHALL direct the agent to write settings in the config version the file already uses: `linters.settings` for a `version: "2"` config, `linters-settings` otherwise.
 
 #### Scenario: Ruff tries banned-api first
 
@@ -33,6 +34,17 @@ A per-tool recipe SHALL state the check its tool always performs first:
 
 - **WHEN** the agent follows the flake8 recipe
 - **THEN** it SHALL be directed to `banned-modules` without a rule-discovery step
+
+#### Scenario: golangci-lint tries its catch-alls first
+
+- **WHEN** the agent follows the golangci-lint recipe
+- **THEN** it SHALL check `forbidigo` and `depguard` before searching the bundled linters for one that fits
+
+#### Scenario: A golangci-lint config keeps its version
+
+- **WHEN** the repository's golangci-lint config has no `version: "2"` key
+- **THEN** the agent SHALL write the linter's settings under `linters-settings`
+- **AND** SHALL NOT migrate the config to v2 as a side effect
 
 ### Requirement: Rule discovery is confirmed against the installed version
 

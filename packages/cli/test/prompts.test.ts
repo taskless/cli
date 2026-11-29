@@ -676,6 +676,7 @@ describe("route's per-linter passage", () => {
     "**Ruff**",
     "**pylint**",
     "**flake8**",
+    "**golangci-lint**",
   ];
 
   it("describes only the linters it is told were detected", () => {
@@ -699,6 +700,16 @@ describe("route's per-linter passage", () => {
   it("describes oxlint when it is the only linter detected", () => {
     const route = getPrompt("route", { linters: ["oxlint"] });
     expect(route).toContain("**Oxlint**");
+    expect(route).not.toContain("found no linter here");
+  });
+
+  it("describes golangci-lint and its catch-alls when detected", () => {
+    const route = getPrompt("route", { linters: ["golangci-lint"] });
+    expect(route).toContain("**golangci-lint**");
+    expect(route).toContain("`forbidigo`");
+    expect(route).toContain("`depguard`");
+    expect(route).toContain("create-legacy-rule --tool=golangci-lint`.");
+    expect(route).not.toContain("with no guide of their own");
     expect(route).not.toContain("found no linter here");
   });
 

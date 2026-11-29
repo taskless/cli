@@ -135,11 +135,47 @@ describe("taskless detect", () => {
     expect(result.languages).toContain("Ruby");
   });
 
-  it("detects golangci-lint for a Go repo", async () => {
+  it.each([
+    ".golangci.yml",
+    ".golangci.yaml",
+    ".golangci.toml",
+    ".golangci.json",
+  ])("detects golangci-lint from %s in a Go repo", async (config) => {
     await writeFile(join(cwd, "go.mod"), "module example.com/x\n", "utf8");
-    await writeFile(join(cwd, ".golangci.yml"), "", "utf8");
+    await writeFile(join(cwd, config), "", "utf8");
     const result = await detect(cwd);
-    expect(linterNames(result)).toContain("golangci-lint");
+    expect(
+      result.linters.find((linter) => linter.name === "golangci-lint")?.evidence
+    ).toEqual([config]);
+    expect(result.languages).toContain("Go");
+  });
+
+  // taskless/cli#712: the survey's repository, a golangci-lint v2 config.
+  it.each([
+    ["v2", 'version: "2"\nlinters:\n  enable:\n    - forbidigo\n    - gosec\n'],
+    ["v1", "linters:\n  enable:\n    - forbidigo\n    - gosec\n"],
+  ])(
+    "detects golangci-lint from a %s config, with no custom-rule count",
+    async (_version, config) => {
+      await writeFile(
+        join(cwd, "go.mod"),
+        "module example.com/x\n\ngo 1.24\n",
+        "utf8"
+      );
+      await writeFile(join(cwd, ".golangci.yml"), config, "utf8");
+      const result = await detect(cwd);
+      const golangci = result.linters.find(
+        (linter) => linter.name === "golangci-lint"
+      );
+      expect(golangci?.evidence).toEqual([".golangci.yml"]);
+      expect(golangci?.customRules).toBeUndefined();
+    }
+  );
+
+  it("reports no linter for a Go repo with no golangci config", async () => {
+    await writeFile(join(cwd, "go.mod"), "module example.com/x\n", "utf8");
+    const result = await detect(cwd);
+    expect(result.linters).toEqual([]);
     expect(result.languages).toContain("Go");
   });
 
