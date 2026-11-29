@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v11)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v12)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -22,6 +22,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `--summary`: per-rule counts instead of every finding. With `--json`
   it omits `results` and keeps `summary`, so the output stays small on
   any repository. Use it when the question is "how many", not "where".
+- `--rule <id>`: run only the named rule (its directory name);
+  repeatable. Works with `--json` and `--summary`.
 - `--anonymous`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
 - `--timeout <seconds>`: per-runtime-check wall-clock bound (default 10).
@@ -111,11 +113,11 @@ in CI (diff-only scan), or after rule create/improve to validate.
    only rules that fired, most findings first, keyed by `engine` and
    `ruleId` as `verify` keys `rules[]`.
 
-   **To measure a whole repository, add `--summary`.** `results` can run
-   to hundreds of kilobytes; `check --json --summary` returns only
-   `summary`, one entry per rule that fired. Do not count `results`
-   yourself, and do not read an absent `results` as clean: read
-   `summary.total`.
+   **On a large repository, run `check --json --summary` first** to see
+   which rules fired, then `check --json --rule <id>` for
+   one rule's findings. `results` can run to hundreds of kilobytes. Do
+   not count `results` yourself, and do not read an absent `results` as
+   clean: read `summary.total`.
 
 4. **Report findings to the user.** Group by `file`. Show `severity`,
    `message`, and `ruleId` for each finding; the `range.start` is the
