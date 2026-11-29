@@ -57,17 +57,15 @@ in CI (diff-only scan), or after rule create/improve to validate.
    %(TASKLESS_CLI)s check --json src/foo.ts src/deleted.ts
    ```
    Paths that don't exist on disk are skipped, so you can pass every
-   path `git diff` printed without pre-filtering. The skipped paths
-   are named in a notice (`notices` under `--json`), so a mistyped
-   path is visible rather than reading as clean.
+   path `git diff` printed without pre-filtering. Skipped paths are
+   named in `notices`, so a mistyped path does not read as clean.
 
-   Paths must be inside the project (the working directory, or
-   `--dir`). A path outside it, existing or not, is refused with
-   `INVALID_INPUT` and exit 1, and nothing is scanned. Run `check`
-   from the project that holds the files instead.
+   A path outside the project (the working directory, or `--dir`),
+   existing or not, is refused with `INVALID_INPUT` and nothing is
+   scanned.
 
    When runtime rules were present but not run (e.g. logged out), the
-   JSON also carries `"skipped": [{ "rule": "<name>", "reason": "…" }]`
+   JSON carries `"skipped": [{ "rule": "<name>", "reason": "…" }]`
    alongside `success`/`results`. Surface it so CI can tell that runtime
    rules did not execute. It never affects the exit code on its own; an
    accompanying `entitlement` with a non-empty `withheld` does (see
@@ -114,9 +112,9 @@ in CI (diff-only scan), or after rule create/improve to validate.
    `ruleId` as `verify` keys `rules[]`.
 
    **On a large repository, run `check --json --summary` first** to see
-   which rules fired, then `check --json --rule <id>` for
-   one rule's findings. `results` can run to hundreds of kilobytes. Do
-   not count `results` yourself, and do not read an absent `results` as
+   which rules fired, then `check --json --rule <id>` for one rule's
+   findings, since `results` can run to hundreds of kilobytes. Do not
+   count `results` yourself, and do not read an absent `results` as
    clean: read `summary.total`.
 
 4. **Report findings to the user.** Group by `file`. Show `severity`,
@@ -146,16 +144,18 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `1`: Errors detected, scan failed, runtime rules withheld because
   the plan does not include them, an issued ast-grep or Vale rule was
   edited or copied under a new id, a rule was unaccounted for, two
-  engines share a rule id, or a supplied path is outside the project
+  engines share a rule id, a supplied path is outside the project, or a
+  `--rule` id names no rule
 
 ## Errors
 
 When `--json` is set, failures emit `{ ok: false, code, message }`:
 
-| code            | meaning                       | fix                                       |
-|-----------------|-------------------------------|-------------------------------------------|
-| `SCAN_FAILED`   | ast-grep scan errored         | Report; check rule YAML validity          |
-| `INVALID_INPUT` | a path is outside the project | Run from the project that holds the files |
+| code             | meaning                       | fix                                       |
+|------------------|-------------------------------|-------------------------------------------|
+| `SCAN_FAILED`    | ast-grep scan errored         | Report; check rule YAML validity          |
+| `INVALID_INPUT`  | a path is outside the project | Run from the project that holds the files |
+| `RULE_NOT_FOUND` | a `--rule` id names no rule   | Use the rule's directory name             |
 
 <!-- on-demand -->
 ## What runs
