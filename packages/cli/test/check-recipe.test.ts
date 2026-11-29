@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+
+import { getRecipe } from "../src/prompts/recipes";
+
+const check = getRecipe("check");
+if (check === undefined) throw new Error("no recipe for check");
+
+describe("the check recipe", () => {
+  it("is topic v12", () => {
+    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v12\)/m);
+  });
+
+  it("lists --rule among its flags", () => {
+    const flags = check.slice(
+      check.indexOf("## Flags"),
+      check.indexOf("## Steps")
+    );
+    expect(flags).toContain("- `--rule <id>`:");
+    expect(flags).toContain("repeatable");
+  });
+
+  it("orders a large repository as summary first, then one rule", () => {
+    const summary = check.indexOf("run `check --json --summary` first");
+    const rule = check.indexOf("`check --json --rule <id>`");
+    expect(summary).toBeGreaterThan(-1);
+    expect(rule).toBeGreaterThan(summary);
+  });
+});
