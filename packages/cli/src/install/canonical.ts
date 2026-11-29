@@ -154,6 +154,17 @@ function restoreCommand(): string {
  */
 const RECOVERY_TAIL = "to restore it, then read it.";
 
+/**
+ * The sentence after the recovery command: any launcher works in place of
+ * `npx`. A harness can deny `npx` while allowing `pnpm dlx`, and the command
+ * above stays fixed to `npx` because the stub is committed (see
+ * {@link restoreCommand}). It names no version and no machine, so it is the
+ * same in every build and never moves a stub's bytes on its own. See
+ * taskless/cli#717.
+ */
+const RECOVERY_LAUNCHERS =
+  "Use the same launcher you installed Taskless with: `pnpm dlx`, `yarn dlx` and `bunx` work in place of `npx`.";
+
 /** The literal that opens the recovery sentence's backtick-quoted command. */
 const RECOVERY_RUN = "run `";
 
@@ -170,18 +181,22 @@ const RECOVERY_AFTER_COMMAND = "` from the project root ";
 function recoveryInstruction(canonical: string): string {
   return (
     `If \`${canonical}\` does not exist, ${RECOVERY_RUN}${restoreCommand()}` +
-    `${RECOVERY_AFTER_COMMAND}${RECOVERY_TAIL}\n`
+    `${RECOVERY_AFTER_COMMAND}${RECOVERY_TAIL} ${RECOVERY_LAUNCHERS}\n`
   );
 }
 
 /**
- * Whether an existing stub was written before stubs carried a recovery
- * instruction. Used by install as a one-time migration, in the same spirit as
- * the `metadata.version` strip in {@link stubFrontmatterDrifted}: such a stub
- * is rewritten once, after which its body is stable again.
+ * Whether an existing stub was written before stubs carried the current
+ * recovery instruction: none at all, or the one-sentence form without
+ * {@link RECOVERY_LAUNCHERS}. Used by install as a one-time migration, in the
+ * same spirit as the `metadata.version` strip in {@link stubFrontmatterDrifted}:
+ * such a stub is rewritten once, after which its body is stable again. Both
+ * fragments are the same in every build, so this never makes one build
+ * rewrite another's stub.
  */
 export function stubPredatesRecovery(content: string): boolean {
-  return !parseFrontmatter(content).content.includes(RECOVERY_TAIL);
+  const body = parseFrontmatter(content).content;
+  return !body.includes(RECOVERY_TAIL) || !body.includes(RECOVERY_LAUNCHERS);
 }
 
 /**
