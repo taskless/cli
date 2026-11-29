@@ -24,7 +24,7 @@ configuration, in the config version that file already uses.
    - `forbidigo`: bans identifiers matched by a regular expression, each
      with its own message, through `forbid` entries of `pattern` and
      `msg`. With `analyze-types: true`, a `pkg` pattern matches the
-     import path, so `^v1.Dump$` can mean one package's `Dump` and not
+     import path, so `^v1\.Dump$` can mean one package's `Dump` and not
      another's. It covers most "never call X" requests.
    - `depguard`: bans imports, each with a reason, through named `rules`
      whose `deny` entries are `pkg` and `desc`, scoped with `files`.
