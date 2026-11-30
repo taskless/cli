@@ -185,10 +185,14 @@ async function evaluate(roots, index, readChanges) {
   const tips = members.filter(
     (n) => (index.childrenOf.get(n) ?? []).length === 0
   );
-  const changesByTip = new Map();
-  for (const tip of tips) {
-    changesByTip.set(tip, await readChanges(index.byNumber.get(tip).headSha));
-  }
+  const changesByTip = new Map(
+    await Promise.all(
+      tips.map(async (tip) => [
+        tip,
+        await readChanges(index.byNumber.get(tip).headSha),
+      ])
+    )
+  );
   return members.map((number) => ({
     number,
     headSha: index.byNumber.get(number).headSha,
@@ -245,21 +249,23 @@ async function run({ github, context, core }) {
     return;
   }
 
-  const rawPulls = await github.paginate(github.rest.pulls.list, {
-    owner,
-    repo,
-    state: "open",
-    per_page: 100,
-  });
-  const pullRequests = rawPulls
-    .filter((pr) => pr.head.repo?.full_name === `${owner}/${repo}`)
-    .map((pr) => ({
-      number: pr.number,
-      headRefName: pr.head.ref,
-      baseRefName: pr.base.ref,
-      headSha: pr.head.sha,
-    }));
-  const index = indexPullRequests(pullRequests);
+  const listOpen = async () => {
+    const rawPulls = await github.paginate(github.rest.pulls.list, {
+      owner,
+      repo,
+      state: "open",
+      per_page: 100,
+    });
+    return rawPulls
+      .filter((pr) => pr.head.repo?.full_name === `${owner}/${repo}`)
+      .map((pr) => ({
+        number: pr.number,
+        headRefName: pr.head.ref,
+        baseRefName: pr.base.ref,
+        headSha: pr.head.sha,
+      }));
+  };
+  const index = indexPullRequests(await listOpen());
 
   const formerBases = [event.base.ref];
   const changedBase = context.payload.changes?.base?.ref?.from;
@@ -273,6 +279,29 @@ async function run({ github, context, core }) {
   }
 
   const results = await evaluate(roots, index, readChanges);
+
+  // Runs are not serialized, so a run that read the stack before a newer push
+  // can finish after the run that push triggered. Before writing, read the
+  // stack again: if any member's head or base moved, this run's verdict may
+  // be stale and the newer run will write the current one, so write nothing.
+  const fresh = indexPullRequests(await listOpen());
+  const moved = results.filter((result) => {
+    const before = index.byNumber.get(result.number);
+    const after = fresh.byNumber.get(result.number);
+    return (
+      !after ||
+      after.headSha !== before.headSha ||
+      after.baseRefName !== before.baseRefName ||
+      (fresh.childrenOf.get(result.number) ?? []).join() !==
+        (index.childrenOf.get(result.number) ?? []).join()
+    );
+  });
+  if (moved.length > 0) {
+    core.info(
+      `The stack changed while this run read it (${moved.map((r) => `#${r.number}`).join(", ")}); leaving the statuses to the newer run.`
+    );
+    return;
+  }
   const targetUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
   for (const result of results) {
     await github.rest.repos.createCommitStatus({

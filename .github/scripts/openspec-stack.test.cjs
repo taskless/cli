@@ -217,3 +217,25 @@ test("run fails a fork with unarchived changes without writing statuses", async 
   assert.equal(statuses.length, 0);
   assert.match(core.failed, /x/);
 });
+
+test("run writes nothing when the stack moved while it was read", async () => {
+  const before = [rawPull(1, "a", "main", "s1"), rawPull(2, "b", "a", "s2")];
+  const after = [rawPull(1, "a", "main", "s1"), rawPull(2, "b", "a", "s2b")];
+  const { github, statuses } = fakeGitHub({
+    pulls: before,
+    contents: { s2: [{ type: "dir", name: "pending-change" }] },
+  });
+  let calls = 0;
+  github.paginate = async () => (calls++ === 0 ? before : after);
+  await run({
+    github,
+    context: {
+      repo: { owner: "o", repo: "r" },
+      serverUrl: "https://github.com",
+      runId: 6,
+      payload: { pull_request: { ...before[0], state: "open" } },
+    },
+    core: fakeCore(),
+  });
+  assert.equal(statuses.length, 0);
+});
