@@ -11,6 +11,10 @@ name: OpenSpec Label
 # to be red is not a signal. A label costs a shrug when it is wrong, which is
 # what lets the predicate stay simple enough to be dependable.
 #
+# THE GATE LIVES ELSEWHERE. `openspec-stack.yml` is the blocking check: it
+# resolves the whole stack, judges its tip, and writes one commit status on
+# every member. This workflow stays as the label and the tip warning.
+#
 # THE LABEL PREDICATE ASKS NOTHING ABOUT STACK POSITION. It reads the head tree:
 # does any directory other than `archive/` exist under `openspec/changes/`? A
 # stack has not resolved its OpenSpec change until one of its branches archives
