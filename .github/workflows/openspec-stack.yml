@@ -1,0 +1,53 @@
+name: OpenSpec Stack
+
+# Fails every pull request in a stack whose tip still carries an unarchived
+# OpenSpec change. The verdict is a commit status, `OpenSpec: stack archived`,
+# written on EVERY open member's head SHA, because the push that fixes a stack
+# (archiving on the tip) lands on a different pull request than the ones it
+# turns green. The reasoning, and why this differs from the gates deleted in
+# 8d1f3a1, lives in `.github/scripts/openspec-stack.cjs`.
+#
+# The job itself only fails when it cannot read the stack (an API error) or,
+# for a fork pull request, when the fork's own branch is unarchived: a fork's
+# token cannot write statuses, and a fork can never be part of a stack here.
+
+on:
+  # No `branches:` filter: a filter is not a dependable way to scope a workflow
+  # on stacked pull requests (see AGENTS.md, "`branches:` filters do not tell
+  # you where a workflow runs").
+  #
+  # - opened / synchronize / reopened / ready_for_review: the head changed.
+  # - edited: a retarget moves a pull request into or out of a stack.
+  # - closed: the closed pull request's parent may have just become the tip.
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited, closed]
+
+# No cancel-in-progress: two runs can belong to two different stacks, and
+# cancelling one would leave its stack's statuses stale. Each run rewrites
+# every status from fresh API reads, so overlapping runs converge.
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  stack:
+    name: OpenSpec Stack
+    runs-on: ubuntu-latest
+    # An `edited` event that is not a retarget (title or body) changes nothing
+    # this check reads.
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The head commit rather than the default merge ref, which no longer
+          # exists once a pull request has closed.
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: .github/scripts
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const gate = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/openspec-stack.cjs`);
+            await gate.run({ github, context, core });
