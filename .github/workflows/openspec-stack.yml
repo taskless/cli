@@ -22,9 +22,10 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, edited, closed]
 
-# No cancel-in-progress: two runs can belong to two different stacks, and
-# cancelling one would leave its stack's statuses stale. Each run rewrites
-# every status from fresh API reads, so overlapping runs converge.
+# No concurrency group: two runs can belong to two different stacks, and a
+# group would cancel one stack's pending run in favour of another's. Instead a
+# run re-reads the stack just before writing and writes nothing if any member
+# moved meanwhile, leaving the verdict to the run that move triggered.
 
 permissions:
   contents: read
@@ -39,15 +40,28 @@ jobs:
     # this check reads.
     if: github.event.action != 'edited' || github.event.changes.base != null
     steps:
+      # The DEFAULT branch's copy of the script, never the PR head: this job
+      # holds `statuses: write`, and a same-repository branch's token is not
+      # downgraded, so a PR-supplied script could forge a green status on any
+      # pull request. Same rule as the dispatch job in `stack-breadcrumb.yml`.
+      # A change to the script therefore takes effect only once it is merged.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The head commit rather than the default merge ref, which no longer
-          # exists once a pull request has closed.
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts
 
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const gate = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/openspec-stack.cjs`);
+            let gate;
+            try {
+              gate = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/openspec-stack.cjs`);
+            } catch (error) {
+              // Bootstrap: before this lands, the default branch has no script.
+              if (error.code === "MODULE_NOT_FOUND") {
+                core.info("openspec-stack script not on the default branch yet; skipping until merged.");
+                return;
+              }
+              throw error;
+            }
             await gate.run({ github, context, core });
