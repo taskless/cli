@@ -19,18 +19,19 @@ export const TASKLESS_DIRECTORY = ".taskless";
 /**
  * Which markup formats this build of Vale can actually parse.
  *
- * Vale supports AsciiDoc, reStructuredText, XML/DITA and (before 3.18) MDX
- * upstream — but not on its own. For those formats it shells out to an external
+ * Vale supports XML and DITA upstream — and, before 3.29.0, AsciiDoc,
+ * reStructuredText and Typst, and before 3.18.0 MDX — but not on its own. For those formats it shells out to an external
  * program to convert the source into something it can lint, and the
  * `@taskless/vale-*` platform packages ship the Vale binary as pure payload
  * with none of those programs alongside it. On a host without the converter the
  * conversion fails, and Vale does not degrade: it prints one `E100` object
- * (`asciidoctor not found; it's needed to read AsciiDoc`) on stderr, writes
+ * (`dita not found; it's needed to read DITA`) on stderr, writes
  * **nothing** to stdout, and exits 2. The abort is Vale's, not ours, and it is not scoped to
  * the offending file — every finding from every other file in the same run is
  * lost inside Vale before it is ever serialized.
  *
- * So a single `.adoc` anywhere a rule's matcher reaches turned the whole Vale
+ * So a single `.adoc` (through 3.27.0; a `.dita` today) anywhere a rule's
+ * matcher reaches turned the whole Vale
  * engine off. `check` reported the crash, but as a raw JSON blob among the
  * findings, and the exit code looked the same as any other failing check — so
  * in a repo that already had an ast-grep finding, "every Vale rule stopped
@@ -108,8 +109,8 @@ export const CONVERTER_DEPENDENT_EXTENSIONS: readonly string[] = [
  * The converter Vale would need for `path`, or `undefined` if it needs none.
  *
  * Extension comparison is **case-sensitive, because Vale's own routing is**.
- * Measured against the pinned binary: `docs/guide.adoc` exits 2 with an
- * `E100`, while `docs/guide.ADOC` and `docs/guide.AdOc` are read as
+ * Measured against the pinned binary: `topics/intro.dita` exits 2 with an
+ * `E100`, while `topics/intro.DITA` and `topics/intro.Dita` are read as
  * plain text and exit 0 with findings — including when the uppercase spelling
  * names a lowercase file on a case-insensitive filesystem, since Vale routes on
  * the path string it was handed, not on the name the disk holds.
@@ -233,20 +234,20 @@ const UNWALKED_DIRECTORIES = new Set([
  * one layer down, so the notice has to say which files and which converter.
  *
  * Two things it deliberately does not do. It does not reconstruct Vale's walk:
- * it asks a much narrower question (are there files with these eight
+ * it asks a much narrower question (are there files with these
  * extensions?) whose answer is a notice, never a finding, so being approximate
  * costs a slightly vague message and nothing else. And it does not run when
- * there is nothing to say — the common repository has no AsciiDoc at all, and
+ * there is nothing to say — the common repository has no DITA at all, and
  * `glob` over a pruned tree returning empty is the whole cost in that case.
  *
  * Known imprecision, and it is one-directional: Node's `glob` does not descend
- * into dot-directories, so a `.github/adr/0001.adoc` is skipped by Vale and
+ * into dot-directories, so a `.github/adr/0001.dita` is skipped by Vale and
  * goes unnamed here. That under-reports a notice; it never suppresses a
  * finding, and it never lets the crash back in.
  *
  * Every match is re-checked through `converterFor` before it is kept, and that
  * is not belt-and-braces. Node's `glob` inherits the filesystem's own case
- * folding, so on macOS `**\/*.{adoc,…}` matches `docs/GUIDE.ADOC` — a file Vale
+ * folding, so on macOS `**\/*.{dita,…}` matches `docs/GUIDE.DITA` — a file Vale
  * routes to its plain-text reader and lints normally. Left unfiltered, the
  * notice would claim a checked file was skipped, and it would claim it on
  * exactly one platform. `converterFor` is the one place that knows how Vale
@@ -303,7 +304,7 @@ export async function findConverterDependentFiles(
  *
  * It names the converter as an *explanation*, never as an instruction. A format
  * that needs an external program is not supported here, full stop — so the
- * sentence must not read as "install `asciidoctor` and this will work", because
+ * sentence must not read as "install `dita` and this will work", because
  * the exclusion is unconditional and does not consult the host. The action
  * offered is the one that actually works: scope the rule to a supported format.
  */

@@ -1982,10 +1982,10 @@ withVale("Vale vendor contract", () => {
  * - **plaintext** is the tier that needs no separating — a bare line fires —
  *   but the entries listed in it do: each names a construct a parser WOULD have
  *   skipped, and the probe asserts Vale lints it. That is the assertion that
- *   `.tex`, `.mkd` and `.mkdn` are not markup, and it is the one the first
+ *   `.mkd` and `.mkdn` are not markup, and it is the one the first
  *   hand-written table got backwards. It is also the assertion that expires: on
  *   3.17.1 `.rmd` belonged here, and 3.18.0 gave it a real parser and moved it
- *   into MARKUP_FIXTURES.
+ *   into MARKUP_FIXTURES; `.tex` did the same on 3.29.0.
  * - **converter-dependent** is separated from everything by failing.
  *
  * See taskless/cli#151.
@@ -2132,6 +2132,58 @@ withVale("Vale engine capabilities", () => {
       prose: "<p>We simply do it.</p>\n",
       skipped: "<!-- simply -->\n",
     },
+    // Native as of 3.29.0, measured with none of `asciidoctor`, `rst2html` or
+    // `typst2vast` on PATH: on 3.27.0 these six exited 2 with an E100 and took
+    // the whole run down. The skipped construct is a listing or literal block
+    // and the format's comment, so a plaintext read would fire twice.
+    ".adoc": {
+      prose: "Fine.\n\nWe simply do it.\n",
+      skipped: "Fine.\n\n----\nsimply\n----\n\n// simply\n",
+    },
+    ".asc": {
+      prose: "Fine.\n\nWe simply do it.\n",
+      skipped: "Fine.\n\n----\nsimply\n----\n\n// simply\n",
+    },
+    ".asciidoc": {
+      prose: "Fine.\n\nWe simply do it.\n",
+      skipped: "Fine.\n\n----\nsimply\n----\n\n// simply\n",
+    },
+    ".rst": {
+      prose: "Fine.\n\nWe simply do it.\n",
+      skipped: "Fine.\n\n::\n\n    simply\n\n.. simply\n",
+    },
+    ".rest": {
+      prose: "Fine.\n\nWe simply do it.\n",
+      skipped: "Fine.\n\n::\n\n    simply\n\n.. simply\n",
+    },
+    ".typ": {
+      prose: "We simply do it.\n",
+      skipped: "Fine.\n\n```\nsimply\n```\n\n// simply\n",
+    },
+    // LaTeX, read without running TeX (3.29.0). `.tex` was a plaintext row
+    // through 3.27.0, and `.ltx`/`.latex` the unnamed fallback. Math, `\verb`
+    // and a `%` comment are the constructs a plaintext read would lint.
+    ".tex": {
+      prose: "We simply do it.\n",
+      skipped: "Fine. $simply$ \\verb|simply| % simply\n",
+    },
+    ".ltx": {
+      prose: "We simply do it.\n",
+      skipped: "Fine. $simply$ \\verb|simply| % simply\n",
+    },
+    ".latex": {
+      prose: "We simply do it.\n",
+      skipped: "Fine. $simply$ \\verb|simply| % simply\n",
+    },
+    // Markdoc (3.29.0), the unnamed plaintext fallback on 3.27.0.
+    ".mdoc": {
+      prose: "We simply do it.\n",
+      skipped: "Fine.\n\n```\nsimply\n```\n",
+    },
+    ".markdoc": {
+      prose: "We simply do it.\n",
+      skipped: "Fine.\n\n```\nsimply\n```\n",
+    },
     // Native as of 3.21.0 (`internal/lint/notebook.go`). The skipped construct
     // is the token in a CODE cell's body: on 3.20.0 a notebook was read as the
     // JSON it is and this fired, which is what a plaintext fallback looks like.
@@ -2212,14 +2264,12 @@ withVale("Vale engine capabilities", () => {
    * For each listed plaintext extension, the construct a parser for the format
    * its spelling suggests would have skipped.
    *
-   * Vale lints it, which is the whole finding: `.tex` is not TeX to Vale and
-   * `.mkd` is not Markdown. The mirror image of the markup fixtures — same
+   * Vale lints it, which is the whole finding: `.mkd` is not Markdown to Vale. The mirror image of the markup fixtures — same
    * documents, opposite expectation.
    */
   const PLAINTEXT_FIXTURES: Record<string, string> = {
     ".mkd": "Fine.\n\n```\nsimply\n```\n",
     ".mkdn": "Fine.\n\n```\nsimply\n```\n",
-    ".tex": "% simply in a comment\nFine.\n",
     // Documented by Vale as comment-aware, measured as plaintext on the pinned
     // binary — the construct here is the comment a parser would have skipped.
     // `.qml` and `.scss` were here until 3.18.0 gave them real parsers, and

@@ -548,7 +548,8 @@ describe("an engine failure under --json", () => {
 withVale("a repository containing a converter-dependent file", () => {
   it("still reports its Markdown findings, and says what it skipped", async () => {
     // End to end, through the built CLI, because the failure this covers was
-    // whole-run: one `.adoc` aborted Vale before it serialized anything, so
+    // whole-run: one `.adoc` (a `.dita` since 3.29.0 read AsciiDoc in
+    // process) aborted Vale before it serialized anything, so
     // every Markdown finding in the project disappeared while `check` still
     // exited non-zero for an unrelated ast-grep finding — a dead engine
     // wearing a normal red check.
@@ -560,9 +561,12 @@ withVale("a repository containing a converter-dependent file", () => {
       join(cwd, ".taskless", "rules", "vale", "no-simply", ".vale.ini"),
       "[*]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n"
     );
-    writeFileSync(join(cwd, "guide.adoc"), "= Guide\n\nJust simply do it.\n");
+    writeFileSync(
+      join(cwd, "guide.dita"),
+      '<topic id="g"><title>Guide</title><body><p>Just simply do it.</p></body></topic>\n'
+    );
     mkdirSync(join(cwd, "docs"), { recursive: true });
-    writeFileSync(join(cwd, "docs", "api.rst"), "API\n===\n\nsimply\n");
+    writeFileSync(join(cwd, "docs", "api.xml"), "<api>simply</api>\n");
 
     const { stdout } = await runCli(["check", "-d", cwd, "--json"]);
     const output = parseJson(stdout);
@@ -577,10 +581,10 @@ withVale("a repository containing a converter-dependent file", () => {
     expect(output.failures).toBeUndefined();
     // ...and the skip is said out loud, naming both the file and the fix.
     const notices = (output.notices ?? []).join("\n");
-    expect(notices).toContain("guide.adoc");
-    expect(notices).toContain("docs/api.rst");
-    expect(notices).toContain("asciidoctor");
-    expect(notices).toContain("rst2html");
+    expect(notices).toContain("guide.dita");
+    expect(notices).toContain("docs/api.xml");
+    expect(notices).toContain("dita");
+    expect(notices).toContain("xsltproc");
   });
 });
 

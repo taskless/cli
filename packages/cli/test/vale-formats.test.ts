@@ -41,6 +41,14 @@ afterEach(() => {
   }
 });
 
+/**
+ * A DITA topic carrying the token. Through Vale 3.27.0 AsciiDoc was this
+ * file's example of a format that needs an external converter; 3.29.0 reads
+ * AsciiDoc itself, and DITA (`dita`) is the converter format that remains.
+ */
+const DITA =
+  '<topic id="t"><title>T</title><body><p>Just simply do it.</p></body></topic>\n';
+
 const existenceRule =
   "extends: existence\nmessage: \"Avoid 'simply'\"\nlevel: warning\ntokens:\n  - simply\n";
 
@@ -48,7 +56,7 @@ const existenceRule =
  * A project whose single rule matches **every** file, which is the scoping that
  * makes the crash reachable: Vale only routes a file to a parser when the
  * configuration gives it a check to run, so a rule scoped `[*.md]` never asks
- * for `asciidoctor` in the first place.
+ * for `dita` in the first place.
  */
 function makeProject(documents: Record<string, string>): string {
   const cwd = mkdtempSync(join(tmpdir(), "vale-formats-"));
@@ -90,27 +98,35 @@ describe("the format tier table", () => {
     }
   });
 
-  it("covers all three AsciiDoc spellings", () => {
-    // `.asc` was not in the bug report and crashes identically. It is here
-    // because the tiers were measured rather than transcribed, and this case
-    // is what stops the next transcription from dropping it again.
-    for (const extension of [".adoc", ".asciidoc", ".asc"]) {
-      expect(converterFor(`guide${extension}`)).toBe("asciidoctor");
+  it("no longer excludes the formats Vale 3.29.0 reads in process", () => {
+    // AsciiDoc, reStructuredText and Typst were this list's founding members:
+    // through 3.27.0 each one aborted the run on a host without its converter.
+    // 3.29.0 reads all three itself, so excluding them now would drop files
+    // Vale lints perfectly well. `.asc` is here for the reason it was here
+    // before: the third AsciiDoc spelling is the one a transcription drops.
+    for (const extension of [
+      ".adoc",
+      ".asciidoc",
+      ".asc",
+      ".rst",
+      ".rest",
+      ".typ",
+    ]) {
+      expect(converterFor(`guide${extension}`)).toBeUndefined();
     }
   });
 
   it("reads the extension case-sensitively, exactly as Vale routes it", () => {
-    // Measured, not assumed: `doc.adoc` exits 2 with an `E100` while
-    // `doc.ADOC` is read as plain text and exits 0 with findings — even when
+    // Measured, not assumed: `doc.dita` exits 2 with an `E100` while
+    // `doc.DITA` is read as plain text and exits 0 with findings — even when
     // the uppercase spelling names a lowercase file on a case-insensitive
     // filesystem, because Vale routes on the path string it was handed. This
     // function used to lowercase on the opposite assumption, which named a
     // file Vale had linted normally as one it never checked. The vendor
     // contract pins the binary's half of this.
-    expect(converterFor("docs/README.rst")).toBe("rst2html");
-    expect(converterFor("docs/README.RST")).toBeUndefined();
-    expect(converterFor("guide.ADOC")).toBeUndefined();
-    expect(converterFor("guide.AdOc")).toBeUndefined();
+    expect(converterFor("topics/intro.dita")).toBe("dita");
+    expect(converterFor("topics/intro.DITA")).toBeUndefined();
+    expect(converterFor("guide.Dita")).toBeUndefined();
   });
 
   it("treats an unmeasured extension as needing no converter", () => {
@@ -122,19 +138,20 @@ describe("the format tier table", () => {
   });
 
   it("hands over the formats measured as plaintext, converter-free", () => {
-    // `.tex`, `.rmd`, `.mkd` and `.mkdn` all read as markup and are not — the
-    // first table to be written by hand put `.tex` and `.rmd` in the native
-    // tier. Being wrong about the tier is survivable; being wrong about needing
+    // `.mkd` and `.mkdn` read as markup and are not — the first table to be
+    // written by hand put `.tex` and `.rmd` in the native tier, years before
+    // either earned it (`.rmd` on 3.18.0, `.tex` on 3.29.0). Being wrong about the tier is survivable; being wrong about needing
     // a converter is not, because it excludes a file Vale would have linted
     // perfectly well. This is that half of the claim.
-    for (const extension of [".tex", ".mkd", ".mkdn", ".pyi"]) {
+    for (const extension of [".mkd", ".mkdn", ".pyi"]) {
       expect(converterFor(`doc${extension}`)).toBeUndefined();
     }
     // The other half, and the reason this list is re-derived rather than
     // remembered: `.typ` was plaintext until Vale 3.18.0 gave Typst a parser
-    // that shells out, so the same extension that must NOT be excluded on one
-    // version must be excluded on the next.
-    expect(converterFor("doc.typ")).toBe("typst2vast");
+    // that shells out, and converter-free again once 3.29.0 embedded it, so
+    // the same extension flips between "must not be excluded" and "must be"
+    // from one version to the next.
+    expect(converterFor("doc.typ")).toBeUndefined();
     // `.mdx` went the other way in the same release — native now, so excluding
     // it would drop a file Vale reads perfectly well.
     expect(converterFor("doc.mdx")).toBeUndefined();
@@ -220,14 +237,14 @@ describe("the skipped-files notice", () => {
 
   it("names the files and says the format is unsupported, not that a tool is missing", () => {
     const notice =
-      skippedFilesNotice(["docs/guide.adoc", "spec/api.rst"]) ?? "";
-    expect(notice).toContain("docs/guide.adoc");
-    expect(notice).toContain("spec/api.rst");
+      skippedFilesNotice(["topics/intro.dita", "spec/api.xml"]) ?? "";
+    expect(notice).toContain("topics/intro.dita");
+    expect(notice).toContain("spec/api.xml");
     expect(notice).toContain("every other file was checked normally");
     // The programs are still named — they are the REASON, and a user reading
-    // "asciidoctor" understands what kind of gap this is.
-    expect(notice).toContain("asciidoctor");
-    expect(notice).toContain("rst2html");
+    // "dita" understands what kind of gap this is.
+    expect(notice).toContain("dita");
+    expect(notice).toContain("xsltproc");
     // But the notice must not read as an offer. We do not support any format
     // that needs an external program, so telling a user to install one promises
     // a path that is untested, and for `.xml` impossible — an XSLT stylesheet is
@@ -240,7 +257,7 @@ describe("the skipped-files notice", () => {
   });
 
   it("summarizes rather than printing an unbounded file list", () => {
-    const files = Array.from({ length: 9 }, (_, index) => `d${index}.adoc`);
+    const files = Array.from({ length: 9 }, (_, index) => `d${index}.dita`);
     const notice = skippedFilesNotice(files) ?? "";
     expect(notice).toContain("9 file(s)");
     expect(notice).toContain("and 4 more");
@@ -251,39 +268,40 @@ describe("finding converter-dependent files", () => {
   it("finds them at the root and nested, and ignores everything else", async () => {
     const cwd = makeProject({
       "a.md": "simply\n",
-      "d.adoc": "= T\n",
-      "docs/deep/f.adoc": "= T\n",
-      "docs/g.rst": "T\n",
-      "node_modules/pkg/vendor.adoc": "= T\n",
+      "d.dita": DITA,
+      "docs/deep/f.dita": DITA,
+      "docs/g.xml": "<doc/>\n",
+      "docs/guide.adoc": "= T\n",
+      "node_modules/pkg/vendor.dita": DITA,
     });
     expect(await findConverterDependentFiles(cwd, [])).toEqual([
-      "d.adoc",
-      "docs/deep/f.adoc",
-      "docs/g.rst",
+      "d.dita",
+      "docs/deep/f.dita",
+      "docs/g.xml",
     ]);
   });
 
   it("answers an explicitly named file from its own name", async () => {
-    const cwd = makeProject({ "a.md": "simply\n", "d.adoc": "= T\n" });
-    expect(await findConverterDependentFiles(cwd, ["a.md", "d.adoc"])).toEqual([
-      "d.adoc",
+    const cwd = makeProject({ "a.md": "simply\n", "d.dita": DITA });
+    expect(await findConverterDependentFiles(cwd, ["a.md", "d.dita"])).toEqual([
+      "d.dita",
     ]);
   });
 
   it("does not name an uppercase-extension file Vale lints normally", async () => {
     // Node's `glob` folds case with the filesystem, so on macOS the pattern
-    // matches `docs/GUIDE.ADOC` — but Vale routes that to its plain-text
+    // matches `docs/GUIDE.DITA` — but Vale routes that to its plain-text
     // reader and lints it. Naming it in the notice would tell the user a file
     // was skipped that was checked, on one platform only. The walk defers to
     // `converterFor`, which is the only thing that models Vale's routing.
     const cwd = makeProject({
-      "docs/GUIDE.ADOC": "= T\n",
-      "docs/real.adoc": "= T\n",
+      "docs/GUIDE.DITA": DITA,
+      "docs/real.dita": DITA,
     });
     expect(await findConverterDependentFiles(cwd, [])).toEqual([
-      "docs/real.adoc",
+      "docs/real.dita",
     ]);
-    expect(await findConverterDependentFiles(cwd, ["docs/GUIDE.ADOC"])).toEqual(
+    expect(await findConverterDependentFiles(cwd, ["docs/GUIDE.DITA"])).toEqual(
       []
     );
   });
@@ -292,7 +310,7 @@ describe("finding converter-dependent files", () => {
 withVale(
   "runVale against the real binary, with converter-dependent files",
   () => {
-    it("still reports every Markdown finding when an AsciiDoc file is present", async () => {
+    it("still reports every Markdown finding when a DITA file is present", async () => {
       // The bug, as one case. Vale aborts the whole process on the first `E100`
       // and writes nothing at all to stdout, so before the exclusion these three
       // findings did not arrive late or partially — they never existed.
@@ -300,8 +318,8 @@ withVale(
         "a.md": "Just simply do it.\n",
         "b.md": "You can simply run it.\n",
         "c.md": "You simply go.\n",
-        "d.adoc": "= Title\n\nJust simply do it.\n",
-        "docs/nested.adoc": "= Title\n\nsimply\n",
+        "d.dita": DITA,
+        "docs/nested.dita": DITA,
       });
 
       const outcome = await runVale({
@@ -324,7 +342,7 @@ withVale(
       // got disabled without anyone noticing.
       const cwd = makeProject({
         "a.md": "Just simply do it.\n",
-        "docs/nested.adoc": "= Title\n\nsimply\n",
+        "docs/nested.dita": DITA,
       });
 
       const outcome = await runVale({
@@ -337,8 +355,8 @@ withVale(
       // One skip notice, as one element: the converter-skip advisory is a
       // single notice, not two glued together by a separator.
       expect(outcome.notices).toHaveLength(1);
-      expect(outcome.notices[0]).toContain("docs/nested.adoc");
-      expect(outcome.notices[0]).toContain("asciidoctor");
+      expect(outcome.notices[0]).toContain("docs/nested.dita");
+      expect(outcome.notices[0]).toContain("dita");
     });
 
     it("declines a converter-dependent file even when named explicitly", async () => {
@@ -347,12 +365,12 @@ withVale(
       // the user the rest of their check.
       const cwd = makeProject({
         "a.md": "Just simply do it.\n",
-        "d.adoc": "= Title\n\nsimply\n",
+        "d.dita": DITA,
       });
 
       const outcome = await runVale({
         cwd,
-        paths: ["a.md", "d.adoc"],
+        paths: ["a.md", "d.dita"],
         configPath: join(".taskless", ".vale.ini"),
       });
 
@@ -363,7 +381,7 @@ withVale(
       );
       expect(outcome.results.length).toBeGreaterThan(0);
       expect(outcome.notices).toHaveLength(1);
-      expect(outcome.notices[0]).toContain("d.adoc");
+      expect(outcome.notices[0]).toContain("d.dita");
     });
 
     it("keeps out of .taskless/ while excluding converter formats", () => {
@@ -372,7 +390,7 @@ withVale(
       // a second flag and silently drops the first.
       const cwd = makeProject({
         "a.md": "Just simply do it.\n",
-        "d.adoc": "= Title\n\nsimply\n",
+        "d.dita": DITA,
       });
       // The rule's own fixture directory: prose about the machinery, which a
       // whole-project run must not report as a user's finding.

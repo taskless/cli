@@ -255,15 +255,15 @@ const CONVERTER_TIER_PREFIX = "converter:";
  *   on a bare non-comment line yields ZERO. A type that fires on both is the
  *   plaintext fallback wearing a code extension.
  * - **plaintext** — a bare line yields a finding. Listed only where the tier is
- *   surprising: `.tex`, `.mkd` and `.mkdn` all look like markup and are not.
+ *   surprising: `.mkd` and `.mkdn` both look like markup and are not.
  *   Everything unnamed lands here too, which is why this tier does not need to
  *   be exhaustive.
  * - **converter** — a non-zero exit whose output carries `E100` and the
  *   program's name.
  *
  * Measured spellings, not families. `.mdown` is native Markdown and `.mkd` and
- * `.mkdn` are not; `.asc` is a third AsciiDoc spelling that crashes exactly
- * like `.adoc`; `.ditamap` is plaintext while `.dita` needs `dita`. Case is
+ * `.mkdn` are not; `.asc` is a third AsciiDoc spelling read exactly like
+ * `.adoc`; `.ditamap` is plaintext while `.dita` needs `dita`. Case is
  * part of the key — `.r` and `.R` were both measured, `.PY` was measured and is
  * not comment-aware. Add a row only after probing it; the contract test refuses
  * to take one on faith.
@@ -279,6 +279,19 @@ const CONVERTER_TIER_PREFIX = "converter:";
  * source check the notes below did by hand. It names the readers, not the
  * extensions, so each one still needs `internal/core/format.go` read and the
  * extension probed before a row is added.
+ *
+ * 3.27.0 → 3.29.0 BROUGHT ELEVEN ROWS INTO THE MARKUP TIER, SIX OF THEM OUT
+ * OF THE CONVERTER TIER. Vale now reads AsciiDoc (`adoc_convert.go`) and
+ * reStructuredText (`rst_convert.go`) in process and embeds `typst2vast`, so
+ * `.adoc`, `.asc`, `.asciidoc`, `.rst`, `.rest` and `.typ` stopped crashing a
+ * run on a host without the converter and are parsed: measured with none of
+ * `asciidoctor`, `rst2html` or `typst2vast` on PATH, prose lints and a listing
+ * or literal block and a comment yield nothing. `.tex` left the "looks like
+ * markup and is not" plaintext list for a real LaTeX reader (`latex.go`) that
+ * skips math, `\verb` and `%` comments, and `format.go` gained `.ltx`/`.latex`
+ * beside it and `.mdoc`/`.markdoc` for Markdoc (`markdoc.go`), four rows that
+ * were the unnamed plaintext fallback on 3.27.0. Every other row measured
+ * unchanged. `.dita` and `.xml` are the converter tier now.
  *
  * 3.24.0 → 3.26.0 LEARNED FOUR SPELLINGS, AND THE UPGRADE REPORT POINTED AT
  * THE WRONG FILES. It named four readers added under `internal/lint/`, and
@@ -407,17 +420,28 @@ const CONVERTER_TIER_PREFIX = "converter:";
  */
 export const VALE_FORMAT_TIERS: Readonly<Record<string, ValeFormatTier>> = {
   // markup — parsed, the format's own constructs skipped
+  ".adoc": "markup",
+  ".asc": "markup",
+  ".asciidoc": "markup",
   ".htm": "markup",
   ".html": "markup",
   ".ipynb": "markup",
+  ".latex": "markup",
+  ".ltx": "markup",
+  ".markdoc": "markup",
   ".markdown": "markup",
   ".md": "markup",
+  ".mdoc": "markup",
   ".mdx": "markup",
   ".mdown": "markup",
   ".myst": "markup",
   ".org": "markup",
   ".qmd": "markup",
+  ".rest": "markup",
   ".rmd": "markup",
+  ".rst": "markup",
+  ".tex": "markup",
+  ".typ": "markup",
   ".xhtml": "markup",
   // comment text only — the code body is invisible
   ".c": "comment",
@@ -474,7 +498,6 @@ export const VALE_FORMAT_TIERS: Readonly<Record<string, ValeFormatTier>> = {
   // plaintext, and surprising about it — these look parsed and are not
   ".mkd": "plaintext",
   ".mkdn": "plaintext",
-  ".tex": "plaintext",
   // plaintext HERE, though Vale's own docs list it as comment-tier. Measured on
   // the pinned 3.21.0 binary a bare non-comment line lints, which is the
   // plaintext signature. `.qml` and `.scss` sat here for the same reason until
@@ -483,13 +506,7 @@ export const VALE_FORMAT_TIERS: Readonly<Record<string, ValeFormatTier>> = {
   // copying.
   ".pyi": "plaintext",
   // converter-dependent — Vale supports the format, we ship no converter
-  ".adoc": "converter:asciidoctor",
-  ".asc": "converter:asciidoctor",
-  ".asciidoc": "converter:asciidoctor",
   ".dita": "converter:dita",
-  ".typ": "converter:typst2vast",
-  ".rest": "converter:rst2html",
-  ".rst": "converter:rst2html",
   ".xml": "converter:xsltproc and an XSLT stylesheet",
 };
 
@@ -580,11 +597,12 @@ function groupByConverter(): ValeConverterFormat[] {
  *
  * The blast radius is what makes this worth surfacing at routing time rather
  * than at authoring time: Vale exits 2 with an `E100` runtime error and
- * abandons the run, and `--no-exit` does not suppress it. One `.typ` file
+ * abandons the run, and `--no-exit` does not suppress it. One `.dita` file
  * caught by a rule's glob takes down the entire Vale pass, including every
- * other rule and every other file — so `[*.{md,typ}]` is not a slightly wider
+ * other rule and every other file — so `[*.{md,dita}]` is not a slightly wider
  * matcher than `[*.md]`, it is a broken one. (`[*.{md,mdx}]` was that example
- * until 3.18.0 gave MDX a native parser — the membership of this tier is a
+ * until 3.18.0 gave MDX a native parser, and `[*.{md,typ}]` until 3.29.0
+ * embedded `typst2vast` — the membership of this tier is a
  * property of {@link VALE_VERSION}, and so is the worked example.)
  */
 export const VALE_CONVERTER_DEPENDENT: readonly ValeConverterFormat[] =
@@ -593,8 +611,9 @@ export const VALE_CONVERTER_DEPENDENT: readonly ValeConverterFormat[] =
 /**
  * The format Vale names per converter-dependent extension, from the `E100` text.
  *
- * Since 3.24.0 the error reads `asciidoctor not found; it's needed to read
- * AsciiDoc`, and the format at the end is the host-independent half. Through
+ * Since 3.24.0 the error reads `<program> not found; it's needed to read
+ * <format>` (it was `asciidoctor not found; it's needed to read AsciiDoc`
+ * until 3.29.0 read AsciiDoc in process), and the format at the end is the host-independent half. Through
  * 3.23.0 that half was a checker tag, `E100 [lintAdoc] Runtime error`, which
  * 3.24.0's typed errors dropped. The program name is not host-independent:
  * `.xml` reports `xsltproc not found` where the program is absent and `no XSLT
@@ -605,20 +624,14 @@ export const VALE_CONVERTER_DEPENDENT: readonly ValeConverterFormat[] =
  *
  * `.xml` is also the one entry whose converter is not sufficient on its own. An
  * XSLT transform is document-specific, so there is no default to ship and
- * installing `xsltproc` does not make `.xml` lintable — unlike `asciidoctor`,
- * which genuinely fixes `.adoc`. That is why its `converter` names the
+ * installing `xsltproc` does not make `.xml` lintable — unlike `dita`, which
+ * genuinely fixes `.dita`. That is why its `converter` names the
  * stylesheet as well as the program, and why the stylesheet message, which
  * names no format, is the one case the contract test accepts in its place.
  */
 export const VALE_CONVERTER_READERS: Readonly<Record<string, string>> = {
-  ".rst": "reStructuredText",
-  ".rest": "reStructuredText",
-  ".adoc": "AsciiDoc",
-  ".asciidoc": "AsciiDoc",
-  ".asc": "AsciiDoc",
   ".xml": "XML",
   ".dita": "DITA",
-  ".typ": "Typst",
 };
 
 /** Every converter-dependent extension, flattened. */

@@ -240,7 +240,7 @@ function splitValeWarnings(stderr: string): {
  * Vale reports its own errors as a one-object JSON document on stderr —
  * `{Line, Path, Text, Code, Span}` with `Text` carrying embedded newlines. Piped
  * straight into a failure message that lands amid a check's findings, it reads
- * as a stack trace: the actionable half (`asciidoctor not found`) is four lines
+ * as a stack trace: the actionable half (`dita not found`) is four lines
  * into a structure whose other four fields say nothing. Same reasoning as
  * decoding ast-grep's stderr rather than forwarding bytes — the message is the
  * only thing the user has to act on.
@@ -708,8 +708,8 @@ export async function runVale(
   // checking one they did not.
   //
   // The converter-dependent formats are excluded on **every** run, named path or
-  // not, and that asymmetry is deliberate. Handing Vale one `.adoc` on a host
-  // with no `asciidoctor` does not check that file badly — it aborts the entire
+  // not, and that asymmetry is deliberate. Handing Vale one `.dita` on a host
+  // with no `dita` does not check that file badly — it aborts the entire
   // Vale process before any result is written, taking every other file's
   // findings with it. Honouring the request would cost the user the rest of
   // their check, so the request is declined and reported instead. See
@@ -739,7 +739,7 @@ export async function runVale(
   // missing is the bug it replaced.
   //
   // The ignored paths are filtered back out for the same reason the notice
-  // exists at all: it must describe the run that happened. An `.adoc` inside
+  // exists at all: it must describe the run that happened. A `.dita` inside
   // `worktrees/` is not a file this run declined to convert, it is a file this
   // run was never going to look at, and naming it would send the reader to
   // investigate a directory the fix above deliberately excluded.
