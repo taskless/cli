@@ -31,7 +31,8 @@
  *      the detect step is about to ask, with the same script and no side
  *      effects (`--json` alone, which the script refuses to combine with
  *      `--write`), up to five times a minute apart, and hold until the
- *      published set is AT THE VALE VERSION THIS COMMIT'S MANIFEST RECORDS.
+ *      published set is AT (OR PAST) THE VALE VERSION THIS COMMIT'S MANIFEST
+ *      RECORDS.
  *
  * WHY "AT THE MANIFEST'S VERSION" AND NOT "NEWER THAN THE PINS". The pins can
  * lag more than one release behind, because the previous upgrade pull request
@@ -43,7 +44,10 @@
  * at 3.28.1, an older Vale than the release that triggered it. The manifest
  * at GITHUB_SHA names the release this run exists for, so the wait holds
  * until the base version inside the published stamp (3.29.0 of
- * 3.29.0-20261202071030) equals it.
+ * 3.29.0-20261202071030) is at least it. "At least" rather than "equal": if a
+ * later manifest bump has already published by the time this run probes, the
+ * registry is past this run's release, and upgrading to it is still never
+ * older than what triggered the run.
  *
  * EVERY EXIT IS 0. A publish that concludes anything but success, one that
  * never appears inside the bound, a registry that has not reached the
@@ -92,6 +96,8 @@
 const { execFileSync } = require("node:child_process");
 const { appendFileSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
+
+const { compareValeVersions } = require("./vale-release.cjs");
 
 const RELEASE_WORKFLOW = "release-vale.yml";
 const DETECT_SCRIPT = join(__dirname, "vale-upgrade-detect.cjs");
@@ -343,10 +349,11 @@ async function waitForReleaseRun({
 
 /**
  * Hold until the registry serves a newer set than the pins, and, when
- * `expectedVersion` is given, one whose base version is exactly that release.
- * A newer set at any other version (an intermediate release published before
+ * `expectedVersion` is given, one whose base version is that release or later.
+ * A newer set at an EARLIER version (an intermediate release published before
  * this one, while the pins were further behind) is not what this run is for,
- * and counts as "not yet" like an answer of "current".
+ * and counts as "not yet" like an answer of "current". A set already past it
+ * (a later manifest bump that published first) counts as reached.
  *
  * Resolves to `{ outcome: "ahead" | "stale" | "probe-errored", ... }`. "stale"
  * means at least one probe answered and no answer was the set waited for;
@@ -368,7 +375,8 @@ async function waitForRegistry({
       answered += 1;
       const reached =
         expectedVersion === undefined ||
-        stampBase(comparison.upstream) === expectedVersion;
+        compareValeVersions(stampBase(comparison.upstream), expectedVersion) >=
+          0;
       if (comparison.ahead === true && reached) {
         log(
           `The registry serves a newer set than the pins${expectedVersion === undefined ? "" : `, at Vale ${expectedVersion}`}: ${JSON.stringify(comparison)}`
@@ -468,7 +476,7 @@ async function main({
   }
   if (registry.outcome === "stale") {
     log(
-      `::warning::no probe in ${registry.attempts} attempts after the publish succeeded reported a newer set than the pins at Vale ${expectedVersion}, the version this commit's manifest records; each attempt is logged above with its result. The daily schedule will retry.`
+      `::warning::no probe in ${registry.attempts} attempts after the publish succeeded reported a newer set than the pins at or past Vale ${expectedVersion}, the version this commit's manifest records; each attempt is logged above with its result. The daily schedule will retry.`
     );
     return finish(false, "registry-stale");
   }

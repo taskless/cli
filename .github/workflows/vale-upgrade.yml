@@ -81,7 +81,7 @@ on:
   # OLD latest, found nothing to do, and exited clean. The wait step before
   # detect exists for that: vale-upgrade-wait.cjs holds until the `Release
   # Vale` run for this same commit has concluded, then until the registry
-  # actually serves the set at the Vale version this commit's manifest records
+  # actually serves the set at (or past) the Vale version this commit's manifest records
   # (not merely one newer than the pins: on 3.29.0 the pins were two releases
   # behind and the registry still served 3.28.1, which an earlier wait took for
   # the new release). It cannot fail the run; see below.
@@ -132,7 +132,7 @@ jobs:
       # minutes; on 3.22.0 the run had stamped the packages 14 s after it
       # started, so the bound is for a queued runner, not for the work), then
       # until the registry answers the exact question the detect step is about
-      # to ask with "a newer set, at the manifest's Vale version" (five probes a
+      # to ask with "a newer set, at or past the manifest's Vale version" (five probes a
       # minute apart, using the same script with `--json` alone, a read that
       # changes nothing). A newer set at an intermediate release, published
       # while an earlier upgrade pull request was still open, counts as "not

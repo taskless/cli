@@ -402,6 +402,25 @@ test("registry: a newer set that never reaches the manifest's version is 'stale'
   assert.equal(result.answered, DEFAULTS.attempts);
 });
 
+test("registry: a set already past the manifest's version counts as reached", async () => {
+  const time = clock();
+  const later = {
+    pinned: pinsBehind,
+    upstream: "3.30.0-20261203000000",
+    ahead: true,
+  };
+  const { probe } = probeScript([later]);
+  const result = await waitForRegistry({
+    expectedVersion: "3.29.0",
+    probe,
+    sleep: time.sleep,
+    log: () => {},
+  });
+  assert.equal(result.outcome, "ahead");
+  assert.equal(result.attempt, 1);
+  assert.deepEqual(result.comparison, later);
+});
+
 test("registry: without an expected version, any newer set is ahead", async () => {
   const time = clock();
   const { probe } = probeScript([intermediate]);
@@ -566,7 +585,7 @@ test("main: probe never ahead -> warning, ready=false", async () => {
   assert.match(warnings[0], /no probe in 5 attempts .* reported a newer set/);
   assert.match(
     warnings[0],
-    /at Vale 3\.22\.0, the version this commit's manifest records/
+    /at or past Vale 3\.22\.0, the version this commit's manifest records/
   );
 });
 
@@ -591,7 +610,7 @@ test("main: registry stuck at an intermediate release -> registry-stale, detect 
   assert.equal(warnings.length, 1);
   assert.match(
     warnings[0],
-    /at Vale 3\.29\.0, the version this commit's manifest records/
+    /at or past Vale 3\.29\.0, the version this commit's manifest records/
   );
   assert.match(warnings[0], /daily schedule will retry/);
 });
