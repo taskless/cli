@@ -17,7 +17,7 @@ The CLI SHALL register an `auth` subcommand group with `login` and `logout` as n
 
 ### Requirement: Auth login initiates Device Flow
 
-`taskless auth login` initiates the device-code flow per the existing requirement. The new `--anonymous` flag (per the `cli` capability) SHALL NOT be accepted on this command — invocation with `--anonymous` SHALL exit with code 1 and an error message stating "auth commands cannot be anonymous".
+`taskless auth login` initiates the device-code flow per the existing requirement. The `--local` flag, and its alias `--anonymous` (per the `cli` capability), SHALL NOT be accepted on this command — invocation with either SHALL exit with code 1 and an error message stating "auth commands cannot run in local mode (--local)".
 
 When a token is already present, `auth login` SHALL decide by where it comes from:
 
@@ -33,9 +33,9 @@ Keeping a token SHALL NOT be an error: the command exits 0, and under `--json` p
 
 #### Scenario: Login rejects --anonymous
 
-- **WHEN** a user runs `taskless auth login --anonymous`
+- **WHEN** a user runs `taskless auth login --local` or `taskless auth login --anonymous`
 - **THEN** the CLI SHALL exit with code 1
-- **AND** SHALL print "auth commands cannot be anonymous" (or similar)
+- **AND** SHALL print "auth commands cannot run in local mode" (or similar)
 
 #### Scenario: A rejected saved token is replaced
 
