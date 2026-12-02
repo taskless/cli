@@ -28,10 +28,10 @@
     }
   },
   "rules": {
-    "reconciledTo": "0.13.7",
+    "reconciledTo": "0.13.8",
     "engines": {
       "sg": "0.51.3",
-      "vale": "3.27.0"
+      "vale": "3.29.0"
     }
   }
 }
