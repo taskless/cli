@@ -1445,7 +1445,7 @@ export function getServedRecipe(
     options.tool !== undefined && toolMap.get(topic)?.has(options.tool) === true
       ? ` --tool=${options.tool}`
       : options.anonymous === true && anonymousMap.has(topic)
-        ? " --anonymous"
+        ? " --local"
         : "";
   const topicFetch = `${resolveInvocation(options)} agent ${topic}${variant}`;
   const fetch = (name: string) => `${topicFetch} --section ${name}`;

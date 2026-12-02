@@ -12,6 +12,7 @@ import { getTelemetry, type TelemetryClient } from "../telemetry";
 import { type CLIErrorCode, writeJsonError } from "../types/errors";
 import { splitRawArguments } from "../util/argv";
 import { getCliPrefix } from "../util/package-manager";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 
 type FailedLoginStep = Extract<
   Awaited<ReturnType<typeof loginStep>>,
@@ -95,11 +96,7 @@ const loginCommand = defineCommand({
       alias: "d",
       description: "Working directory",
     },
-    anonymous: {
-      type: "boolean",
-      description: "Rejected: auth commands cannot be anonymous",
-      default: false,
-    },
+    ...localModeFlags("Rejected: auth commands cannot run in local mode"),
     json: {
       type: "boolean",
       description:
@@ -121,8 +118,11 @@ const loginCommand = defineCommand({
       process.exitCode = 1;
     };
 
-    if (args.anonymous) {
-      fail("INVALID_INPUT", "auth commands cannot be anonymous.");
+    if (isLocalMode(args)) {
+      fail(
+        "INVALID_INPUT",
+        "auth commands cannot run in local mode (--local)."
+      );
       return;
     }
 
@@ -226,11 +226,7 @@ const logoutCommand = defineCommand({
       alias: "d",
       description: "Working directory",
     },
-    anonymous: {
-      type: "boolean",
-      description: "Accepted for compatibility; logout is already local",
-      default: false,
-    },
+    ...localModeFlags("Accepted for compatibility; logout is already local"),
     json: {
       type: "boolean",
       description:

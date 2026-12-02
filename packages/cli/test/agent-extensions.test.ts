@@ -66,9 +66,9 @@ describe("taskless agent (no args)", () => {
     }
   });
 
-  it("mentions the --anonymous flag", async () => {
+  it("mentions the --local flag", async () => {
     const result = await runCli(["agent", "-d", cwd]);
-    expect(result.stdout).toContain("--anonymous");
+    expect(result.stdout).toContain("--local");
   });
 
   it("lists the routing recipe topics under Authoring recipes", async () => {
@@ -249,7 +249,7 @@ describe("taskless agent <topic>", () => {
   });
 });
 
-describe("taskless agent --anonymous (variant lookup)", () => {
+describe("taskless agent --local (variant lookup)", () => {
   let cwd: string;
 
   beforeEach(async () => {
@@ -260,28 +260,19 @@ describe("taskless agent --anonymous (variant lookup)", () => {
     await rm(cwd, { recursive: true, force: true });
   });
 
-  it("returns the .anonymous variant when one exists (improve-rule)", async () => {
-    const result = await runCli([
-      "agent",
-      "improve-rule",
-      "--anonymous",
-      "-d",
-      cwd,
-    ]);
-    expect(result.exitCode).toBe(0);
-    // The anonymous recipe declares "(anonymous)" in its header
-    expect(result.stdout).toContain("(anonymous)");
-  });
+  it.each(["--local", "--anonymous"])(
+    "returns the .anonymous variant when one exists (improve-rule, %s)",
+    async (flag) => {
+      const result = await runCli(["agent", "improve-rule", flag, "-d", cwd]);
+      expect(result.exitCode).toBe(0);
+      // The local-mode recipe declares "(local mode)" in its header
+      expect(result.stdout).toContain("(local mode)");
+    }
+  );
 
   it("falls back to the canonical recipe when no variant exists (check)", async () => {
     const canonical = await runCli(["agent", "check", "-d", cwd]);
-    const anonymous = await runCli([
-      "agent",
-      "check",
-      "--anonymous",
-      "-d",
-      cwd,
-    ]);
+    const anonymous = await runCli(["agent", "check", "--local", "-d", cwd]);
     expect(anonymous.exitCode).toBe(0);
     // Same body — falls back to check.md since no check.anonymous.md
     expect(anonymous.stdout).toBe(canonical.stdout);
@@ -297,19 +288,19 @@ describe("taskless agent --anonymous (variant lookup)", () => {
     const anonymous = await runCli([
       "agent",
       "create-remote-rule",
-      "--anonymous",
+      "--local",
       "-d",
       cwd,
     ]);
     expect(anonymous.exitCode).toBe(0);
     expect(anonymous.stdout).toBe(canonical.stdout);
-    expect(anonymous.stdout).not.toContain("(anonymous)");
+    expect(anonymous.stdout).not.toContain("(local mode)");
   });
 
-  it("returns the canonical recipe when --anonymous is omitted", async () => {
+  it("returns the canonical recipe when --local is omitted", async () => {
     const result = await runCli(["agent", "improve-rule", "-d", cwd]);
     expect(result.stdout).toContain("# Topic: improve-rule");
-    expect(result.stdout).not.toContain("(anonymous)");
+    expect(result.stdout).not.toContain("(local mode)");
   });
 });
 
@@ -688,7 +679,7 @@ describe("taskless agent --tool (variant lookup)", () => {
     ["ast-grep", "agent create-sg-rule"],
     ["prettier", "agent route"],
     ["black", "agent route"],
-    ["anonymous", "--anonymous"],
+    ["anonymous", "--local"],
   ])("refuses --tool=%s and names what to use", async (tool, instead) => {
     const result = await runCli([
       "agent",

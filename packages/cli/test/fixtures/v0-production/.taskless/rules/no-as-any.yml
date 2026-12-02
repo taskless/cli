@@ -4,7 +4,7 @@ rule:
     - not:
         precedes:
           kind: comment
-          regex: '@taskless-ignore'
+          regex: "@taskless-ignore"
 id: no-as-any
 language: TypeScript
 message: Avoid using 'as any' which disables type checking.

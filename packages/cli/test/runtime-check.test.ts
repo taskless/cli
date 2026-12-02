@@ -374,20 +374,23 @@ describe("check: static vs runtime dispatch", () => {
     );
   });
 
-  it("--anonymous: the notice names dropping --anonymous, not auth login", async () => {
-    const { stderr } = await runCli(["check", "-d", directory, "--anonymous"]);
-    expect(stderr).toContain("Rules were not verified: `--anonymous` was set.");
-    expect(stderr).toContain("without `--anonymous`");
-    expect(stderr).toContain("1 runtime rule(s) did not run");
-    expect(stderr).not.toContain("auth login");
-  });
+  it.each(["--local", "--anonymous"])(
+    "%s: the notice names dropping --local, not auth login",
+    async (flag) => {
+      const { stderr } = await runCli(["check", "-d", directory, flag]);
+      expect(stderr).toContain("Rules were not verified: `--local` was set.");
+      expect(stderr).toContain("without `--local`");
+      expect(stderr).toContain("1 runtime rule(s) did not run");
+      expect(stderr).not.toContain("auth login");
+    }
+  );
 
-  it("--anonymous with no runtime rules: no notice, static rules still run (#732)", async () => {
+  it("--local with no runtime rules: no notice, static rules still run (#732)", async () => {
     await rm(join(directory, ".taskless", "runtime"), {
       recursive: true,
       force: true,
     });
-    const human = await runCli(["check", "-d", directory, "--anonymous"]);
+    const human = await runCli(["check", "-d", directory, "--local"]);
     expect(human.stderr).not.toContain("Rules were not verified");
     expect(human.stdout).toContain("no-console");
 
@@ -395,7 +398,7 @@ describe("check: static vs runtime dispatch", () => {
       "check",
       "-d",
       directory,
-      "--anonymous",
+      "--local",
       "--json",
     ]);
     const output = parseJson(stdout);
@@ -891,10 +894,10 @@ describe("check: static vs runtime dispatch", () => {
     expect(stderr).toMatch(/Upgrade it: run `npx .+@latest init`/);
   });
 
-  it("--anonymous with a token: skips runtime and never calls reconcile", async () => {
+  it("--local with a token: skips runtime and never calls reconcile", async () => {
     const { stdout, server } = await authedCheck(
       (request) => ({ statusCode: 200, body: answer(request) }),
-      ["--json", "--anonymous"]
+      ["--json", "--local"]
     );
     expect(dataCalls(server)).toHaveLength(0);
     expect(parseJson(stdout).skipped?.some((s) => s.rule === "demo")).toBe(

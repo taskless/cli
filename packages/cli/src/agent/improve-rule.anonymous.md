@@ -1,4 +1,4 @@
-# Topic: improve-rule (anonymous)     (CLI v%(CLI_VERSION)s / topic v8)
+# Topic: improve-rule (local mode)     (CLI v%(CLI_VERSION)s / topic v8)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -78,10 +78,10 @@ from.
 
 ## Important Notes
 
-- Rules created in anonymous mode have no metadata sidecar: that's
+- Rules created in local mode have no metadata sidecar: that's
   fine. This recipe doesn't need or write metadata.
 - If the rule was originally created via the API path (has metadata),
-  you can still use this anonymous recipe to iterate locally. The
+  you can still use this local-mode recipe to iterate locally. The
   metadata sidecar is preserved untouched.
 - Do NOT make any HTTP requests to taskless.io.
 

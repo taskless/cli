@@ -53,7 +53,7 @@ whole rule.
 3. **Check for an existing rule that already covers this.** Scan
    `.taskless/rules/sg/` and read each rule's `message`, `note`, and
    `rule` fields. If one overlaps, show the user and ask whether they
-   would rather improve it, `%(RECIPE_FETCH)simprove-rule --anonymous`
+   would rather improve it, `%(RECIPE_FETCH)simprove-rule --local`
    iterates a rule locally.
 
 4. **Author the rule in the canonical shape.** Write the rule to

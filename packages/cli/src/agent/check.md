@@ -24,7 +24,7 @@ in CI (diff-only scan), or after rule create/improve to validate.
   any repository. Use it when the question is "how many", not "where".
 - `--rule <id>`: run only the named rule (its directory name);
   repeatable. Works with `--json` and `--summary`.
-- `--anonymous`: run only static rules; skip runtime rules.
+- `--local`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
 - `--timeout <seconds>`: per-runtime-check wall-clock bound (default 10).
 - `--preserve-logs` / `-l`: keep this run's directory under
@@ -180,12 +180,12 @@ logged in:
 
   `check` also exits 1 if the service's answer leaves out a rule it was
   asked about, or if two engines hold a rule with the same id.
-- **Logged out, `--anonymous`, no GitHub remote, or service
+- **Logged out, `--local`, no GitHub remote, or service
   unavailable**: nothing is verified. ast-grep and Vale rules run as they
   are on disk, runtime rules are **skipped** (reported, never run), and
   the exit code is unaffected. `check` prints ONE notice saying the rules
   were not verified and naming the fix: `%(TASKLESS_CLI)s auth login` (or
-  a `TASKLESS_TOKEN` secret in CI), dropping `--anonymous`, the specific
+  a `TASKLESS_TOKEN` secret in CI), dropping `--local`, the specific
   remote problem, or the GitHub App installation. It prints whether or not
   the project has runtime rules, because the static rules ran unverified
   either way. Pass the fix on to the user rather than ignoring it.

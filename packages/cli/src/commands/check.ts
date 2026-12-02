@@ -32,6 +32,7 @@ import {
   getCliPrefix,
   processLauncherContext,
 } from "../util/package-manager";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 import {
   environmentNotice,
   environmentSteps,
@@ -244,12 +245,9 @@ export const checkCommand = defineCommand({
       description: "Output as JSON",
       default: false,
     },
-    anonymous: {
-      type: "boolean",
-      description:
-        "Run only trusted static rules; skip runtime rules (no reconciliation)",
-      default: false,
-    },
+    ...localModeFlags(
+      "Run only trusted static rules; skip runtime rules (no reconciliation)"
+    ),
     "dangerously-run-scripts": {
       type: "boolean",
       description:
@@ -519,7 +517,7 @@ export const checkCommand = defineCommand({
       try {
         const { plan, dispatched, runDirectory } = await scanProject(cwd, {
           paths: existingPaths,
-          anonymous: args.anonymous,
+          anonymous: isLocalMode(args),
           dangerouslyRunScripts: Boolean(args["dangerously-run-scripts"]),
           ...(selection === undefined ? {} : { selection }),
           runtimeTimeoutMs: parseTimeoutMs(args.timeout),

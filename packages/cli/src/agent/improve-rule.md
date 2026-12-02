@@ -10,7 +10,7 @@ is to gather the right rule id + guidance + supporting references and
 to report the result.
 
 If the user wants the local-only flow (no API call), fetch
-`%(TASKLESS_CLI)s agent improve-rule --anonymous` instead.
+`%(TASKLESS_CLI)s agent improve-rule --local` instead.
 
 ## Preconditions
 - User is logged in.
@@ -25,7 +25,7 @@ If the user wants the local-only flow (no API call), fetch
   (for example `no-eval-3fa9c21b`), which is what the iterate endpoint
   is addressed by. A rule you wrote locally, or one generated before
   CLI 0.12.0, is not known to the service: improving it fails with
-  `RULE_NOT_FOUND`, so fetch the anonymous variant instead.
+  `RULE_NOT_FOUND`, so fetch the local-mode variant instead.
 
 ## Steps
 
@@ -154,7 +154,7 @@ When `--json` is set, failures emit `{ ok: false, code, message }`:
 | `NO_ORIGIN_REMOTE`       | git repository, no `origin`         | tell the user; `auth login` cannot fix it     |
 | `UNSUPPORTED_REMOTE_HOST`| `origin` is not GitHub              | tell the user; `auth login` cannot fix it     |
 | `INVALID_INPUT`          | `--from` JSON failed validation     | re-read input schema, fix, retry              |
-| `RULE_NOT_FOUND`         | the service did not issue this rule | re-check the directory name; a local or pre-0.12.0 rule needs the anonymous flow |
+| `RULE_NOT_FOUND`         | the service did not issue this rule | re-check the directory name; a local or pre-0.12.0 rule needs the local-mode flow |
 | `NETWORK_ERROR`          | API submit/poll failed              | the CLI already retried transient failures. If the message names a `--resume` command, run that to keep waiting on the same request; re-running with `--from` submits a NEW request, so confirm with the user first |
 | `CLI_UPGRADE_REQUIRED`   | the service no longer serves this CLI version | tell the user to upgrade with the command in `message`; do not retry |
 | `RULE_GENERATION_FAILED` | API returned a generation failure   | report; suggest enriching guidance/references |
@@ -163,6 +163,6 @@ When `--json` is set, failures emit `{ ok: false, code, message }`:
 <!-- on-demand -->
 ## See Also
 
-- `%(TASKLESS_CLI)s agent improve-rule --anonymous`: local-only flow
+- `%(TASKLESS_CLI)s agent improve-rule --local`: local-only flow
 - `%(TASKLESS_CLI)s agent route`: make a new rule from scratch
 - `%(TASKLESS_CLI)s agent check`: validate the updated rule

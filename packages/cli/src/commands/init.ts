@@ -74,6 +74,7 @@ import { TASKLESS_DIRECTORY } from "../rules/vale/formats";
 import { CLIError } from "../util/cli-error";
 import { getWizardHint, shouldLaunchWizard } from "../util/interactive";
 import { buildInvocation } from "../util/invocation";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 import { makeErrorEnvelope } from "../types/errors";
 
 export const initCommand = defineCommand({
@@ -93,11 +94,9 @@ export const initCommand = defineCommand({
         "Emit the install result as JSON, including what a migration moved",
       default: false,
     },
-    anonymous: {
-      type: "boolean",
-      description: "Accepted for compatibility; init has no auth dependency",
-      default: false,
-    },
+    ...localModeFlags(
+      "Accepted for compatibility; init has no auth dependency"
+    ),
   },
   // `init` is the batch install in every context: an agent, a script, a CI
   // job, and a person upgrading without prompts all run the same thing. The
@@ -309,11 +308,9 @@ export const updateCommand = defineCommand({
         "Output as JSON: the recipe plus where the walk starts, or the stamped result with --rules",
       default: false,
     },
-    anonymous: {
-      type: "boolean",
-      description: "Accepted for compatibility; update has no auth dependency",
-      default: false,
-    },
+    ...localModeFlags(
+      "Accepted for compatibility; update has no auth dependency"
+    ),
   },
   async run({ args }) {
     const cwd = resolve(args.dir ?? process.cwd());
@@ -326,7 +323,7 @@ export const updateCommand = defineCommand({
       // The outline `agent update` serves, so the two spellings stay one
       // text: the walk, then the sections printed on request (taskless/cli#672).
       const recipe = getServedRecipeText("update", {
-        anonymous: args.anonymous,
+        anonymous: isLocalMode(args),
         invocation: detectCliInvocation(processLauncherContext()),
         directive: true,
       });

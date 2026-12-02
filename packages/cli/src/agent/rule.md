@@ -25,7 +25,7 @@ takes the rule's id, which is its directory name under
 names the `create-*-rule` topic that fits, so you do not pick an engine
 yourself.
 
-For the local-only flow on improve, append `--anonymous`.
+For the local-only flow on improve, append `--local`.
 
 ## See Also
 

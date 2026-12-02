@@ -218,7 +218,7 @@ function missingFacts(rules: LocalRule[]): string[] {
 }
 
 /**
- * Scan the project as `check --anonymous` would and count each rule's matches.
+ * Scan the project as `check --local` would and count each rule's matches.
  *
  * Anonymous keeps the draft offline: no reconcile, so no request. A scan that
  * throws leaves the report unmeasured rather than failing the draft, since

@@ -4,7 +4,7 @@
 
 ## Goal
 Report local Taskless state: CLI version, installed skill versions
-per detected tool, and (unless `--anonymous`) the user's auth state.
+per detected tool, and (unless `--local`) the user's auth state.
 Used as a health check, for staleness detection, and to confirm
 which version of the CLI/skills the agent is talking to.
 
@@ -18,9 +18,9 @@ which version of the CLI/skills the agent is talking to.
    %(TASKLESS_CLI)s info --json
    ```
    For an offline/local-only state report (no auth probe), pass
-   `--anonymous`:
+   `--local`:
    ```
-   %(TASKLESS_CLI)s info --json --anonymous
+   %(TASKLESS_CLI)s info --json --local
    ```
 
 2. **Parse the response.** Shape:
@@ -83,7 +83,7 @@ which version of the CLI/skills the agent is talking to.
    | `unreachable`      | the service could not be reached                | the token is unverified, not bad; try again later |
    | `upgrade_required` | the service no longer supports this CLI version | upgrade the CLI before anything that needs the service |
    | `none`             | no token                                        | not logged in                                     |
-   | `anonymous`        | `--anonymous` skipped the probe                 | nothing; auth was not checked                     |
+   | `anonymous`        | `--local` skipped the probe                 | nothing; auth was not checked                     |
 
    Do not send the user to log in for `unreachable`: their login may be
    fine, and logging in again cannot fix an outage.

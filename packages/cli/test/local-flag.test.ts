@@ -37,42 +37,42 @@ async function runCli(
   }
 }
 
-describe("--anonymous flag (per-command behavior matrix)", () => {
+describe("--local flag (per-command behavior matrix)", () => {
   let cwd: string;
 
   beforeEach(async () => {
-    cwd = await mkdtemp(join(tmpdir(), "taskless-anon-"));
+    cwd = await mkdtemp(join(tmpdir(), "taskless-local-"));
   });
 
   afterEach(async () => {
     await rm(cwd, { recursive: true, force: true });
   });
 
-  describe("info --anonymous", () => {
+  describe("info --local", () => {
     it("skips the API/auth probe and reports loggedIn: false", async () => {
-      const result = await runCli(["info", "--anonymous", "--json", "-d", cwd]);
+      const result = await runCli(["info", "--local", "--json", "-d", cwd]);
       expect(result.exitCode).toBe(0);
       const parsed = JSON.parse(result.stdout) as {
         loggedIn: boolean;
         auth?: unknown;
       };
-      // Even if a token were present, --anonymous suppresses the lookup.
+      // Even if a token were present, --local suppresses the lookup.
       expect(parsed.loggedIn).toBe(false);
       expect(parsed.auth).toBeUndefined();
     });
   });
 
-  describe("auth login --anonymous", () => {
-    it("rejects with exit 1 and 'auth commands cannot be anonymous'", async () => {
-      const result = await runCli(["auth", "login", "--anonymous", "-d", cwd]);
+  describe("auth login --local", () => {
+    it("rejects with exit 1 and 'auth commands cannot run in local mode'", async () => {
+      const result = await runCli(["auth", "login", "--local", "-d", cwd]);
       expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain("auth commands cannot be anonymous");
+      expect(result.stderr).toContain("auth commands cannot run in local mode");
     });
   });
 
-  describe("auth logout --anonymous", () => {
+  describe("auth logout --local", () => {
     it("accepts the flag as no-op (same behavior as plain logout)", async () => {
-      const result = await runCli(["auth", "logout", "--anonymous", "-d", cwd]);
+      const result = await runCli(["auth", "logout", "--local", "-d", cwd]);
       expect(result.exitCode).toBe(0);
       // Either "Logged out." or "Not logged in." depending on initial state;
       // both are success.
@@ -80,20 +80,20 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
     });
   });
 
-  describe("check --anonymous", () => {
+  describe("check --local", () => {
     it("accepts the flag as no-op (same behavior as plain check)", async () => {
       // No .taskless/ directory → friendly "no rules" message, exit 0
-      const result = await runCli(["check", "--anonymous", "-d", cwd]);
+      const result = await runCli(["check", "--local", "-d", cwd]);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("No rules configured");
     });
   });
 
-  describe("rule create --anonymous", () => {
+  describe("rule create --local", () => {
     it("exits with a pointer to the local-only recipe (does not run generation)", async () => {
-      // No --from needed; the --anonymous branch short-circuits before
+      // No --from needed; the --local branch short-circuits before
       // file validation.
-      const result = await runCli(["rule", "create", "--anonymous", "-d", cwd]);
+      const result = await runCli(["rule", "create", "--local", "-d", cwd]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toMatch(
         /`(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent create-sg-rule`/
@@ -104,7 +104,7 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
       const result = await runCli([
         "rule",
         "create",
-        "--anonymous",
+        "--local",
         "--json",
         "-d",
         cwd,
@@ -116,30 +116,24 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
     });
   });
 
-  describe("rule improve --anonymous", () => {
+  describe("rule improve --local", () => {
     it("exits with a pointer to the local-only recipe", async () => {
-      const result = await runCli([
-        "rule",
-        "improve",
-        "--anonymous",
-        "-d",
-        cwd,
-      ]);
+      const result = await runCli(["rule", "improve", "--local", "-d", cwd]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toMatch(
-        /`(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent improve-rule --anonymous`/
+        /`(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent improve-rule --local`/
       );
     });
   });
 
-  describe("rule delete --anonymous", () => {
+  describe("rule delete --local", () => {
     it("accepts the flag as no-op (same behavior as plain delete)", async () => {
-      // Rule doesn't exist → exit 1 with "not found", same as without --anonymous
+      // Rule doesn't exist → exit 1 with "not found", same as without --local
       const result = await runCli([
         "rule",
         "delete",
         "nonexistent",
-        "--anonymous",
+        "--local",
         "-d",
         cwd,
       ]);
@@ -148,9 +142,9 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
     });
   });
 
-  describe("rule meta --anonymous", () => {
+  describe("rule meta --local", () => {
     it("accepts the flag as no-op", async () => {
-      // No sidecar is ever written → RULE_META_UNAVAILABLE, and --anonymous
+      // No sidecar is ever written → RULE_META_UNAVAILABLE, and --local
       // changes nothing about that.
       await mkdir(join(cwd, ".taskless"), { recursive: true });
       await writeFile(
@@ -161,7 +155,7 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
         "rule",
         "meta",
         "nonexistent",
-        "--anonymous",
+        "--local",
         "--json",
         "-d",
         cwd,
@@ -172,11 +166,62 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
     });
   });
 
-  describe("init --anonymous", () => {
+  describe("init --local", () => {
     it("accepts the flag as no-op", async () => {
-      const result = await runCli(["init", "--anonymous", "-d", cwd]);
+      const result = await runCli(["init", "--local", "-d", cwd]);
       expect(result.exitCode).toBe(0);
     });
+  });
+});
+
+/**
+ * `--anonymous` is the flag's original name (#732). Scripts, CI configs and
+ * recipes installed by earlier versions still pass it, so every behavior
+ * `--local` selects must be reachable through the old spelling too.
+ */
+describe("--anonymous stays an alias of --local", () => {
+  let cwd: string;
+
+  beforeEach(async () => {
+    cwd = await mkdtemp(join(tmpdir(), "taskless-anon-alias-"));
+  });
+
+  afterEach(async () => {
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  it("info --anonymous skips the auth probe", async () => {
+    const result = await runCli(["info", "--anonymous", "--json", "-d", cwd]);
+    expect(result.exitCode).toBe(0);
+    const parsed = JSON.parse(result.stdout) as {
+      loggedIn: boolean;
+    };
+    expect(parsed.loggedIn).toBe(false);
+  });
+
+  it("auth login --anonymous is rejected like --local", async () => {
+    const result = await runCli(["auth", "login", "--anonymous", "-d", cwd]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("auth commands cannot run in local mode");
+  });
+
+  it("rule create --anonymous points at the local-only recipe", async () => {
+    const result = await runCli(["rule", "create", "--anonymous", "-d", cwd]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("agent create-sg-rule");
+  });
+
+  it("rule improve --anonymous points at the --local recipe", async () => {
+    const result = await runCli(["rule", "improve", "--anonymous", "-d", cwd]);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("agent improve-rule --local");
+  });
+
+  it("help lists --local and still documents --anonymous", async () => {
+    const result = await runCli(["check", "--help"]);
+    expect(result.stdout).toContain("--local");
+    expect(result.stdout).toContain("--anonymous");
+    expect(result.stdout).not.toMatch(/(^|[^-])-anonymous/);
   });
 });
 
@@ -184,7 +229,7 @@ describe("--anonymous flag (per-command behavior matrix)", () => {
  * The half of #179 that is a guarantee rather than a change.
  *
  * Remote generation needs a GitHub `origin`; local authoring does not, and
- * never did. `rule create --anonymous` returns before identity is resolved,
+ * never did. `rule create --local` returns before identity is resolved,
  * and `validate` and `verify` never resolve it at all. That is easy to regress by
  * hoisting an identity call, and the regression would be invisible to anyone
  * developing inside a GitHub checkout, so it is pinned here across all three
@@ -251,20 +296,11 @@ describe("local authoring needs no GitHub remote", () => {
         await population.setUp();
       });
 
-      it("rule create --anonymous does not hit a GitHub precondition", async () => {
+      it("rule create --local does not hit a GitHub precondition", async () => {
         const from = join(cwd, "create.json");
         await writeFile(from, JSON.stringify({ prompt: "no eval" }));
         const result = await runCli(
-          [
-            "rule",
-            "create",
-            "--from",
-            from,
-            "--anonymous",
-            "--json",
-            "-d",
-            cwd,
-          ],
+          ["rule", "create", "--from", from, "--local", "--json", "-d", cwd],
           withToken
         );
         expect(result.stdout + result.stderr).not.toMatch(
@@ -369,8 +405,8 @@ describe("info reports the repository context", () => {
     expect(info.ghOwner).toBe("[unknown]");
   });
 
-  it("resolves the context even under --anonymous", async () => {
-    // `--anonymous` suppresses the API/auth probe. The repository context is
+  it("resolves the context even under --local", async () => {
+    // `--local` suppresses the API/auth probe. The repository context is
     // local, so it is unaffected: capability state is not auth state.
     await execFileAsync("git", ["init"], { cwd });
     await execFileAsync(
@@ -383,7 +419,7 @@ describe("info reports the repository context", () => {
       ],
       { cwd }
     );
-    const result = await runCli(["info", "--anonymous", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--local", "--json", "-d", cwd]);
     expect(result.exitCode).toBe(0);
     const info = JSON.parse(result.stdout) as {
       loggedIn: boolean;
