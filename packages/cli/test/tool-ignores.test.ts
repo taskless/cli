@@ -87,6 +87,43 @@ describe("findToolIgnores", () => {
     expect(await findToolIgnores(cwd, plan)).toEqual([]);
   });
 
+  it("does not count black's entry as ruff's", async () => {
+    await writeFile(
+      join(cwd, "pyproject.toml"),
+      "[tool.ruff]\nline-length = 100\n\n[tool.black]\nextend-exclude = '/(\\.taskless)/'\n"
+    );
+    const plan = buildInstallPlan([], [skill]);
+
+    const ignores = await findToolIgnores(cwd, plan);
+
+    expect(ignores.map((ignore) => ignore.tool)).toEqual(["ruff"]);
+  });
+
+  it("points a legacy ESLint config at .eslintignore", async () => {
+    await writeFile(join(cwd, ".eslintrc.json"), "{}\n");
+    const plan = buildInstallPlan([], [skill]);
+
+    expect(await findToolIgnores(cwd, plan)).toEqual([
+      {
+        tool: "eslint",
+        file: ".eslintignore",
+        patterns: [".taskless/"],
+        snippet: ".taskless/",
+      },
+    ]);
+  });
+
+  it("prefers the flat config when both are present", async () => {
+    await writeFile(join(cwd, ".eslintrc.json"), "{}\n");
+    await writeFile(join(cwd, "eslint.config.mjs"), "export default [];\n");
+    const plan = buildInstallPlan([], [skill]);
+
+    const [eslint] = await findToolIgnores(cwd, plan);
+
+    expect(eslint?.file).toBe("eslint.config.mjs");
+    expect(eslint?.snippet).toBe('{ ignores: [".taskless/"] }');
+  });
+
   it("does not count ruff's entry as black's", async () => {
     await writeFile(
       join(cwd, "pyproject.toml"),
