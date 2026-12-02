@@ -26,6 +26,7 @@ const {
   parseArgs,
   parseRuns,
   probeRegistry,
+  readManifestVersion,
   recover,
   runGh,
   waitForRegistry,
@@ -89,6 +90,26 @@ const failed = { status: "completed", conclusion: "failure" };
 
 const stale = { pinned: "3.21.0-1", upstream: "3.21.0-1", ahead: false };
 const ahead = { pinned: "3.21.0-1", upstream: "3.22.0-2", ahead: true };
+
+/** The manifest version `ahead` is at, which main() is told it waits for. */
+const MANIFEST_VERSION = "3.22.0";
+
+/*
+ * The 3.29.0 incident (2026-12-02), in stamps: pins at 3.27.0 because the
+ * 3.28.1 upgrade was still open, the registry still serving 3.28.1 when the
+ * 3.29.0 publish run succeeded, and 3.29.0 visible a minute and a half later.
+ */
+const pinsBehind = "3.27.0-20261101000000";
+const intermediate = {
+  pinned: pinsBehind,
+  upstream: "3.28.1-20261120000000",
+  ahead: true,
+};
+const atManifest = {
+  pinned: pinsBehind,
+  upstream: "3.29.0-20261202071030",
+  ahead: true,
+};
 
 test("parseRuns reads gh's JSON and tolerates a null conclusion", () => {
   assert.deepEqual(parseRuns("[]"), []);
@@ -342,8 +363,80 @@ test("registry: one answer among errors is still 'stale'", async () => {
   assert.equal(result.answered, 1);
 });
 
+test("registry: an intermediate newer set is not the manifest's version, so it waits", async () => {
+  const time = clock();
+  const logged = [];
+  const { probe, count } = probeScript([
+    intermediate,
+    intermediate,
+    atManifest,
+  ]);
+  const result = await waitForRegistry({
+    expectedVersion: "3.29.0",
+    probe,
+    sleep: time.sleep,
+    log: (line) => logged.push(line),
+  });
+  assert.equal(result.outcome, "ahead");
+  assert.equal(result.attempt, 3);
+  assert.deepEqual(result.comparison, atManifest);
+  assert.equal(count(), 3);
+  assert.equal(
+    logged.filter((line) =>
+      /newer set than the pins, but not yet Vale 3\.29\.0/.test(line)
+    ).length,
+    2
+  );
+});
+
+test("registry: a newer set that never reaches the manifest's version is 'stale'", async () => {
+  const time = clock();
+  const { probe } = probeScript([intermediate]);
+  const result = await waitForRegistry({
+    expectedVersion: "3.29.0",
+    probe,
+    sleep: time.sleep,
+    log: () => {},
+  });
+  assert.equal(result.outcome, "stale");
+  assert.equal(result.answered, DEFAULTS.attempts);
+});
+
+test("registry: without an expected version, any newer set is ahead", async () => {
+  const time = clock();
+  const { probe } = probeScript([intermediate]);
+  const result = await waitForRegistry({
+    probe,
+    sleep: time.sleep,
+    log: () => {},
+  });
+  assert.equal(result.outcome, "ahead");
+  assert.equal(result.attempt, 1);
+});
+
+test("readManifestVersion reads valeVersion and refuses a manifest without one", () => {
+  const directory = mkdtempSync(join(tmpdir(), "vale-upgrade-wait-test-"));
+  try {
+    const path = join(directory, "vale-manifest.json");
+    writeFileSync(path, JSON.stringify({ valeVersion: "3.29.0" }));
+    assert.equal(readManifestVersion(path), "3.29.0");
+    writeFileSync(path, JSON.stringify({}));
+    assert.throws(() => readManifestVersion(path), /records no valeVersion/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  // The real manifest parses, so a push run never falls back to wait-errored.
+  assert.match(readManifestVersion(), /^\d+\.\d+\.\d+$/);
+});
+
 /** Drive main() with everything injected and read back $GITHUB_OUTPUT. */
-async function run({ event = "push", gh, probe, argv = [] }) {
+async function run({
+  event = "push",
+  gh,
+  probe,
+  argv = [],
+  manifestVersion = MANIFEST_VERSION,
+}) {
   const directory = mkdtempSync(join(tmpdir(), "vale-upgrade-wait-test-"));
   const outputPath = join(directory, "github-output");
   const time = clock();
@@ -361,6 +454,10 @@ async function run({ event = "push", gh, probe, argv = [] }) {
       sleep: time.sleep,
       now: time.now,
       log: (line) => logged.push(line),
+      manifestVersion:
+        typeof manifestVersion === "function"
+          ? manifestVersion
+          : () => manifestVersion,
     });
     let outputs = {};
     try {
@@ -467,6 +564,46 @@ test("main: probe never ahead -> warning, ready=false", async () => {
   assert.deepEqual(outputs, { ready: "false", outcome: "registry-stale" });
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /no probe in 5 attempts .* reported a newer set/);
+  assert.match(
+    warnings[0],
+    /at Vale 3\.22\.0, the version this commit's manifest records/
+  );
+});
+
+test("main: pins behind, registry at an intermediate release, then at the manifest's -> waits for the manifest's", async () => {
+  const probed = probeScript([intermediate, atManifest]);
+  const { outputs, warnings, slept } = await run({
+    probe: probed.probe,
+    manifestVersion: "3.29.0",
+  });
+  assert.deepEqual(outputs, { ready: "true", outcome: "ahead" });
+  assert.deepEqual(warnings, []);
+  assert.equal(probed.count(), 2);
+  assert.deepEqual(slept, [DEFAULTS.intervalMs]);
+});
+
+test("main: registry stuck at an intermediate release -> registry-stale, detect never runs", async () => {
+  const { outputs, warnings } = await run({
+    probe: probeScript([intermediate]).probe,
+    manifestVersion: "3.29.0",
+  });
+  assert.deepEqual(outputs, { ready: "false", outcome: "registry-stale" });
+  assert.equal(warnings.length, 1);
+  assert.match(
+    warnings[0],
+    /at Vale 3\.29\.0, the version this commit's manifest records/
+  );
+  assert.match(warnings[0], /daily schedule will retry/);
+});
+
+test("main: a non-push event never reads the manifest", async () => {
+  const { outputs } = await run({
+    event: "schedule",
+    manifestVersion: () => {
+      throw new Error("a non-push run read the manifest");
+    },
+  });
+  assert.deepEqual(outputs, { ready: "true", outcome: "skipped" });
 });
 
 test("main: a non-push event skips both waits with ready=true", async () => {
@@ -659,6 +796,7 @@ test("main: the call timeout reaches gh and the probe as a second argument", asy
       },
       sleep: async () => {},
       log: () => {},
+      manifestVersion: () => MANIFEST_VERSION,
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

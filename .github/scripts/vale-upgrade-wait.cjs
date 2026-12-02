@@ -30,19 +30,33 @@
  *      in seconds, occasionally longer. Ask the registry the exact question
  *      the detect step is about to ask, with the same script and no side
  *      effects (`--json` alone, which the script refuses to combine with
- *      `--write`), up to five times a minute apart.
+ *      `--write`), up to five times a minute apart, and hold until the
+ *      published set is AT THE VALE VERSION THIS COMMIT'S MANIFEST RECORDS.
+ *
+ * WHY "AT THE MANIFEST'S VERSION" AND NOT "NEWER THAN THE PINS". The pins can
+ * lag more than one release behind, because the previous upgrade pull request
+ * may still be open. Measured on 3.29.0 (2026-12-02): the pins were at 3.27.0
+ * with the 3.28.1 upgrade unmerged, the Release Vale run for the 3.29.0
+ * manifest succeeded at 07:10:47Z, and the registry still served 3.28.1 as
+ * latest until 07:12:28Z. "Newer than the pins" was already true of 3.28.1,
+ * so the first probe returned at once and the run rebuilt the upgrade branch
+ * at 3.28.1, an older Vale than the release that triggered it. The manifest
+ * at GITHUB_SHA names the release this run exists for, so the wait holds
+ * until the base version inside the published stamp (3.29.0 of
+ * 3.29.0-20261202071030) equals it.
  *
  * EVERY EXIT IS 0. A publish that concludes anything but success, one that
- * never appears inside the bound, a registry that still says "current" at the
- * end: each is a `::warning::` and a clean exit, never a failed check. This
+ * never appears inside the bound, a registry that has not reached the
+ * manifest's version at the end: each is a `::warning::` and a clean exit, never a failed check. This
  * workflow must not go red over a race it did not cause, and a red here would
  * say "the upgrade is broken" when the truth is "the publish is". The daily
  * schedule in vale-upgrade.yml retries once the packages are actually there,
  * which is what a backstop is for.
  *
  * What the workflow learns is the `ready` output: whether the detect step
- * should run at all. It is "true" when the registry serves a newer set, and
- * "false" when waiting established there is nothing to upgrade to yet.
+ * should run at all. It is "true" when the registry serves a newer set at the
+ * manifest's version, and "false" when waiting established there is nothing
+ * to upgrade to yet.
  *
  * TWO CASES ARE "true" WITHOUT A NEWER SET, on purpose:
  *
@@ -65,8 +79,9 @@
  *     [--workflow <file>] [--timeout-minutes <n>] [--poll-seconds <n>]
  *     [--attempts <n>] [--interval-seconds <n>] [--call-timeout-seconds <n>]
  *
- * Reads GITHUB_EVENT_NAME and GITHUB_SHA. `gh` needs GH_TOKEN with
- * `actions: read`.
+ * Reads GITHUB_EVENT_NAME and GITHUB_SHA, and on a push the `valeVersion` of
+ * vale-manifest.json as checked out, which is the manifest at GITHUB_SHA. `gh`
+ * needs GH_TOKEN with `actions: read`.
  *
  * Outputs (appended to $GITHUB_OUTPUT when set):
  *   ready    "true" when the detect step should run
@@ -75,11 +90,12 @@
  */
 
 const { execFileSync } = require("node:child_process");
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const RELEASE_WORKFLOW = "release-vale.yml";
 const DETECT_SCRIPT = join(__dirname, "vale-upgrade-detect.cjs");
+const MANIFEST_PATH = join(__dirname, "vale-manifest.json");
 
 const MINUTE = 60 * 1000;
 const SECOND = 1000;
@@ -212,6 +228,21 @@ function probeRegistry({
   }
 }
 
+/**
+ * The Vale release the checked-out manifest records. On a push the checkout
+ * is GITHUB_SHA, so this is the release whose publish this run waited for.
+ */
+function readManifestVersion(path = MANIFEST_PATH) {
+  const { valeVersion } = JSON.parse(readFileSync(path, "utf8"));
+  if (typeof valeVersion !== "string" || valeVersion === "") {
+    throw new TypeError(`${path} records no valeVersion`);
+  }
+  return valeVersion;
+}
+
+/** `3.29.0-20261202071030` -> `3.29.0`: the upstream release inside a stamp. */
+const stampBase = (stamped) => String(stamped).split("-")[0];
+
 const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** `gh run list --json status,conclusion` as a list of {status, conclusion}. */
@@ -311,14 +342,19 @@ async function waitForReleaseRun({
 }
 
 /**
- * Hold until the registry serves a newer set than the pins.
+ * Hold until the registry serves a newer set than the pins, and, when
+ * `expectedVersion` is given, one whose base version is exactly that release.
+ * A newer set at any other version (an intermediate release published before
+ * this one, while the pins were further behind) is not what this run is for,
+ * and counts as "not yet" like an answer of "current".
  *
  * Resolves to `{ outcome: "ahead" | "stale" | "probe-errored", ... }`. "stale"
- * means at least one probe answered and the answer was "current" every time it
- * did; "probe-errored" means no probe answered at all, which is a different
- * fact and is reported as one.
+ * means at least one probe answered and no answer was the set waited for;
+ * "probe-errored" means no probe answered at all, which is a different fact
+ * and is reported as one.
  */
 async function waitForRegistry({
+  expectedVersion,
   attempts = DEFAULTS.attempts,
   intervalMs = DEFAULTS.intervalMs,
   probe = probeRegistry,
@@ -330,14 +366,19 @@ async function waitForRegistry({
     try {
       const comparison = await probe();
       answered += 1;
-      if (comparison.ahead === true) {
+      const reached =
+        expectedVersion === undefined ||
+        stampBase(comparison.upstream) === expectedVersion;
+      if (comparison.ahead === true && reached) {
         log(
-          `The registry serves a newer set than the pins: ${JSON.stringify(comparison)}`
+          `The registry serves a newer set than the pins${expectedVersion === undefined ? "" : `, at Vale ${expectedVersion}`}: ${JSON.stringify(comparison)}`
         );
         return { outcome: "ahead", comparison, attempt };
       }
       log(
-        `The registry still serves the pinned version (attempt ${attempt} of ${attempts}): ${JSON.stringify(comparison)}`
+        comparison.ahead === true
+          ? `The registry serves a newer set than the pins, but not yet Vale ${expectedVersion} (attempt ${attempt} of ${attempts}): ${JSON.stringify(comparison)}`
+          : `The registry still serves the pinned version (attempt ${attempt} of ${attempts}): ${JSON.stringify(comparison)}`
       );
     } catch (error) {
       log(
@@ -364,6 +405,7 @@ async function main({
   sleep = sleepFor,
   log = (line) => console.log(line),
   now = Date.now,
+  manifestVersion = readManifestVersion,
 } = {}) {
   const options = parseArgs(argv);
   const finish = (ready, outcome) => {
@@ -384,6 +426,7 @@ async function main({
   if (!sha) {
     throw new Error("GITHUB_SHA must be set on a push");
   }
+  const expectedVersion = manifestVersion();
 
   // The per-call bound reaches the real runners through a second argument an
   // injected fake is free to ignore.
@@ -413,6 +456,7 @@ async function main({
   log(`Release Vale succeeded for ${sha}.`);
 
   const registry = await waitForRegistry({
+    expectedVersion,
     attempts: options.attempts,
     intervalMs: options.intervalMs,
     probe: () => probe(call),
@@ -424,7 +468,7 @@ async function main({
   }
   if (registry.outcome === "stale") {
     log(
-      `::warning::no probe in ${registry.attempts} attempts after the publish succeeded reported a newer set than the pins; each attempt is logged above with its result. The daily schedule will retry.`
+      `::warning::no probe in ${registry.attempts} attempts after the publish succeeded reported a newer set than the pins at Vale ${expectedVersion}, the version this commit's manifest records; each attempt is logged above with its result. The daily schedule will retry.`
     );
     return finish(false, "registry-stale");
   }
@@ -464,6 +508,7 @@ module.exports = {
   parseArgs,
   parseRuns,
   probeRegistry,
+  readManifestVersion,
   recover,
   runGh,
   waitForRegistry,
