@@ -136,6 +136,13 @@ export async function planCheck(
   }
 
   if (options.anonymous) {
+    // `--anonymous` already says "do not verify". With nothing skipped, a
+    // notice would only repeat that back on every run (#732). Runtime rules
+    // that did not run are a consequence worth naming, so they keep it.
+    if (discovered.length === 0) {
+      log.write("unverified run: `--anonymous` was set, no runtime rules");
+      return empty;
+    }
     return unverified(discovered, {
       cause: "`--anonymous` was set",
       remedy: ["Run `check` without `--anonymous` to verify them."],

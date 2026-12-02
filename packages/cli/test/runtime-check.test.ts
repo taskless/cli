@@ -378,7 +378,32 @@ describe("check: static vs runtime dispatch", () => {
     const { stderr } = await runCli(["check", "-d", directory, "--anonymous"]);
     expect(stderr).toContain("Rules were not verified: `--anonymous` was set.");
     expect(stderr).toContain("without `--anonymous`");
+    expect(stderr).toContain("1 runtime rule(s) did not run");
     expect(stderr).not.toContain("auth login");
+  });
+
+  it("--anonymous with no runtime rules: no notice, static rules still run (#732)", async () => {
+    await rm(join(directory, ".taskless", "runtime"), {
+      recursive: true,
+      force: true,
+    });
+    const human = await runCli(["check", "-d", directory, "--anonymous"]);
+    expect(human.stderr).not.toContain("Rules were not verified");
+    expect(human.stdout).toContain("no-console");
+
+    const { stdout, exitCode } = await runCli([
+      "check",
+      "-d",
+      directory,
+      "--anonymous",
+      "--json",
+    ]);
+    const output = parseJson(stdout);
+    expect(exitCode).toBe(0);
+    expect(output.results.some((r) => r.ruleId === "no-console")).toBe(true);
+    expect(output.notices?.join("\n") ?? "").not.toMatch(
+      /Rules were not verified/
+    );
   });
 
   it.each([
