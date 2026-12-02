@@ -276,7 +276,8 @@ capability). Because `check` reconciles against the Taskless API when authentica
 `--anonymous` SHALL force the logged-out path: it SHALL suppress the reconcile network call
 and run all local static rules. Aside from forcing the logged-out path, `--anonymous` SHALL NOT
 change scan behavior, output shape, or exit codes relative to an unauthenticated `check`. The
-not-verified notice SHALL name `--anonymous` as its cause rather than authentication.
+not-verified notice SHALL name `--anonymous` as its cause rather than authentication, and SHALL
+be omitted when the project has no runtime rules (see the requirement on unverified runs).
 
 #### Scenario: check --anonymous skips reconciliation
 
@@ -289,7 +290,8 @@ not-verified notice SHALL name `--anonymous` as its cause rather than authentica
 - **WHEN** a user runs `taskless check --anonymous`
 - **THEN** its scan behavior, output shape, and exit code SHALL match `taskless check` run with
   no available token
-- **AND** only the cause and remedy named in the not-verified notice SHALL differ
+- **AND** only the not-verified notice SHALL differ: its cause and remedy, and its absence when
+  the project has no runtime rules
 
 ### Requirement: Check error output uses standardized error envelope
 
@@ -800,7 +802,9 @@ Whenever `taskless check` runs rules without verifying them, because `--anonymou
 no token is available, no GitHub repository URL resolves, or reconciliation cannot complete,
 it SHALL emit exactly one notice that says the rules were not verified, states the cause, and
 names what would let verification happen. The notice SHALL be emitted whether or not the
-project has runtime rules. It SHALL NOT change the exit code. It SHALL be a single line, cause
+project has runtime rules, with one exception: when `--anonymous` is set and the project has no
+runtime rules, `check` SHALL emit no not-verified notice, because the person asked for an
+unverified run and nothing they wrote was skipped. It SHALL NOT change the exit code. It SHALL be a single line, cause
 and remedy together, so that under `--json` it is one entry in the `notices` array; in human
 output it SHALL be written to stderr marked as a notice. `--dangerously-run-scripts` is excluded: it carries its own warning.
 
@@ -824,8 +828,15 @@ The remedy SHALL be specific to the cause:
 
 #### Scenario: Anonymous names the flag, not authentication
 
-- **WHEN** a user runs `taskless check --anonymous`
+- **WHEN** a user runs `taskless check --anonymous` in a project with runtime rules
 - **THEN** the notice SHALL name `--anonymous` as the cause and running without it as the remedy
+- **AND** the notice SHALL say how many runtime rules did not run
+
+#### Scenario: Anonymous with no runtime rules prints no notice
+
+- **WHEN** a user runs `taskless check --anonymous` in a project with no runtime rules
+- **THEN** the CLI SHALL emit no not-verified notice, in text output or in the `--json` `notices` array
+- **AND** SHALL still scan all local static rules with an unchanged exit code
 
 #### Scenario: A missing origin is named as such
 
