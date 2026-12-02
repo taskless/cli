@@ -81,7 +81,10 @@ on:
   # OLD latest, found nothing to do, and exited clean. The wait step before
   # detect exists for that: vale-upgrade-wait.cjs holds until the `Release
   # Vale` run for this same commit has concluded, then until the registry
-  # actually serves a newer set. It cannot fail the run; see below.
+  # actually serves the set at the Vale version this commit's manifest records
+  # (not merely one newer than the pins: on 3.29.0 the pins were two releases
+  # behind and the registry still served 3.28.1, which an earlier wait took for
+  # the new release). It cannot fail the run; see below.
   push:
     branches: [main]
     paths:
@@ -129,12 +132,16 @@ jobs:
       # minutes; on 3.22.0 the run had stamped the packages 14 s after it
       # started, so the bound is for a queued runner, not for the work), then
       # until the registry answers the exact question the detect step is about
-      # to ask with "a newer set" (five probes a minute apart, using the same
-      # script with `--json` alone, a read that changes nothing).
+      # to ask with "a newer set, at the manifest's Vale version" (five probes a
+      # minute apart, using the same script with `--json` alone, a read that
+      # changes nothing). A newer set at an intermediate release, published
+      # while an earlier upgrade pull request was still open, counts as "not
+      # yet": proposing it would rebuild the upgrade branch at an older Vale
+      # than the release this push is for.
       #
       # EVERY EXIT HERE IS 0. A publish that concludes anything but success,
-      # one that never appears inside the bound, or a registry that still says
-      # "current" at the end is a `::warning::` and `ready=false`, never a
+      # one that never appears inside the bound, or a registry that has not
+      # reached the manifest's version at the end is a `::warning::` and `ready=false`, never a
       # failed check: this workflow must not go red over a race it did not
       # cause, and a red here would say "the upgrade is broken" when the truth
       # is "the publish is". The daily schedule above retries once the packages
