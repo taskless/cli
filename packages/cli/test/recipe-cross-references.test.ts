@@ -378,7 +378,11 @@ describe("recipes state engine reach from the pinned versions", () => {
     // it whatever the prose says. Pin the hazard sentence instead, so dropping
     // the warning fails here even while the extension is still mentioned.
     expect(route).toContain("`.typ` moved the other way");
-    expect(route).toContain("`[*.{md,typ}]`");
+    // And back again: 3.29.0 embedded the Typst reader, so the hazard glob
+    // names the converter format that remains.
+    expect(route).toContain("brought AsciiDoc, reStructuredText and Typst");
+    expect(route).toContain("`[*.{md,dita}]`");
+    expect(route).not.toContain("`[*.{md,typ}]`");
   });
 
   it("names ast-grep's languages in rendered create-sg-rule.md", async () => {
@@ -411,9 +415,11 @@ describe("recipes state engine reach from the pinned versions", () => {
     expect(recipe).toContain(valePlaintextList());
     expect(recipe).toContain("`.mdx` is supported");
     // The cautionary glob must name a currently-dangerous extension. It said
-    // `[*.{md,mdx}]` until 3.18.0 made that matcher legitimate, which is
-    // exactly the kind of staleness a version bump introduces silently.
-    expect(recipe).toContain("[*.{md,typ}]");
+    // `[*.{md,mdx}]` until 3.18.0 made that matcher legitimate, and
+    // `[*.{md,typ}]` until 3.29.0 did the same for Typst, which is exactly the
+    // kind of staleness a version bump introduces silently.
+    expect(recipe).toContain("[*.{md,dita}]");
+    expect(recipe).not.toContain("[*.{md,typ}] is not");
     expect(recipe).not.toContain("[*.{md,mdx}] is not");
     // No date. The bump is expected, not scheduled, and a recipe that implies
     // otherwise is stale the moment it slips.

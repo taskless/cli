@@ -1,4 +1,4 @@
-# Topic: route     (CLI v%(CLI_VERSION)s / topic v12)
+# Topic: route     (CLI v%(CLI_VERSION)s / topic v13)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -283,7 +283,7 @@ and hard-fails on a fourth.** The tier is decided by the file's extension:
   **One such file fails the entire Vale pass, not just that file.**
   Vale exits 2 with an `E100` runtime error, `--no-exit` does not
   suppress it, and every other Vale rule over every other file goes
-  unreported. A matcher written as `[*.{md,typ}]` is not a wider
+  unreported. A matcher written as `[*.{md,dita}]` is not a wider
   `[*.md]`. It is a broken one.
 
   **`.mdx` is supported** as of Vale v3.18.0, which parses it
@@ -292,6 +292,14 @@ and hard-fails on a fourth.** The tier is decided by the file's extension:
   same release: Typst now parses through `typst2vast`, so a Typst
   file is excluded rather than read as prose the way it was
   before. Both are measured, not assumed.
+
+  **Vale v3.29.0 brought AsciiDoc, reStructuredText and Typst
+  back.** It reads AsciiDoc and reStructuredText itself and embeds
+  `typst2vast`, so `.adoc`, `.asc`, `.asciidoc`, `.rst`, `.rest` and
+  `.typ` are markup now and safe to match. It also reads LaTeX
+  (`.tex`, `.ltx`, `.latex`) and Markdoc (`.mdoc`, `.markdoc`) as
+  markup, where `.tex` used to be linted straight through its
+  commands and math.
 
   As of v3.19.0 an MDX component's children are read as Markdown
   too, so prose wrapped in `<Steps>` or `<Aside>` is linted where

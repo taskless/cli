@@ -744,6 +744,31 @@ appears if someone ran `vale sync` against an assembled config. Delete
 the directory. Nothing in this project needs it.
 
 <!-- on-demand -->
+## Migrating to 0.13.9
+
+Vale moves from 3.27.0 to 3.29.0. Nothing here needs work by hand,
+but rules that reach the formats below report differently, each
+measured against both binaries.
+
+**AsciiDoc, reStructuredText and Typst are linted.** Through 3.27.0,
+`.adoc`, `.asc`, `.asciidoc`, `.rst`, `.rest` and `.typ` needed an
+external converter, so `check` left them out of the Vale run and
+said so in a notice. Vale 3.29.0 reads all three itself. A rule whose
+section reaches those files now checks them: findings can appear
+where there were none, and the skipped-files notice no longer names
+them. Prose is linted, and listing or literal blocks and comments are
+not.
+
+**LaTeX and Markdoc are read as markup.** `.tex` used to be linted
+as one block of prose, commands, math and `%%` comments included. It
+now goes through a LaTeX reader that skips math, `\verb` and
+comments, so findings in those disappear. `.ltx`, `.latex`, `.mdoc`
+and `.markdoc` were read as plain prose and now get the same
+treatment, which also removes findings inside Markdoc code fences.
+
+`.dita` and `.xml` still need a converter and are still left out.
+
+<!-- on-demand -->
 ## Errors
 
 With `--json`, `--rules` failures emit `{ ok: false, code, message }`:

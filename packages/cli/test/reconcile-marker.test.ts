@@ -842,6 +842,15 @@ describe("taskless update with no flags", () => {
     expect(result.stdout).toContain("Do not rename it by hand");
   });
 
+  it("carries the 0.13.9 ledger entry", async () => {
+    const result = await ledgerSection("migrating-to-0-13-9");
+    expect(result.stdout).toContain("Migrating to 0.13.9");
+    expect(result.stdout).toContain("Vale moves from 3.27.0 to 3.29.0");
+    expect(result.stdout).toContain(
+      "AsciiDoc, reStructuredText and Typst are linted"
+    );
+  });
+
   it("carries the 0.13.5 ledger entry", async () => {
     const result = await ledgerSection("migrating-to-0-13-5");
     expect(result.stdout).toContain("Migrating to 0.13.5");

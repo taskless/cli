@@ -18,8 +18,8 @@ function tool(name: string): string {
 describe("route's legacy ladder", () => {
   const route = recipe("route");
 
-  it("is topic v12", () => {
-    expect(route).toMatch(/^# Topic: route {5}\(CLI v.+ \/ topic v12\)/m);
+  it("is topic v13", () => {
+    expect(route).toMatch(/^# Topic: route {5}\(CLI v.+ \/ topic v13\)/m);
   });
 
   it("orders shipped rule, repo examples, Taskless static, Taskless runtime", () => {

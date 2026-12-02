@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v23)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v24)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -911,9 +911,9 @@ track the shipped binary.
 **A single unreadable file fails the whole Vale pass.** Vale exits 2
 with an `E100` runtime error and abandons the run, `--no-exit` does
 not suppress it, so every other Vale rule over every other file goes
-unreported. `[*.{md,typ}]` is not a slightly wider `[*.md]`; it is a
+unreported. `[*.{md,dita}]` is not a slightly wider `[*.md]`; it is a
 matcher that takes `check` down the first time the repo grows a
-`.typ` file. Never put one of those extensions in a glob.
+`.dita` file. Never put one of those extensions in a glob.
 
 **A large file is linted, not skipped.** Vale's cost is linear in a
 file's size as of 3.21.0 (a 3MB single-block document measures
@@ -926,14 +926,17 @@ it.
 That example changed with Vale v3.18.0, which is the point: the
 dangerous extension is whichever one the list above says needs a
 program, not the one you remember. `.mdx` was the example until that
-release parsed it natively, and `.typ` took its place.
+release parsed it natively, and `.typ` took its place until Vale
+v3.29.0 embedded the Typst reader.
 
 **`.mdx` is supported** as of Vale v3.18.0, which parses it natively
 rather than shelling out. `[*.{md,mdx}]` is a legitimate matcher
 again, the example this recipe used to warn about is no longer the
 broken one. Check the lists above rather than reaching for that
-memory: `.typ` moved the opposite way in the same release, so a
-matcher covering Typst is now the one that takes the run down.
+memory: `.typ` moved the opposite way in the same release, and back
+again in v3.29.0, which also reads AsciiDoc, reStructuredText, LaTeX
+and Markdoc natively. A rule over `.adoc`, `.rst`, `.typ` or `.tex`
+is an ordinary markup rule now.
 
 **In `.mdx`, a component's children are prose as of v3.19.0.** Vale
 reads a JSX element's children as the Markdown they are, so text
