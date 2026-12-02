@@ -39,6 +39,11 @@ import {
 import { readInstallState } from "../install/state";
 import { getUncommittedInstallNotice } from "../install/uncommitted";
 import {
+  describeToolIgnores,
+  findToolIgnores,
+  type ToolIgnore,
+} from "../install/tool-ignores";
+import {
   getTelemetry,
   isTelemetryEnabled,
   TELEMETRY_NOTICE,
@@ -171,6 +176,9 @@ export const initCommand = defineCommand({
           // Another package's launcher files this run removed: a release
           // install retires the nightly's. Always present, empty when none.
           retired: result.retired,
+          // The ignore entries each detected formatter and linter still needs
+          // for Taskless's files. Always present, empty when none.
+          ignores: result.ignores,
           // Always present, so the agent can tell the user telemetry is on
           // and how to turn it off; the human path prints the notice instead.
           telemetry: { enabled: telemetryEnabled },
@@ -241,6 +249,12 @@ export const initCommand = defineCommand({
         })
       ) {
         console.log(getWizardHint(getCliPrefix()));
+      }
+      // Above the commit notice: an ignore entry added now goes in the same
+      // commit as the install.
+      const ignoreNotice = describeToolIgnores(result.ignores);
+      if (ignoreNotice !== undefined) {
+        console.log(ignoreNotice);
       }
       if (telemetryEnabled) {
         console.log(TELEMETRY_NOTICE);
@@ -477,6 +491,8 @@ async function runNonInteractive(
   globalTrust: GlobalTrustOutcome[];
   /** Whether the rules need `update --rules`, read after any stamp. */
   rules: ReconcileStatus;
+  /** Ignore entries the project's formatter and linters still need. */
+  ignores: ToolIgnore[];
 }> {
   // Under `--json`, stdout carries only the envelope printed by the caller.
   // This per-target summary is not on that envelope (it is finer-grained than
@@ -653,6 +669,7 @@ async function runNonInteractive(
       versionMoved({ previousCliVersion, cliVersion }),
     pinnedCli: await findCliPins(cwd, cliVersion, { migrated }),
     rules,
+    ignores: await findToolIgnores(cwd, plan),
   };
 }
 

@@ -27,6 +27,7 @@ import { findCliPins, getPinnedCliNotice } from "../install/pinned-cli";
 import { getReloadNotice } from "../install/reload-notice";
 import { computeInstallDiff, readInstallState } from "../install/state";
 import { findUncommitted, installedPaths } from "../install/uncommitted";
+import { describeToolIgnores, findToolIgnores } from "../install/tool-ignores";
 import {
   getTelemetry,
   isTelemetryEnabled,
@@ -201,6 +202,12 @@ export async function runWizard(
         `Your agent settings were left as they are, so your agent may ask you to approve Taskless commands. Run \`${getCliPrefix()}\` with no arguments in a terminal to be offered this again.`
       );
     }
+
+    // Before the commit offer, so an entry added now can go in that commit.
+    const ignoreNotice = describeToolIgnores(
+      await findToolIgnores(options.cwd, plan)
+    );
+    if (ignoreNotice !== undefined) log.info(ignoreNotice);
 
     if (await isTelemetryEnabled(options.cwd)) {
       log.info(`${TELEMETRY_NOTICE_TITLE}\n${TELEMETRY_NOTICE}`);
