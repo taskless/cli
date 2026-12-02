@@ -46,6 +46,13 @@ first step, not the whole job.
    so the user can include them in the commit they choose. Do not stage
    or commit on your own; the git operations are theirs.
 
+   When `ignores` is non-empty, the project's formatter or linters will
+   reach Taskless's files: a formatter rewrites what `init` owns, and a
+   type-aware linter fails on rule fixtures. Offer to add each entry's
+   `patterns` to its `file`, so the change can go in the same commit.
+   These are the user's configs: edit them only when they agree, and
+   keep every entry already there.
+
 3. **Offer the `pinnedCli` changes.** Go by each entry's `reason`:
    - `dependency`: Taskless runs through the project launcher, not as a
      project dependency. Offer to remove the dependency, point anything
@@ -142,6 +149,11 @@ first step, not the whole job.
   "launcher": { "path": ".taskless/bin/cli.mjs", "state": "unchanged" },
   "lockfile": { "path": ".taskless/bin/cli.lock.json", "state": "unchanged" },
   "retired": [],
+  "ignores": [
+    { "tool": "prettier", "file": ".prettierignore",
+      "patterns": [".taskless/", ".claude/skills/taskless/"],
+      "snippet": ".taskless/\n.claude/skills/taskless/" }
+  ],
   "telemetry": { "enabled": true }
 }
 ```
@@ -152,7 +164,8 @@ lines (or `SKIPPED:` with the reason), a `SKIPPED (global):` line for
 each missing or stale global trust entry, then a trailer naming the
 directories that changed and, after a version move, pointing at
 `update`, then a notice naming each
-`pinnedCli` entry and what to do with it, and, when telemetry is on, a
+`pinnedCli` entry and what to do with it, a notice naming each
+`ignores` entry with the snippet to add, and, when telemetry is on, a
 notice naming its opt-outs.
 
 <!-- on-demand -->
@@ -229,6 +242,13 @@ notice naming its opt-outs.
   here, along with the nightly's recorded version (its cached build is
   pruned) and its rules in `permissions[].removed`. The deletions are
   changes to commit.
+- `ignores` is always present, empty when none is needed. Each entry is
+  a formatter or linter `detect` found (prettier, eslint, biome, oxlint,
+  ruff, black) whose root config does not mention `.taskless` yet:
+  `file` is where the entries go, `patterns` the entries in that tool's
+  syntax, and `snippet` the same as text to paste. Every tool gets
+  `.taskless/`; prettier, which formats markdown, also gets each tool
+  directory's Taskless skill stub. `init` never writes these files.
 
 <!-- on-demand -->
 ## For a person at a terminal
