@@ -19,23 +19,23 @@ export const TASKLESS_DIRECTORY = ".taskless";
 /**
  * Which markup formats this build of Vale can actually parse.
  *
- * Vale supports XML and DITA upstream — and, before 3.29.0, AsciiDoc,
- * reStructuredText and Typst, and before 3.18.0 MDX — but not on its own. For those formats it shells out to an external
- * program to convert the source into something it can lint, and the
- * `@taskless/vale-*` platform packages ship the Vale binary as pure payload
- * with none of those programs alongside it. On a host without the converter the
- * conversion fails, and Vale does not degrade: it prints one `E100` object
- * (`dita not found; it's needed to read DITA`) on stderr, writes
- * **nothing** to stdout, and exits 2. The abort is Vale's, not ours, and it is not scoped to
- * the offending file — every finding from every other file in the same run is
- * lost inside Vale before it is ever serialized.
+ * Vale supports XML and DITA upstream (and, before 3.29.0, AsciiDoc,
+ * reStructuredText and Typst; before 3.18.0, MDX), but not on its own. For
+ * those formats it shells out to an external program to convert the source into
+ * something it can lint, and the `@taskless/vale-*` platform packages ship the
+ * Vale binary as pure payload with none of those programs alongside it. On a
+ * host without the converter the conversion fails, and Vale does not degrade:
+ * it prints one `E100` object (`dita not found; it's needed to read DITA`) on
+ * stderr, writes **nothing** to stdout, and exits 2. The abort is Vale's, not
+ * ours, and it is not scoped to the offending file — every finding from every
+ * other file in the same run is lost inside Vale before it is ever serialized.
  *
  * So a single `.adoc` (through 3.27.0; a `.dita` today) anywhere a rule's
- * matcher reaches turned the whole Vale
- * engine off. `check` reported the crash, but as a raw JSON blob among the
- * findings, and the exit code looked the same as any other failing check — so
- * in a repo that already had an ast-grep finding, "every Vale rule stopped
- * running" was indistinguishable from a normal red check.
+ * matcher reaches turned the whole Vale engine off. `check` reported the crash,
+ * but as a raw JSON blob among the findings, and the exit code looked the same
+ * as any other failing check — so in a repo that already had an ast-grep
+ * finding, "every Vale rule stopped running" was indistinguishable from a
+ * normal red check.
  *
  * ## The table lives in `rules/capabilities.ts`
  *
@@ -131,13 +131,14 @@ export function converterFor(path: string): string | undefined {
 /**
  * Glob patterns, in Vale's dialect, that exclude the converter-dependent files.
  *
- * A globstar-prefixed `*.adoc` rather than a bare one, and this is not
+ * A globstar-prefixed `*.dita` rather than a bare one, and this is not
  * cosmetic. Vale matches a `--glob` against the file's **basename** when the
  * pattern contains no `/`, and against its path when it does. Every pattern
  * here is combined into one
  * alternation with `.taskless/**`, which contains a `/` — so the whole
- * expression is matched path-wise, and a bare `*.adoc` branch then stops
- * matching `docs/guide.adoc`. Measured: that exact combination still crashed on
+ * expression is matched path-wise, and a bare `*.dita` branch then stops
+ * matching `topics/intro.dita`. (The measurement was made with `*.adoc`, a
+ * converter format until 3.29.0.) Measured: that exact combination still crashed on
  * a nested file while excluding the root-level one, which is the worst possible
  * shape of bug — it looks fixed in the repository you tested it in.
  */
@@ -156,7 +157,7 @@ export function converterExclusionGlobs(): string[] {
  * **Every entry here must already be safe to splice into `!{…}` verbatim.**
  * This function does not escape or validate — every caller is responsible for
  * that before the pattern reaches here, because a real glob (`.taskless/**`,
- * `**\/*.adoc`) and a literal discovered path (the name of a target file the
+ * `**\/*.dita`) and a literal discovered path (the name of a target file the
  * per-file retry in `run.ts` excludes) need opposite treatment: a glob's
  * metacharacters are meant, a literal path's are not. See
  * {@link escapeGlobLiteral} for the literal-path side, and

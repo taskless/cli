@@ -612,15 +612,15 @@ export const VALE_CONVERTER_DEPENDENT: readonly ValeConverterFormat[] =
  * The format Vale names per converter-dependent extension, from the `E100` text.
  *
  * Since 3.24.0 the error reads `<program> not found; it's needed to read
- * <format>` (it was `asciidoctor not found; it's needed to read AsciiDoc`
- * until 3.29.0 read AsciiDoc in process), and the format at the end is the host-independent half. Through
- * 3.23.0 that half was a checker tag, `E100 [lintAdoc] Runtime error`, which
- * 3.24.0's typed errors dropped. The program name is not host-independent:
- * `.xml` reports `xsltproc not found` where the program is absent and `no XSLT
- * transform provided` where it is present, and the two are split by platform —
- * macOS ships `/usr/bin/xsltproc`, the Linux CI image does not. A contract
- * test that matched on the program name therefore passed locally and failed in
- * CI, which is how this list came to exist.
+ * <format>` (it was `asciidoctor not found; it's needed to read AsciiDoc` until
+ * 3.29.0 read AsciiDoc in process), and the format at the end is the
+ * host-independent half. Through 3.23.0 that half was a checker tag, `E100
+ * [lintAdoc] Runtime error`, which 3.24.0's typed errors dropped. The program
+ * name is not host-independent: `.xml` reports `xsltproc not found` where the
+ * program is absent and `no XSLT transform provided` where it is present, and
+ * the two are split by platform — macOS ships `/usr/bin/xsltproc`, the Linux CI
+ * image does not. A contract test that matched on the program name therefore
+ * passed locally and failed in CI, which is how this list came to exist.
  *
  * `.xml` is also the one entry whose converter is not sufficient on its own. An
  * XSLT transform is document-specific, so there is no default to ship and
@@ -664,7 +664,7 @@ export function valePlaintextList(): string {
 }
 
 /**
- * `.rst (needs rst2html), …` — Vale's converter-dependent formats as recipe
+ * `.dita (needs dita), …` — Vale's converter-dependent formats as recipe
  * prose, each naming the tool whose absence is the actual failure.
  */
 export function valeConverterList(): string {
