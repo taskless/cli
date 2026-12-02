@@ -200,13 +200,14 @@ two commands is an error in zsh, which drops the rest of the line, so the
 second command never runs and nothing says so. A chain also reports only its
 last command's exit code, and `check` uses its exit code to report results.
 
-## --anonymous
+## --local
 
-Any rule/check command accepts `--anonymous` to skip the Taskless API and
+Any rule/check command accepts `--local` to skip the Taskless API and
 use local-only behavior. When the user is offline OR explicitly asks for
-anonymous mode, fetch the recipe with
-`%(TASKLESS_CLI)s agent <topic> --anonymous`, which returns the local-only
-flow (when one exists for that topic).
+local mode, fetch the recipe with
+`%(TASKLESS_CLI)s agent <topic> --local`, which returns the local-only
+flow (when one exists for that topic). `--anonymous` is the flag's
+original name and still works as an alias.
 
 ## First-run latency
 

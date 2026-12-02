@@ -194,7 +194,7 @@ What the hook runs depends on the developer's login, as for any
 Logged in, `check` verifies the rules with the Taskless service, a network
 call on every commit, and runs the runtime rules that pass. Logged
 out, it runs ast-grep and Vale rules and skips runtime ones. If that
-network call makes commits too slow, `--anonymous` skips it, and with
+network call makes commits too slow, `--local` skips it, and with
 it the runtime rules and the edited-rule check; that is the user's
 call, and CI with a token stays the backstop. Never add
 `--dangerously-run-scripts`: it executes rule code nobody verified,

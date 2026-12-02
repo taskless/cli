@@ -33,7 +33,7 @@ import { applyVerdicts, NOT_IN_PLAN_REASON } from "./verdicts";
  * - `--dangerously-run-scripts`: nothing. No reconcile, no signatures, every
  *   rule of every engine runs, runtime included. The flag does only what its
  *   name says.
- * - logged out, `--anonymous`, no remote, or a reconcile that cannot complete:
+ * - logged out, `--local`, no remote, or a reconcile that cannot complete:
  *   static rules run unverified, runtime rules are skipped, and the exit code
  *   is untouched. Tamper detection needs the service; its absence is not a
  *   failure.
@@ -136,16 +136,16 @@ export async function planCheck(
   }
 
   if (options.anonymous) {
-    // `--anonymous` already says "do not verify". With nothing skipped, a
+    // `--local` already says "do not verify". With nothing skipped, a
     // notice would only repeat that back on every run (#732). Runtime rules
     // that did not run are a consequence worth naming, so they keep it.
     if (discovered.length === 0) {
-      log.write("unverified run: `--anonymous` was set, no runtime rules");
+      log.write("unverified run: `--local` was set, no runtime rules");
       return empty;
     }
     return unverified(discovered, {
-      cause: "`--anonymous` was set",
-      remedy: ["Run `check` without `--anonymous` to verify them."],
+      cause: "`--local` was set",
+      remedy: ["Run `check` without `--local` to verify them."],
     });
   }
   const token = await getToken(cwd, { silent: true });

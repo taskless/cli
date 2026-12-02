@@ -13,6 +13,7 @@ import {
 } from "../schemas/info";
 import { makeErrorEnvelope } from "../types/errors";
 import { resolveRepositoryContext } from "../util/git-remote";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 import { readManifest } from "../filesystem/manifest";
 import { reconcileReport, reconcileStatus } from "../rules/reconcile-status";
 import { TASKLESS_DIRECTORY } from "../rules/vale/formats";
@@ -46,7 +47,7 @@ function describeAuth(
       return "not logged in";
     }
     case "anonymous": {
-      return "not checked (--anonymous)";
+      return "not checked (--local)";
     }
   }
 }
@@ -67,16 +68,12 @@ export const infoCommand = defineCommand({
       description: "Output as JSON",
       default: false,
     },
-    anonymous: {
-      type: "boolean",
-      description: "Skip the API/auth probe and report local state only",
-      default: false,
-    },
+    ...localModeFlags("Skip the API/auth probe and report local state only"),
   },
   async run({ args }) {
     const cwd = resolve(args.dir ?? process.cwd());
 
-    // The repository context resolves regardless of `--anonymous`: it comes
+    // The repository context resolves regardless of `--local`: it comes
     // from the local git remote, not from the API, so suppressing it would
     // hide capability state that has nothing to do with the auth probe.
     const [harnesses, tools, token, repository, manifest, pinnedCli] =
@@ -86,7 +83,7 @@ export const infoCommand = defineCommand({
         // context, which is the same never-throwing call as `repository` below
         // and cheap enough not to be worth threading through.
         detectHostTools(cwd),
-        args.anonymous ? Promise.resolve() : getToken(cwd),
+        isLocalMode(args) ? Promise.resolve() : getToken(cwd),
         resolveRepositoryContext(cwd),
         // Never fails: an absent or unreadable manifest is an ordinary state for
         // a project that has not been initialised, and `info` still has plenty
@@ -107,7 +104,7 @@ export const infoCommand = defineCommand({
     let auth: { user: string; email?: string; orgs: string[] } | undefined;
     let authState: AuthState;
     let unreachableReason: string | undefined;
-    if (args.anonymous) {
+    if (isLocalMode(args)) {
       authState = "anonymous";
     } else if (token === undefined) {
       authState = "none";

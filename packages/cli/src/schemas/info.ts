@@ -115,7 +115,7 @@ export const outputSchema = z.object({
       "in again; `unreachable` the service could not be reached or did not " +
       "answer usably, so the token is unverified and may be fine, try later; " +
       "`upgrade_required` the service no longer supports this CLI version, " +
-      "so upgrade it; `none` no token; `anonymous` `--anonymous` skipped the " +
+      "so upgrade it; `none` no token; `anonymous` `--local` skipped the " +
       "probe"
   ),
   auth: authSchema

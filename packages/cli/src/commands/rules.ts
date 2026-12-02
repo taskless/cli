@@ -54,6 +54,7 @@ import { CLIError } from "../util/cli-error";
 import { formatZodIssues, readJsonInput } from "../util/json-input";
 import { type CLIErrorCode, writeJsonError } from "../types/errors";
 import { getCliPrefix } from "../util/package-manager";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 
 /** Why submitting a request or an iteration failed, as a message and a code. */
 function describeSubmitFailure(
@@ -345,12 +346,9 @@ const createCommand = defineCommand({
       description:
         "Keep waiting on a request a previous run submitted, by the request id it printed, instead of submitting a new one",
     },
-    anonymous: {
-      type: "boolean",
-      description:
-        "Direct the agent to use the local-only recipe (no API call)",
-      default: false,
-    },
+    ...localModeFlags(
+      "Direct the agent to use the local-only recipe (no API call)"
+    ),
   },
   async run({ args }) {
     const cwd = resolve(args.dir ?? process.cwd());
@@ -370,13 +368,13 @@ const createCommand = defineCommand({
       throw new CLIError(message, code, { reported: true });
     }
 
-    if (args.anonymous) {
+    if (isLocalMode(args)) {
       // Anonymous rule creation runs in the agent, not the CLI. Point the
       // agent at the local-only recipe and exit cleanly. That recipe is
       // `create-sg-rule`: authoring an ast-grep rule on-device with no service
       // call is exactly what anonymous mode asks for, so it is the destination
-      // rather than an `--anonymous` variant of the service recipe.
-      const message = `Anonymous rule generation runs in the agent. Run \`${getCliPrefix()} agent create-sg-rule\` to fetch the local-only recipe.`;
+      // rather than a `--local` variant of the service recipe.
+      const message = `Local-mode rule generation runs in the agent. Run \`${getCliPrefix()} agent create-sg-rule\` to fetch the local-only recipe.`;
       if (args.json) {
         writeJsonError("INVALID_INPUT", message);
       } else {
@@ -493,12 +491,9 @@ const improveCommand = defineCommand({
       description:
         "Keep waiting on a request a previous run submitted, by the request id it printed, instead of submitting a new one",
     },
-    anonymous: {
-      type: "boolean",
-      description:
-        "Direct the agent to use the local-only recipe (no API call)",
-      default: false,
-    },
+    ...localModeFlags(
+      "Direct the agent to use the local-only recipe (no API call)"
+    ),
   },
   async run({ args }) {
     const cwd = resolve(args.dir ?? process.cwd());
@@ -518,8 +513,8 @@ const improveCommand = defineCommand({
       throw new CLIError(message, code, { reported: true });
     }
 
-    if (args.anonymous) {
-      const message = `Anonymous rule improvement runs in the agent. Run \`${getCliPrefix()} agent improve-rule --anonymous\` to fetch the local-only recipe.`;
+    if (isLocalMode(args)) {
+      const message = `Local-mode rule improvement runs in the agent. Run \`${getCliPrefix()} agent improve-rule --local\` to fetch the local-only recipe.`;
       if (args.json) {
         writeJsonError("INVALID_INPUT", message);
       } else {
@@ -632,11 +627,7 @@ const metaCommand = defineCommand({
       description: "Output as JSON",
       default: false,
     },
-    anonymous: {
-      type: "boolean",
-      description: "Accepted for compatibility; meta is purely local",
-      default: false,
-    },
+    ...localModeFlags("Accepted for compatibility; meta is purely local"),
     id: {
       type: "positional",
       description: "Rule ID to look up",
@@ -711,11 +702,7 @@ const deleteCommand = defineCommand({
       alias: "d",
       description: "Working directory",
     },
-    anonymous: {
-      type: "boolean",
-      description: "Accepted for compatibility; delete is purely local",
-      default: false,
-    },
+    ...localModeFlags("Accepted for compatibility; delete is purely local"),
     json: {
       type: "boolean",
       description:

@@ -630,7 +630,7 @@ export async function verifyOneRule(
   //
   // Dropping it is strictly more conservative: nothing runs that would not have
   // run before, and the blessed case that used to run without the flag now
-  // needs it. It also removes the `--anonymous` question rather than answering
+  // needs it. It also removes the `--local` question rather than answering
   // it, since with no network there is nothing to suppress.
   if (options.dangerouslyRunScripts !== true) {
     // Neither a pass nor a failure (D2), and the message has to say what would

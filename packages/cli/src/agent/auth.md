@@ -68,8 +68,8 @@ If the token comes from the `TASKLESS_TOKEN` environment variable,
 saved login would not be used while the variable is set. Tell the user
 to replace or unset `TASKLESS_TOKEN`.
 
-The `--anonymous` flag is rejected on `auth login`, it errors with
-"auth commands cannot be anonymous". Don't pass it.
+The `--local` flag is rejected on `auth login`, it errors with
+"auth commands cannot run in local mode (--local)". Don't pass it.
 
 ### Logout
 
@@ -111,7 +111,7 @@ report.
 
 | code            | meaning                                                                              | fix                                  |
 |-----------------|--------------------------------------------------------------------------------------|--------------------------------------|
-| `INVALID_INPUT` | `--anonymous` passed to `auth login` (rejected: auth commands cannot be anonymous)   | Don't pass `--anonymous`             |
+| `INVALID_INPUT` | `--local` passed to `auth login` (rejected: auth commands cannot run in local mode) | Don't pass `--local`             |
 | `NETWORK_ERROR` | Device flow / token endpoint unreachable. The pending login is kept                  | Check connectivity; run it again     |
 | `AUTH_EXPIRED`  | The code expired before the user approved it                                         | Run it again; show the new URL/code  |
 | `AUTH_REQUIRED` | The user denied the request, or `auth logout` or another login cancelled it          | Ask the user; run it again to retry  |

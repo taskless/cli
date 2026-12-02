@@ -146,7 +146,7 @@ beyond a clean pass, "No rules configured", and findings (step 3):
   or `entitlement.withheld` under `--json`) → tell the user CI will
   fail until the organization's plan includes runtime rules. This is
   not a findings failure and editing the rules will not fix it. Do not
-  add `--anonymous` or `--dangerously-run-scripts` to the CI command to
+  add `--local` or `--dangerously-run-scripts` to the CI command to
   get green; both hide that the rules are not running.
 - A rule reported as edited (`failures` names it; `integrity` lists it
   as `unsafe`) → CI will fail until it is put back. Run

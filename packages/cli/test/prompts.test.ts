@@ -602,7 +602,7 @@ describe("anonymous variants", () => {
     const anonymous = getRecipe("improve-rule", { anonymous: true });
     expect(anonymous).toBeDefined();
     expect(anonymous).not.toBe(canonical);
-    expect(anonymous).toContain("(anonymous)");
+    expect(anonymous).toContain("(local mode)");
   });
 
   it("falls back to the canonical recipe for a topic without one", () => {
@@ -1022,7 +1022,7 @@ describe("fixture sources", () => {
 
   it("the anonymous improve-rule carries it, since it adds cases itself", () => {
     const rendered = getRecipe("improve-rule", { anonymous: true });
-    expect(rendered).toContain("(anonymous)");
+    expect(rendered).toContain("(local mode)");
     expect(rendered).toContain("**Where the cases come from.**");
   });
 

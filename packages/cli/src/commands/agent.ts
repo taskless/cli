@@ -32,6 +32,7 @@ import {
   processLauncherContext,
   projectLauncher,
 } from "../util/package-manager";
+import { isLocalMode, localModeFlags } from "../util/local-flag";
 
 // Recipe-only topics (no backing subcommand) that should still be
 // discoverable from the `taskless agent` index. The rule-authoring front
@@ -127,7 +128,7 @@ const REFUSED_TOOLS = new Map<string, string>([
     "black",
     "it is a formatter and holds no rules; decide again with `agent route`.",
   ],
-  ["anonymous", "pass `--anonymous` for the local-only variant."],
+  ["anonymous", "pass `--local` for the local-only variant."],
 ]);
 
 export function createAgentCommand(subCommands: SubCommandsDef) {
@@ -143,12 +144,9 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
         description: "Working directory",
         default: process.cwd(),
       },
-      anonymous: {
-        type: "boolean",
-        description:
-          "Return the local-only recipe variant when the topic has one",
-        default: false,
-      },
+      ...localModeFlags(
+        "Return the local-only recipe variant when the topic has one"
+      ),
       tool: {
         type: "string",
         description:
@@ -168,7 +166,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
     },
     async run({ args, rawArgs }) {
       // Extract positional args from rawArgs, skipping flags and their values.
-      // --dir/-d/--tool/--section take a value; --json/--anonymous/--full are
+      // --dir/-d/--tool/--section take a value; --json/--local/--anonymous/--full are
       // boolean and do not.
       const valueFlagSet = new Set(["--dir", "-d", "--tool", "--section"]);
       const positionals: string[] = [];
@@ -242,7 +240,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
         }
 
         console.log(
-          "\nAppend `--anonymous` to any rule/check command to skip the Taskless API"
+          "\nAppend `--local` to any rule/check command to skip the Taskless API"
         );
         console.log("and use local-only behavior.");
         const prefix = getCliPrefix();
@@ -304,7 +302,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       }
 
       // Anonymous variant lookup: prefer <topic>.anonymous.md when
-      // --anonymous is set, fall back to the canonical recipe. The lookup and
+      // --local (or its alias --anonymous) is set, fall back to the canonical recipe. The lookup and
       // the render both live in the shared prompts module, so `agent` and the
       // `@taskless/cli/prompts` export emit the same text.
       //
@@ -320,7 +318,10 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       // template is asked (`variables` comes from sprintf's own parse) rather
       // than a topic name being hardcoded, so the next recipe to use the
       // mechanism needs no edit here.
-      const template = getRawRecipe(key, { anonymous: args.anonymous, tool });
+      const template = getRawRecipe(key, {
+        anonymous: isLocalMode(args),
+        tool,
+      });
       const hostTools = template?.variables.some((name) =>
         HOST_TOOL_VARIABLES.has(name)
       )
@@ -365,7 +366,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       const served = getServedRecipe(
         key,
         {
-          anonymous: args.anonymous,
+          anonymous: isLocalMode(args),
           tool,
           invocation,
           hostTools,

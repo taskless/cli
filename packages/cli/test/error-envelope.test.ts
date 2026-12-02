@@ -249,11 +249,11 @@ describe("standardized error envelope (--json)", () => {
   });
 
   describe("auth login", () => {
-    it("emits INVALID_INPUT when --anonymous is set", async () => {
+    it("emits INVALID_INPUT when --local is set", async () => {
       const result = await runCli([
         "auth",
         "login",
-        "--anonymous",
+        "--local",
         "--json",
         "-d",
         cwd,
@@ -261,7 +261,7 @@ describe("standardized error envelope (--json)", () => {
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
       expect(env.code).toBe("INVALID_INPUT");
-      expect(env.message).toContain("anonymous");
+      expect(env.message).toContain("local mode");
     });
   });
 
