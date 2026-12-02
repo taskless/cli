@@ -37,16 +37,20 @@ interface IgnoreTarget {
   /**
    * Root files that hold this tool's ignores. Any of them mentioning
    * {@link IgnoreTarget.needle} means the project already handled Taskless,
-   * and the tool is left out of the report.
+   * and the tool is left out of the report. The first that exists is the one
+   * the report names, so they are listed in the order to prefer.
    */
   files: readonly string[];
-  /** The text whose presence counts as handled. */
-  needle: string;
+  /** The entry whose presence counts as handled. */
+  needle: RegExp;
   /** Whether the tool formats markdown, and so reaches reference stubs. */
   markdown: boolean;
   /** Where to put the entries, given the first of `files` that exists. */
   location: (found: string | undefined) => string;
-  render: (patterns: readonly string[]) => {
+  render: (
+    patterns: readonly string[],
+    found: string | undefined
+  ) => {
     patterns: string[];
     snippet: string;
   };
@@ -58,6 +62,25 @@ const quoted = (patterns: readonly string[]): string =>
 const PYPROJECT = "pyproject.toml";
 
 /**
+ * `.taskless` as a path, not as black's escaped `\.taskless`. A shared
+ * `pyproject.toml` can hold black's entry and no ruff one, and a substring
+ * match would read the first as the second.
+ */
+const PLAIN = /(?<!\\)\.taskless/;
+
+const FLAT_ESLINT_CONFIGS = ESLINT_CONFIG_FILES.filter((file) =>
+  file.startsWith("eslint.config.")
+);
+
+/**
+ * A project on legacy ESLint config: a `.eslintrc*` (or `.eslintignore`) and
+ * no flat config. Its ignores go in `.eslintignore`, since an `.eslintrc*` has
+ * no `ignores` key and a flat-config object pasted into one does nothing.
+ */
+const legacyEslint = (found: string | undefined): boolean =>
+  found !== undefined && !FLAT_ESLINT_CONFIGS.includes(found);
+
+/**
  * The formatters and linters that walk the whole tree and so reach
  * `.taskless/`. A tool that reads only what a config names (stylelint reads
  * CSS, which Taskless installs none of) is left out.
@@ -66,7 +89,7 @@ const TARGETS: readonly IgnoreTarget[] = [
   {
     tool: "prettier",
     files: [".prettierignore"],
-    needle: ".taskless",
+    needle: PLAIN,
     markdown: true,
     location: () => ".prettierignore",
     render: (patterns) => ({
@@ -76,25 +99,36 @@ const TARGETS: readonly IgnoreTarget[] = [
   },
   {
     tool: "eslint",
-    files: [...ESLINT_CONFIG_FILES, ".eslintignore"],
-    needle: ".taskless",
+    // Flat configs first, so a project mid-migration with both is told the
+    // flat form, which is the one ESLint 9 reads.
+    files: [
+      ...FLAT_ESLINT_CONFIGS,
+      ...ESLINT_CONFIG_FILES.filter(
+        (file) => !FLAT_ESLINT_CONFIGS.includes(file)
+      ),
+      ".eslintignore",
+    ],
+    needle: PLAIN,
     markdown: false,
-    location: (found) =>
-      found === undefined || found === ".eslintignore"
-        ? "your ESLint config"
-        : found,
-    render: (patterns) => ({
+    location: (found) => {
+      if (legacyEslint(found)) return ".eslintignore";
+      return found ?? "your ESLint config";
+    },
+    render: (patterns, found) => ({
       patterns: [...patterns],
       // A config object holding only `ignores` is a global ignore in a flat
       // config, which is what keeps typescript-eslint from type-checking a
-      // fixture no tsconfig includes.
-      snippet: `{ ignores: [${quoted(patterns)}] }`,
+      // fixture no tsconfig includes. With no config file found (only the
+      // dependency), the flat form is ESLint 9's default.
+      snippet: legacyEslint(found)
+        ? patterns.join("\n")
+        : `{ ignores: [${quoted(patterns)}] }`,
     }),
   },
   {
     tool: "biome",
     files: ["biome.json", "biome.jsonc"],
-    needle: ".taskless",
+    needle: PLAIN,
     markdown: false,
     location: (found) => found ?? "biome.json",
     render: (patterns) => {
@@ -115,7 +149,7 @@ const TARGETS: readonly IgnoreTarget[] = [
       "oxlint.config.ts",
       "oxlint.config.mts",
     ],
-    needle: ".taskless",
+    needle: PLAIN,
     markdown: false,
     location: (found) => found ?? ".oxlintrc.json",
     render: (patterns) => {
@@ -129,7 +163,7 @@ const TARGETS: readonly IgnoreTarget[] = [
   {
     tool: "ruff",
     files: ["ruff.toml", ".ruff.toml", PYPROJECT],
-    needle: ".taskless",
+    needle: PLAIN,
     markdown: false,
     location: (found) =>
       found === undefined || found === PYPROJECT
@@ -148,7 +182,7 @@ const TARGETS: readonly IgnoreTarget[] = [
     files: [PYPROJECT],
     // black takes a regular expression, so its entry is the escaped form.
     // ruff's plain `.taskless` in the same file does not count for black.
-    needle: String.raw`\.taskless`,
+    needle: /\\\.taskless/,
     markdown: false,
     location: () => `${PYPROJECT}, under [tool.black]`,
     render: (patterns) => {
@@ -205,14 +239,15 @@ export async function findToolIgnores(
       const text = await readText(join(cwd, file));
       if (text === undefined) continue;
       found ??= file;
-      if (text.includes(target.needle)) {
+      if (target.needle.test(text)) {
         handled = true;
         break;
       }
     }
     if (handled) continue;
     const rendered = target.render(
-      target.markdown ? [...base, ...stubs] : base
+      target.markdown ? [...base, ...stubs] : base,
+      found
     );
     ignores.push({
       tool: target.tool,
