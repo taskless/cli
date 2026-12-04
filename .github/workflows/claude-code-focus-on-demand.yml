@@ -152,8 +152,11 @@ jobs:
           # review workflow's `trigger_phrase` comment has the measurement.
           trigger_phrase: "@claude /focus"
           include_fix_links: false
-          # THE `Focus areas:` LINE IS A CONTRACT with the verify step below.
-          # Reword it in both places in the same commit, or every run fails.
+          # THE `Focus areas:` AND `Focus status: complete` LINES ARE A
+          # CONTRACT with the verify step below. Reword either in both places
+          # in the same commit, or every run fails. The completion line is
+          # plain text because the action's `update_claude_comment` tool
+          # strips HTML comments from the body.
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ steps.prep.outputs.pr }}
@@ -245,6 +248,17 @@ jobs:
             quickly. If you posted fewer than requested, or skipped an area
             because an existing thread already covers it, say so here.
 
+            FINISH that top-level comment with EXACTLY this line, on its own,
+            as the very last line of the comment:
+
+              Focus status: complete
+
+            Write it only in your final update, once every inline comment is
+            posted and every item in your progress checklist is checked. A
+            workflow step reads it as proof the pass finished: a comment whose
+            last line is anything else, or that still shows an unchecked
+            `- [ ]` item or an "in progress" heading, fails the run.
+
             TOOLS. Read the diff with `gh pr diff`. `git` IS NOT AVAILABLE and
             every `git` call you make is refused and wasted; do not report its
             absence as a limitation. The substitutions are exact:
@@ -271,7 +285,9 @@ jobs:
       # workflow's `Verify the review actually ran` step records the incidents
       # behind every choice here: why the verdict is the posted comment and not
       # `num_turns`, why bodies go through `@json`, why the run id is anchored
-      # on its right, and why only bot comments count.
+      # on its right, why only bot comments count, and why the marker line
+      # alone is not enough (taskless/taskless #619: a run that stopped early
+      # passed on a mode line written into its checklist).
       #
       # This is INLINE rather than a shared script or a local composite action
       # on purpose. On issue_comment the workflow file comes from the default
@@ -293,11 +309,61 @@ jobs:
         run: |
           set -uo pipefail
 
+          # Same checker as the review workflow's verify step; its comments
+          # explain each test. Exits 0 only for a comment from this run that
+          # has the `Focus areas:` line, ends on `Focus status: complete`, and
+          # shows no unchecked item or "in progress" heading outside fences.
+          comments="${RUNNER_TEMP:-/tmp}/bot-comments.jsonl"
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" \
+            --paginate --jq '.[] | select(.user.type == "Bot") | .body | @json' \
+            > "$comments" 2>/dev/null || true
+
           posted=false
-          if gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" \
-               --paginate --jq '.[] | select(.user.type == "Bot") | .body | @json' 2>/dev/null \
-             | grep -E "runs/${GITHUB_RUN_ID}([^0-9]|$)" \
-             | grep -qF "Focus areas:"; then
+          if python3 - "$comments" "$GITHUB_RUN_ID" "Focus areas:" "Focus status: complete" <<'PYEOF'
+          import json, re, sys
+
+          path, run_id, mode_line, done_line = sys.argv[1:5]
+          this_run = re.compile(r"runs/" + re.escape(run_id) + r"(?![0-9])")
+          fenced = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.M | re.S)
+          unchecked = re.compile(r"^[ \t]*[-*+][ \t]+\[ \]", re.M)
+          in_progress = re.compile(r"^[ \t]*#{1,6}[ \t].*\bin progress\b", re.M | re.I)
+
+          found, reasons = 0, set()
+          with open(path) as fh:
+              for record in fh:
+                  try:
+                      body = json.loads(record)
+                  except json.JSONDecodeError:
+                      continue
+                  if not isinstance(body, str) or not this_run.search(body):
+                      continue
+                  found += 1
+                  problems = []
+                  if mode_line not in body:
+                      problems.append("no mode line")
+                  lines = [l for l in body.splitlines() if l.strip()]
+                  last = lines[-1].strip().strip("*_").strip() if lines else ""
+                  if last != done_line:
+                      problems.append("last line is not the completion line")
+                  prose = fenced.sub("", body)
+                  if unchecked.search(prose):
+                      problems.append("unchecked checklist item")
+                  if in_progress.search(prose):
+                      problems.append("'in progress' heading")
+                  if not problems:
+                      sys.exit(0)
+                  reasons.update(problems)
+
+          if found:
+              print(
+                  f"::warning::{found} bot comment(s) cite this run, but none is"
+                  f" a completed focus summary: {', '.join(sorted(reasons))}."
+              )
+          else:
+              print("::warning::No bot comment cites this run.")
+          sys.exit(1)
+          PYEOF
+          then
             posted=true
           fi
           export FOCUS_POSTED="$posted"
@@ -375,9 +441,10 @@ jobs:
           if not posted:
               print(
                   "::error::No completed focus summary from this run is on the"
-                  " pull request. Expected a comment citing this run and"
-                  " beginning with 'Focus areas:'. Treating this as a failure"
-                  " so it is not mistaken for a clean pass."
+                  " pull request. Expected a comment citing this run, with a"
+                  " 'Focus areas:' line and ending with 'Focus status:"
+                  " complete'. Treating this as a failure so it is not"
+                  " mistaken for a clean pass."
               )
               failed = True
 
