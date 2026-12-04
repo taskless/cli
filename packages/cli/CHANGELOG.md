@@ -1,5 +1,29 @@
 # @taskless/cli
 
+## 0.13.9
+
+[Compare with v0.13.8](https://github.com/taskless/cli/compare/v0.13.8...v0.13.9)
+
+### Patch Changes
+
+- c833465: `validate` trap notices can now be acknowledged per rule. Each ast-grep authoring-trap notice has a stable id (`ellipsis-before-comma`, `comma-before-ellipsis`, `sibling-without-stopby`, `descent-without-stopby`, `awaited-generic-callee`), and a rule that lists one under `metadata.taskless.acknowledge` stops drawing that notice while every other notice on it still prints. `validate --json` and `verify --json` report what was silenced in a new, always-present `acknowledged` array, and an unknown id draws a notice of its own. The `create-sg-rule` and `validate-rule` recipes document the ids and when to acknowledge one.
+- dfdcf8a: `check --anonymous` no longer prints "Rules were not verified" on every run in a project with no runtime rules. The flag already asks for an unverified run, so the notice only repeated it back into every local and CI log. Static rules still run unverified exactly as before. A project with runtime rules keeps the notice, since it is what says those rules were skipped, and every other unverified cause (no token, no repository URL, a reconcile that cannot complete) still prints its notice and remedy.
+- 0dc4f15: The `check` agent recipe (topic v12) now documents `--rule <id>`, which has existed since 0.11.3: it runs only the named rule, repeats (`--rule a --rule b`), and works with `--json` and `--summary`. For a large repository the recipe gives the order to use: `check --json --summary` to see which rules fired and how often, then `check --json --rule <id>` for one rule's findings, so an agent never has to read or filter every finding to see where one rule fired.
+- 7574be5: golangci-lint now has its own `create-legacy-rule` recipe and a paragraph in `route`, naming `forbidigo` and `depguard` as the catch-alls to check first and saying where settings go in a v1 and a v2 config. Detection itself was already in place; an agent in a Go repository previously got only the generic recipe for it.
+- 18cf36d: Onboarding now reads Gemini CLI's `GEMINI.md` as an agent-memory source, including nested copies and any file `context.fileName` in `.gemini/settings.json` renames it to, and the report credits it under `agent-files`. Install detection of Gemini CLI from `GEMINI.md` or `.gemini/` is now covered by tests.
+- 3666da2: `init` now tells you which ignore entries your formatter and linters need for Taskless's files. A formatter used to rewrite the files `init` owns (`.taskless/bin/cli.mjs`, `taskless.json`, the skill file), and a type-aware linter failed on rule fixtures, until each was excluded by hand. For each of prettier, eslint, biome, oxlint, ruff and black that it detects, `init` prints the file to edit and a snippet in that tool's syntax, and `init --json` carries the same list as `ignores`. It never edits those files itself, and a tool whose config already mentions `.taskless` is not named again.
+- a1513a3: `--local` is the new name for `--anonymous`. It runs a command in local mode: no Taskless API call, no auth lookup, and only rules that can run without the service. `--anonymous` keeps working as an alias on every command, so existing scripts, CI configs and git hooks need no change, but docs, recipes and the Taskless skill now use `--local`, and messages the CLI prints name it (for example the `check` notice now reads "`--local` was set"). `info --json` still reports `authState: "anonymous"` when the probe is skipped.
+- 3c9810f: The README now says that answering no to pnpm's prompt to run esbuild's build script is safe when installing with `pnpm dlx`. esbuild's postinstall step only checks its platform binary, and Taskless works without it.
+- ef7c341: `taskless report` now names each evidence kind separately in the publish summary (`review comment`, `fix-up commit`, `issue`, `agent file`, `convention`, `doc`, `test`) instead of folding counts into `times in reviews` and `times in conventions`.
+- 14fd098: The reference stubs Taskless installs into each tool directory now say that `pnpm dlx`, `yarn dlx` and `bunx` work in place of `npx` when restoring a missing `.taskless/skills/` file. An agent whose harness denies `npx` used to be pointed at a command it couldn't run. The restore command itself is unchanged and still version-free, so stubs don't move between releases. Your next `init` or `update` rewrites existing stubs once to add the sentence, so expect a one-line change in each tool directory's `SKILL.md`.
+- 9246c69: Update the bundled Vale to 3.29.0.
+
+  Vale rules now check AsciiDoc (`.adoc`, `.asc`, `.asciidoc`), reStructuredText (`.rst`, `.rest`) and Typst (`.typ`) files. Vale reads them without an external program, so `check` no longer leaves them out of the run with a skipped-files notice, and a rule that reaches them can report findings it did not before.
+
+  LaTeX (`.tex`, `.ltx`, `.latex`) and Markdoc (`.mdoc`, `.markdoc`) are read as markup: prose is linted, and math, `\verb`, comments and code fences are not. A rule that reached `.tex` used to fire on commands and math, so some findings there disappear.
+
+- 7a46d5a: `taskless init` run from a terminal now says it installs without asking and names the command that opens the setup wizard (`npx @taskless/cli` with no arguments), so running `init` to get the wizard back no longer leaves you guessing. Agents, scripts, CI, and `--json` don't see the line. A bare `npx @taskless/cli` in a terminal with `CI` set now says `CI` is why the wizard didn't start, where it used to tell you to run from a terminal you were already in.
+
 ## 0.13.8
 
 [Compare with v0.13.7](https://github.com/taskless/cli/compare/v0.13.7...v0.13.8)
