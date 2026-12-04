@@ -636,7 +636,7 @@ jobs:
 
           path, run_id, mode_line, done_line = sys.argv[1:5]
           this_run = re.compile(r"runs/" + re.escape(run_id) + r"(?![0-9])")
-          fenced = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.M | re.S)
+          fenced = re.compile(r"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[`~]*[ \t]*$", re.M | re.S)
           unchecked = re.compile(r"^[ \t]*[-*+][ \t]+\[ \]", re.M)
           in_progress = re.compile(r"^[ \t]*#{1,6}[ \t].*\bin progress\b", re.M | re.I)
 
