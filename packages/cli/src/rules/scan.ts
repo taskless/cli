@@ -225,7 +225,10 @@ const GIT_DIRECTORY = ".git";
  * exclusions both apply, unlike Vale's `--glob`, where the last one silently
  * wins. So this is a list rather than one combined brace pattern.
  */
-const EXCLUDED_DIRECTORIES = [TASKLESS_DIRECTORY, GIT_DIRECTORY] as const;
+export const EXCLUDED_DIRECTORIES = [
+  TASKLESS_DIRECTORY,
+  GIT_DIRECTORY,
+] as const;
 
 /**
  * How every `sg scan` we spawn is told to walk the project.
