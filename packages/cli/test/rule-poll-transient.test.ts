@@ -498,7 +498,7 @@ describe("rule create: transient failures while polling and fetching", () => {
       const fetchMock = await stub({});
 
       await expect(
-        resume("create", REQUEST_ID, "--from", "request.json")
+        resume("create", REQUEST_ID, "--from=request.json")
       ).rejects.toThrow();
 
       expect(lastEnvelope().code).toBe("INVALID_INPUT");
