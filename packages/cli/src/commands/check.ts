@@ -455,7 +455,9 @@ export const checkCommand = defineCommand({
           text =
             diffSource.kind === "stdin"
               ? await readStdin()
-              : await readFile(resolve(diffSource.path), "utf8");
+              : // Against the project, as `--from` is elsewhere: with
+                // `--dir`, a relative diff file names one in that project.
+                await readFile(resolve(cwd, diffSource.path), "utf8");
         } catch (error) {
           refuse(
             `Could not read the diff from ${diffSource.kind === "stdin" ? "stdin" : diffSource.path}: ${error instanceof Error ? error.message : String(error)}`
