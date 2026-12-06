@@ -1,6 +1,6 @@
 ## 1. Diff parser
 
-- [ ] 1.1 Add a unified-diff file-list parser under `packages/cli/src/util/` returning `{ paths, recognized }`: `+++` path with one component stripped, `diff --git` fallback for binary, mode-only and pure-rename entries, `/dev/null` deletions dropped, C-quoted paths unquoted, duplicates collapsed; verify with unit tests over fixture diffs from git (default `a/`/`b/`, mnemonic `i/`/`w/`, rename, binary, delete, quoted path) and a non-diff input that yields `recognized: false`
+- [x] 1.1 Add a unified-diff file-list parser under `packages/cli/src/util/` returning `{ paths, recognized }`: `+++` path with one component stripped, `diff --git` fallback for binary, mode-only and pure-rename entries, `/dev/null` deletions dropped, C-quoted paths unquoted, duplicates collapsed; verify with unit tests over fixture diffs from git (default `a/`/`b/`, mnemonic `i/`/`w/`, rename, binary, delete, quoted path) and a non-diff input that yields `recognized: false`
 
 ## 2. check --diff[=<file>]
 
