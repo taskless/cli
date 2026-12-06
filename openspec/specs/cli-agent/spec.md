@@ -609,7 +609,7 @@ When rendered with `mechanics: false`, the paragraph SHALL name no invocation an
 #### Scenario: A diff-scoped check is not a command substitution
 
 - **WHEN** the `check` recipe describes scanning the files a branch changed
-- **THEN** it SHALL tell the agent to run `git diff --name-only` as its own call and pass the paths it printed
+- **THEN** it SHALL tell the agent to run `git diff` as its own call, save its output to a file, and pass that file as `check --diff=<file>`
 - **AND** SHALL NOT show `$(git diff ...)` inside a Taskless command line
 
 ### Requirement: Recipes fetched through a launcher name the launcher

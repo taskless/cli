@@ -215,6 +215,18 @@ describe("check --diff", () => {
     expect([...files]).toEqual(["sample.js"]);
   });
 
+  it("resolves a relative --diff=<file> against --dir, as --from does", async () => {
+    await writeFile(join(directory, "change.patch"), modifies("sample.js"));
+    // Spawned from elsewhere, so only resolving against `-d` finds the file.
+    const run = await runCli(
+      ["check", "-d", directory, "--json", "--diff=change.patch"],
+      ""
+    );
+    expect(run.exitCode).toBe(1);
+    const files = new Set(parse(run).results?.map((result) => result.file));
+    expect([...files]).toEqual(["sample.js"]);
+  });
+
   it("refuses a --diff file that cannot be read", async () => {
     const run = await runCli(
       [

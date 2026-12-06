@@ -51,14 +51,14 @@ in CI (diff-only scan), or after rule create/improve to validate.
    ```
    %(TASKLESS_CLI)s check --json src/foo.ts src/bar.ts
    ```
-   or, against a git diff: run `git diff --name-only main...HEAD` as
-   its own call, then pass the paths it printed:
+   or, against a git diff: run `git diff --no-ext-diff --no-color
+   main...HEAD` as its own call, save its output to
+   `.taskless/.tmp-diff.patch` with your file tools, then:
    ```
-   %(TASKLESS_CLI)s check --json src/foo.ts src/deleted.ts
+   %(TASKLESS_CLI)s check --json --diff=.taskless/.tmp-diff.patch
    ```
-   Paths that don't exist on disk are skipped, so you can pass every
-   path `git diff` printed without pre-filtering. Skipped paths are
-   named in `notices`, so a mistyped path does not read as clean.
+   Delete it afterwards. Unlike a path list, `--diff` skips
+   `.taskless/`. A missing named path is skipped and named in `notices`.
 
    A path outside the project (the working directory, or `--dir`),
    existing or not, is refused with `INVALID_INPUT` and nothing is
