@@ -18,4 +18,4 @@
 
 ## 4. Release and checks
 
-- [ ] 4.1 Add a `patch` changeset describing `--diff[=<file>]`; run `pnpm typecheck`, `pnpm lint`, and the test suite, all passing
+- [x] 4.1 Add a `patch` changeset describing `--diff[=<file>]`; run `pnpm typecheck`, `pnpm lint`, and the test suite, all passing
