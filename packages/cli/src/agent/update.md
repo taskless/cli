@@ -1,4 +1,4 @@
-# Topic: update     (CLI v%(CLI_VERSION)s / topic v23)
+# Topic: update     (CLI v%(CLI_VERSION)s / topic v24)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -163,7 +163,7 @@ project, oldest first. Each entry is its own section, named
 the list of sections served on request names them oldest first too.
 Print one with:
 ```
-%(RECIPE_FETCH)supdate --section <name>
+%(RECIPE_FETCH)supdate --section=<name>
 ```
 
 An entry applies when its version is above `walk.from` (your
@@ -405,7 +405,7 @@ root-metavariable case is: nothing to do unless you see one.
 which a rule could not do before: `text & doc(section:has(> h2:contains("Decision")))`
 is the prose of one section, `~doc(...)` is everything outside it, and
 a `metric` scoped to `doc(...)` puts a word budget on that section
-alone. `%(RECIPE_FETCH)screate-vale-rule --section scopes` has the shapes and the
+alone. `%(RECIPE_FETCH)screate-vale-rule --section=scopes` has the shapes and the
 one trap (a leaf element on its own, `doc(h2)`, is inert; chain it).
 No existing rule changes; this is a reason to revisit one that was
 narrowed by hand.
@@ -486,7 +486,7 @@ inside `no-simply`'s config, which was a cross-rule override); and a
 overriding. A `.taskless/**` matcher is reported as an advisory rather
 than rejected: a whole-project `check` excludes that tree anyway, and
 on a fixture path you name the matcher is what silences the rule.
-Delete it. `%(RECIPE_FETCH)screate-vale-rule --section config-schema` lists every
+Delete it. `%(RECIPE_FETCH)screate-vale-rule --section=config-schema` lists every
 rejection and advisory.
 
 The Vale 3.22.0 and 3.23.0 changes continue in

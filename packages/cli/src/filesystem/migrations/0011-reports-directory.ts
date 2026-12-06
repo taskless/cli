@@ -27,7 +27,7 @@ its link, when it expires, and the URL that deletes it.
 
 This directory is gitignored: the delete URL is the only way to take a
 report down early, and anyone holding it can. Delete a report with
-\`taskless report --delete <file>\`.
+\`taskless report --delete=<file>\`.
 `;
 
 const migration: Migration = async (directory) => {

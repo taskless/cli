@@ -193,7 +193,7 @@ For simple-git-hooks, rerun its installer after editing the config
 ## What the hook runs
 
 What the hook runs depends on the developer's login, as for any
-`check` (see `%(RECIPE_FETCH)scheck --section what-runs`).
+`check` (see `%(RECIPE_FETCH)scheck --section=what-runs`).
 Logged in, `check` verifies the rules with the Taskless service, a network
 call on every commit, and runs the runtime rules that pass. Logged
 out, it runs ast-grep and Vale rules and skips runtime ones. If that

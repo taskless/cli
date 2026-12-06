@@ -5,7 +5,7 @@
  *
  * The rule is simple because the CLI made it simple: a flag carries its value
  * inside its own token, as `--flag=value`, and no flag ever consumes the token
- * after it (`refuseSpacedValueFlags` in `src/index.ts` turns the other spelling
+ * after it (`spacedValueFlagMessage`, called from `src/index.ts`, turns the other spelling
  * away before any command runs). So a token beginning with `-` is a flag and
  * every other token is a positional, except that `--`, the POSIX end-of-options
  * marker, makes every token after it a positional, which is what lets

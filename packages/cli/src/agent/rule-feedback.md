@@ -1,4 +1,4 @@
-# Topic: rule-feedback     (CLI v%(CLI_VERSION)s / topic v7)
+# Topic: rule-feedback     (CLI v%(CLI_VERSION)s / topic v8)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -131,7 +131,7 @@ says so; that is the user's opt-out holding, not a failure.
 
 5. **Send.** Run:
    ```
-   %(TASKLESS_CLI)s feedback send --from .taskless/.tmp-feedback.json --json
+   %(TASKLESS_CLI)s feedback send --from=.taskless/.tmp-feedback.json --json
    ```
    Under `--json`, a failure is `{ ok: false, code, message }`; see
    [Errors](#errors). On success the command prints a thank-you. With

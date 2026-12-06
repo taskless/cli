@@ -350,7 +350,7 @@ describe("taskless ast", () => {
     [["ast", "notes.unknownext"], /does not recognize the extension/],
     [["ast", "a.ts", "--lang=C#"], /has no language "C#"/],
     [["ast", "a.ts", "--range=5:2"], /--range takes/],
-    [["ast", "a.ts", "--range=40"], /No node touches --range 40/],
+    [["ast", "a.ts", "--range=40"], /No node touches --range=40/],
     [["ast", "empty.ts"], /is empty/],
     [["ast", "latin1.js"], /is not valid UTF-8/],
   ])("refuses %j with INVALID_INPUT", async (args, message) => {

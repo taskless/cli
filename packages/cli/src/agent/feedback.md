@@ -1,4 +1,4 @@
-# Topic: feedback     (CLI v%(CLI_VERSION)s / topic v2)
+# Topic: feedback     (CLI v%(CLI_VERSION)s / topic v3)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -58,7 +58,7 @@ needed.
 
 6. **Send.** Run:
    ```
-   %(TASKLESS_CLI)s feedback send --from .taskless/.tmp-feedback.json --json
+   %(TASKLESS_CLI)s feedback send --from=.taskless/.tmp-feedback.json --json
    ```
    On success the command prints a thank-you. If it says telemetry is
    disabled, nothing was sent: tell the user that, and that they can

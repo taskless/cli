@@ -141,7 +141,7 @@ function resumeRequestId(
   if (args.resume === undefined) return undefined;
   if (args.from !== undefined) {
     fail(
-      `--resume picks up a request that was already submitted, so it takes no --from file.\n  Example: ${getCliPrefix()} rule ${subcommand} --resume <requestId>`,
+      `--resume picks up a request that was already submitted, so it takes no --from file.\n  Example: ${getCliPrefix()} rule ${subcommand} --resume=<requestId>`,
       "INVALID_INPUT"
     );
   }
@@ -251,7 +251,7 @@ async function completeRequest(
     repositoryUrl: identity.repositoryUrl,
     orgId: identity.orgSubject,
     onProgress: (message: string) => console.error(message),
-    resumeCommand: `${getCliPrefix()} rule ${options.subcommand} --resume ${requestId}`,
+    resumeCommand: `${getCliPrefix()} rule ${options.subcommand} --resume=${requestId}`,
   };
 
   let delivered: Delivered;
@@ -338,7 +338,7 @@ const createCommand = defineCommand({
     from: {
       type: "string",
       description:
-        "Path to a JSON file containing the rule request (required unless --resume). Example: --from .taskless/.tmp-rule-request.json",
+        "Path to a JSON file containing the rule request (required unless --resume). Example: --from=.taskless/.tmp-rule-request.json",
     },
     resume: {
       type: "string",
@@ -416,7 +416,7 @@ const createCommand = defineCommand({
       // 1. Read and validate --from file
       if (!args.from) {
         fail(
-          `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} rule create --from request.json`,
+          `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} rule create --from=request.json`,
           "INVALID_INPUT"
         );
       }
@@ -482,7 +482,7 @@ const improveCommand = defineCommand({
     from: {
       type: "string",
       description:
-        "Path to a JSON file containing { ruleId, guidance, references? } (required unless --resume). Example: --from .taskless/.tmp-iterate-request.json",
+        "Path to a JSON file containing { ruleId, guidance, references? } (required unless --resume). Example: --from=.taskless/.tmp-iterate-request.json",
     },
     resume: {
       type: "string",
@@ -556,7 +556,7 @@ const improveCommand = defineCommand({
       // 1. Read and validate --from file
       if (!args.from) {
         fail(
-          `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} rule improve --from request.json`,
+          `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} rule improve --from=request.json`,
           "INVALID_INPUT"
         );
       }
@@ -660,7 +660,7 @@ const metaCommand = defineCommand({
           `the rule service does not return the metadata block that ` +
           `.taskless/rule-metadata/ is written from. This is not specific to "${args.id}". ` +
           `To iterate on a rule, pass its id (the rule's directory name under .taskless/rules/<engine>/) ` +
-          `to \`${getCliPrefix()} rule improve --from <file>\`, or use the local-only improve flow.`,
+          `to \`${getCliPrefix()} rule improve --from=<file>\`, or use the local-only improve flow.`,
         "RULE_META_UNAVAILABLE"
       );
     }

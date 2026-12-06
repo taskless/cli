@@ -1,4 +1,4 @@
-# Topic: create-remote-rule     (CLI v%(CLI_VERSION)s / topic v11)
+# Topic: create-remote-rule     (CLI v%(CLI_VERSION)s / topic v12)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -120,7 +120,7 @@ Two ways to legitimately be here:
 
 7. **Submit.** Run:
    ```
-   %(TASKLESS_CLI)s rule create --from .taskless/.tmp-rule-request.json --json
+   %(TASKLESS_CLI)s rule create --from=.taskless/.tmp-rule-request.json --json
    ```
    This may take 30-60 seconds while the service generates the rule.
    On failure, look the `code` up in [Errors](#errors).
@@ -190,7 +190,7 @@ the id is the rule's directory name (for example
 `no-eval-3fa9c21b`). It is what `rule improve`, `rule restore`, and
 `rule rollback` take, and it is on disk, so nothing needs recording.
 `requestId` names the generation request only. The one command that
-takes it back is `rule create --resume <requestId>` (see [Errors](#errors));
+takes it back is `rule create --resume=<requestId>` (see [Errors](#errors));
 passing it to `rule improve` as a rule id fails with `RULE_NOT_FOUND`.
 
 **Read `notices` if it is present.** It is an optional array of

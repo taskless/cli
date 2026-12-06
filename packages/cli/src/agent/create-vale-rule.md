@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v24)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v25)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -1059,7 +1059,7 @@ knows what the branch cost when it was written:
 over the whole project, run `check` with only that rule:
 
 ```
-%(TASKLESS_CLI)s check --json --rule <id>
+%(TASKLESS_CLI)s check --json --rule=<id>
 ```
 
 Count the entries in `results`. A finding carries no record of which

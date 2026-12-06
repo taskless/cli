@@ -1,4 +1,4 @@
-# Topic: improve-rule     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: improve-rule     (CLI v%(CLI_VERSION)s / topic v14)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -78,7 +78,7 @@ If the user wants the local-only flow (no API call), fetch
 
 8. **Invoke the CLI.** Run:
    ```
-   %(TASKLESS_CLI)s rule improve --from .taskless/.tmp-improve-request.json --json
+   %(TASKLESS_CLI)s rule improve --from=.taskless/.tmp-improve-request.json --json
    ```
    This may take 30-60 seconds while the API generates the update.
 
@@ -115,7 +115,7 @@ sitting next to a comma before you write that guidance. The comma is
 itself an AST node that has to match, so `f($A, $$$)` never sees a
 one-argument call and `f($$$, $A)` sees only one-argument calls, the
 pattern reads as variadic and is not.
-`%(RECIPE_FETCH)screate-sg-rule --section pattern-quirks` carries the arity
+`%(RECIPE_FETCH)screate-sg-rule --section=pattern-quirks` carries the arity
 table and both remedies. Guidance that asks to
 widen the rule when the fix is `strictness: ast` sends the iterate
 endpoint after the wrong change, and it will oblige.

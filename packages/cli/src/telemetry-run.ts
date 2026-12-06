@@ -15,7 +15,7 @@ const VERB_COMMANDS = new Set(["rule", "feedback"]);
 
 /**
  * Derive the cli_run `command` property from the raw argv. Flags (and the
- * value after `-d`/`--dir`) are skipped; the first positional is the command,
+ * value after `--dir`) are skipped; the first positional is the command,
  * and `rule` and `feedback` keep their subcommand (e.g. `rule create`,
  * `feedback send`) since that distinction is meaningful. `agent`'s topic is
  * recorded separately on cli_agent, so the command for an agent invocation is
@@ -31,7 +31,7 @@ export function resolveCommandName(rawArguments: string[]): string {
   return top;
 }
 
-/** Resolve the working directory from `-d`/`--dir`, defaulting to cwd. */
+/** Resolve the working directory from `--dir`, defaulting to cwd. */
 export function resolveCwd(rawArguments: string[]): string {
   // `--dir=<path>` is the only spelling; the entry point refuses `-d` and a
   // bare `--dir` before a command runs. Stops at `--`, after which a token

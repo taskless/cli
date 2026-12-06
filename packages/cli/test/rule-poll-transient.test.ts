@@ -202,7 +202,7 @@ describe("rule create: transient failures while polling and fetching", () => {
     expect(envelope.message).toContain("8 times in a row");
     expect(envelope.message).toContain(REQUEST_ID);
     expect(envelope.message).toContain("may still complete");
-    expect(envelope.message).toContain(`rule create --resume ${REQUEST_ID}`);
+    expect(envelope.message).toContain(`rule create --resume=${REQUEST_ID}`);
     expect(calls(fetchMock, "GET", "/cli/api/v2/request/")).toBe(8);
   });
 
@@ -298,7 +298,7 @@ describe("rule create: transient failures while polling and fetching", () => {
     expect(envelope.message).toContain(REQUEST_ID);
     expect(envelope.message).toContain("8 times in a row");
     expect(envelope.message).toContain("No rules were written");
-    expect(envelope.message).toContain(`rule create --resume ${REQUEST_ID}`);
+    expect(envelope.message).toContain(`rule create --resume=${REQUEST_ID}`);
     expect(calls(fetchMock, "GET", "/cli/api/v2/rule/")).toBe(8);
     expect(existsSync(ruleFile())).toBe(false);
   });
@@ -336,7 +336,7 @@ describe("rule create: transient failures while polling and fetching", () => {
       expect(envelope.code).toBe("NETWORK_ERROR");
       expect(envelope.message).toContain("did not finish within 30 minutes");
       expect(envelope.message).toContain('"archived"');
-      expect(envelope.message).toContain(`rule create --resume ${REQUEST_ID}`);
+      expect(envelope.message).toContain(`rule create --resume=${REQUEST_ID}`);
       // 30 minutes of 15-second polls, then the deadline.
       expect(calls(fetchMock, "GET", "/cli/api/v2/request/")).toBe(120);
     });
@@ -403,7 +403,7 @@ describe("rule create: transient failures while polling and fetching", () => {
       expect(envelope.message).toContain("did not finish within 30 minutes");
       expect(envelope.message).toContain('(last status: "building")');
       expect(envelope.message).toContain("may still complete");
-      expect(envelope.message).toContain(`rule create --resume ${REQUEST_ID}`);
+      expect(envelope.message).toContain(`rule create --resume=${REQUEST_ID}`);
       expect(calls(fetchMock, "GET", "/cli/api/v2/request/")).toBe(120);
       expect(existsSync(ruleFile())).toBe(false);
     });
@@ -426,7 +426,7 @@ describe("rule create: transient failures while polling and fetching", () => {
           token: "test-token",
           repositoryUrl: "https://github.com/test/test",
           onProgress: (message) => progress.push(message),
-          resumeCommand: `taskless rule create --resume ${REQUEST_ID}`,
+          resumeCommand: `taskless rule create --resume=${REQUEST_ID}`,
           deadlineMs: 45_000,
           now,
         },

@@ -1,4 +1,4 @@
-# Topic: recover-rule     (CLI v%(CLI_VERSION)s / topic v7)
+# Topic: recover-rule     (CLI v%(CLI_VERSION)s / topic v8)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -122,7 +122,7 @@ below, and the service's answer settles it.
 
 If `check` or `rule revisions` already said the plan does not include
 recovery, use the git steps `check` gave. Choosing the commit is covered
-in `%(RECIPE_FETCH)scheck --section when-the-plan-does-not-include-restoring-rules`.
+in `%(RECIPE_FETCH)scheck --section=when-the-plan-does-not-include-restoring-rules`.
 To go back to an earlier revision on such a plan,
 find the commit in `git log -- <rule directory>`; `rule revisions`
 still lists when each revision was created and its pull request, which

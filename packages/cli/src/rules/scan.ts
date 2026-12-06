@@ -197,7 +197,7 @@ export interface ScanOptions {
  * no restriction.
  *
  * Anchored, and the ids escaped, because `--filter` takes a REGEX matched
- * against every loaded rule id: unanchored, `--rule no-eval` would also report
+ * against every loaded rule id: unanchored, `--rule=no-eval` would also report
  * `no-eval-in-tests`, which is a different rule the author did not ask to
  * measure. Rule ids are `[a-z0-9-]`, so nothing in one is a regex metacharacter
  * today; the escape is here so that a later widening of `isValidRuleId` cannot

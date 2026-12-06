@@ -251,7 +251,7 @@ export interface AssembleOptions {
    * **This narrows what is WRITTEN, never what is VALIDATED.** Every Vale rule
    * in the project is still read and put through the config schema, and any
    * rejection still refuses the whole assembly. Skipping an unselected rule's
-   * validation would make `--rule good` exit clean in a project where `bad`'s
+   * validation would make `--rule=good` exit clean in a project where `bad`'s
    * config is rejected, while an unfiltered `check` in that same project
    * refuses the Vale engine outright — so the filtered run would report
    * findings the unfiltered run never produced, which is the one equality this

@@ -1448,7 +1448,7 @@ export function getServedRecipe(
         ? " --local"
         : "";
   const topicFetch = `${resolveInvocation(options)} agent ${topic}${variant}`;
-  const fetch = (name: string) => `${topicFetch} --section ${name}`;
+  const fetch = (name: string) => `${topicFetch} --section=${name}`;
   const split = splitSections(rendered);
 
   if (selection.kind === "outline") {

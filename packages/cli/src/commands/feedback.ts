@@ -131,7 +131,7 @@ const sendCommand = defineCommand({
     from: {
       type: "string",
       description:
-        "Path to a JSON file containing the feedback payload (required). Example: --from .taskless/.tmp-feedback.json",
+        "Path to a JSON file containing the feedback payload (required). Example: --from=.taskless/.tmp-feedback.json",
     },
     json: {
       type: "boolean",
@@ -158,7 +158,7 @@ const sendCommand = defineCommand({
     // whether or not anything would be sent, and the agent should hear so.
     if (!args.from) {
       fail(
-        `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} feedback send --from .taskless/.tmp-feedback.json`,
+        `--from is required. Provide a path to a JSON file.\n  Example: ${getCliPrefix()} feedback send --from=.taskless/.tmp-feedback.json`,
         "INVALID_INPUT"
       );
     }

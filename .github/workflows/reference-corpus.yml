@@ -81,7 +81,7 @@ jobs:
           PROJECT="$(mktemp -d)"
           echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
           git -C "$PROJECT" init -q
-          node packages/cli/dist/index.js init -d "$PROJECT"
+          node packages/cli/dist/index.js init --dir="$PROJECT"
           # Engine, id and asset directory come from the manifest, so adding a
           # fourth sample needs no edit here.
           # The script writes the file itself. Redirecting its stdout here
@@ -104,7 +104,7 @@ jobs:
           done < /tmp/manifests.txt
 
       - name: Validate
-        run: node packages/cli/dist/index.js validate -d "$PROJECT"
+        run: node packages/cli/dist/index.js validate --dir="$PROJECT"
 
       # `--dangerously-run-scripts` is the whole point of this job: without it
       # the fixtures do not run, and `verify` says so rather than reporting a
@@ -112,7 +112,7 @@ jobs:
       - name: Run every rule's fixtures
         run: |
           set -euo pipefail
-          node packages/cli/dist/index.js verify --json --dangerously-run-scripts -d "$PROJECT" | tee /tmp/report.json
+          node packages/cli/dist/index.js verify --json --dangerously-run-scripts --dir="$PROJECT" | tee /tmp/report.json
           node -e '
             const report = JSON.parse(require("fs").readFileSync("/tmp/report.json", "utf8"));
             const expected = require("fs").readFileSync("/tmp/manifests.txt", "utf8")

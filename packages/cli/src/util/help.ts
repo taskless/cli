@@ -11,9 +11,9 @@ import { getCliPrefix } from "./package-manager";
  * keeps `runCommand` and resolves help itself, here, using citty's own
  * exported `showUsage` so no usage text is hand-written.
  *
- * citty's `resolveSubCommand` is not exported, and its own walk would resolve
- * `taskless -d /tmp check --help` to `/tmp` (it takes the first non-`-` token),
- * so the walk below uses the shared argv scanner instead.
+ * citty's `resolveSubCommand` is not exported, so the walk below uses the
+ * shared argv scanner, the same one every other positional question goes
+ * through.
  */
 
 /** Resolve a citty `Resolvable<T>` (value, promise, or factory) to its value. */

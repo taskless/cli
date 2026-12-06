@@ -1,4 +1,4 @@
-# Topic: create-runtime-rule     (CLI v%(CLI_VERSION)s / topic v10)
+# Topic: create-runtime-rule     (CLI v%(CLI_VERSION)s / topic v11)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -141,8 +141,8 @@ capture did not match, which is a fact about the fixture.
 
 A capture is an ast-grep rule, so the quirks of `create-sg-rule` apply
 to it as well. Print them with
-`%(RECIPE_FETCH)screate-sg-rule --section quirks` and
-`%(RECIPE_FETCH)screate-sg-rule --section pattern-quirks`. Four of them catch
+`%(RECIPE_FETCH)screate-sg-rule --section=quirks` and
+`%(RECIPE_FETCH)screate-sg-rule --section=pattern-quirks`. Four of them catch
 captures most often. Each was measured against the ast-grep this CLI
 ships (v%(AST_GREP_VERSION)s). The first two decide what a capture
 matches; the last two decide where a match says it is.

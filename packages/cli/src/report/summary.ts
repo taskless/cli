@@ -101,7 +101,7 @@ export function renderSummary(options: {
     `Expires: ${expiresAt.slice(0, 10)}`,
     "",
     "The report is unlisted: anyone with the link can view it.",
-    `It can be deleted after review. Ask, or run \`${invocation} report --delete ${record}\`.`,
+    `It can be deleted after review. Ask, or run \`${invocation} report --delete=${record}\`.`,
   ];
   return lines.join("\n");
 }

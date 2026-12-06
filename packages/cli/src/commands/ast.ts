@@ -166,7 +166,7 @@ export const astCommand = defineCommand({
       const root = range === undefined ? tree : filterByRange(tree, range);
       if (root === undefined) {
         throw new AstCommandError(
-          `No node touches --range ${args.range ?? ""}: the tree of ${args.file} spans lines ${String(tree.start.line)} to ${String(lastLine(tree))}.`,
+          `No node touches --range=${args.range ?? ""}: the tree of ${args.file} spans lines ${String(tree.start.line)} to ${String(lastLine(tree))}.`,
           "INVALID_INPUT"
         );
       }
