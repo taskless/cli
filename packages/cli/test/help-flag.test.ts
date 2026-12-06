@@ -5,11 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  hasHelpFlag,
-  joinDirectoryValues,
-  splitRawArguments,
-} from "../src/util/argv";
+import { hasHelpFlag, splitRawArguments } from "../src/util/argv";
 import { builtCli } from "./support/built-cli";
 
 const execFileAsync = promisify(execFile);
@@ -36,8 +32,7 @@ describe("--help below the root", () => {
         binPath,
         "init",
         flag,
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
 
       expect(stdout).toContain("USAGE");
@@ -61,11 +56,10 @@ describe("--help below the root", () => {
     expect(stdout).not.toContain("Remove saved authentication");
   });
 
-  it("treats the token after -d as a flag value, not a subcommand", async () => {
+  it("resolves the subcommand after --dir=<path>", async () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "check",
       "--help",
     ]);
@@ -83,8 +77,7 @@ describe("--help below the root", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
       "--",
       "-h",
@@ -117,12 +110,14 @@ describe("--help below the root", () => {
 });
 
 describe("splitRawArguments", () => {
-  it("treats the token after -d/--dir as a value, not a positional", () => {
-    expect(splitRawArguments(["-d", "/tmp", "check"])).toEqual({
-      positionals: ["check"],
-      flags: ["-d"],
-      values: [{ flag: "-d", value: "/tmp" }],
-    });
+  it("never reads the token after a flag as its value", () => {
+    expect(splitRawArguments(["--dir=/tmp", "check", "--json", "src"])).toEqual(
+      {
+        positionals: ["check", "src"],
+        flags: ["--dir=/tmp", "--json"],
+        values: [{ flag: "--dir", value: "/tmp" }],
+      }
+    );
   });
 
   it("treats everything after -- as a positional", () => {
@@ -133,29 +128,11 @@ describe("splitRawArguments", () => {
     });
   });
 
-  it("does not swallow -- as the value of -d", () => {
-    expect(splitRawArguments(["-d", "--", "src"])).toEqual({
-      positionals: ["src"],
-      flags: ["-d", "--"],
-      values: [],
-    });
-  });
-
-  it("accepts command-specific value flags", () => {
-    expect(
-      splitRawArguments(["check", "--timeout", "5", "src"], ["--timeout"])
-        .positionals
-    ).toEqual(["check", "src"]);
-  });
-
-  it("reports a value-taking flag's value in both spellings", () => {
+  it("reports every value carried with =, in order", () => {
     // One pass answers both "which tokens are paths" and "what did this flag
     // get", so a caller that needs the second never writes a second scanner.
     expect(
-      splitRawArguments(
-        ["check", "--rule", "a", "--rule=b", "--dir=/tmp"],
-        ["--rule"]
-      ).values
+      splitRawArguments(["check", "--rule=a", "--rule=b", "--dir=/tmp"]).values
     ).toEqual([
       { flag: "--rule", value: "a" },
       { flag: "--rule", value: "b" },
@@ -163,56 +140,9 @@ describe("splitRawArguments", () => {
     ]);
   });
 
-  it("does not report a value for a flag that takes none", () => {
-    expect(splitRawArguments(["check", "--json=yes"]).values).toEqual([]);
-  });
-});
-
-describe("joinDirectoryValues", () => {
-  it.each([
-    [
-      ["auth", "-d", "."],
-      ["auth", "--dir=."],
-    ],
-    [
-      ["-d", "/tmp", "info"],
-      ["--dir=/tmp", "info"],
-    ],
-    [
-      ["auth", "--dir", "/tmp", "login"],
-      ["auth", "--dir=/tmp", "login"],
-    ],
-    [
-      ["auth", "--dir=."],
-      ["auth", "--dir=."],
-    ],
-  ])("joins %j into %j", (argv, expected) => {
-    expect(joinDirectoryValues(argv)).toEqual(expected);
-  });
-
-  it("leaves a value that starts with - alone", () => {
-    expect(joinDirectoryValues(["auth", "-d", "--json"])).toEqual([
-      "auth",
-      "-d",
-      "--json",
-    ]);
-  });
-
-  it("does not touch anything after --", () => {
-    expect(joinDirectoryValues(["check", "--", "-d", "src"])).toEqual([
-      "check",
-      "--",
-      "-d",
-      "src",
-    ]);
-  });
-
-  it("does not join -- as the value of -d", () => {
-    expect(joinDirectoryValues(["check", "-d", "--", "src"])).toEqual([
-      "check",
-      "-d",
-      "--",
-      "src",
+  it("keeps a value that begins with - inside its flag", () => {
+    expect(splitRawArguments(["check", "--rule=-odd-id"]).values).toEqual([
+      { flag: "--rule", value: "-odd-id" },
     ]);
   });
 });
@@ -221,11 +151,11 @@ describe("hasHelpFlag", () => {
   it.each([
     [["check", "--help"], true],
     [["auth", "login", "-h"], true],
-    [["-d", "/tmp", "check", "--help"], true],
+    [["--dir=/tmp", "check", "--help"], true],
     [["check"], false],
     // A path after `--`, and a directory that reads like a flag, are values.
     [["check", "--", "-h"], false],
-    [["-d", "-h", "check"], false],
+    [["--dir=-h", "check"], false],
   ])("resolves %j to %s", (argv, expected) => {
     expect(hasHelpFlag(argv)).toBe(expected);
   });

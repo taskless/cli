@@ -520,7 +520,11 @@ describe("an engine failure under --json", () => {
       "id: broken\nlanguage: javascript\nrule:\n  bogusKey: nope\n"
     );
 
-    const { stdout, exitCode } = await runCli(["check", "-d", cwd, "--json"]);
+    const { stdout, exitCode } = await runCli([
+      "check",
+      `--dir=${cwd}`,
+      "--json",
+    ]);
     const output = parseJson(stdout);
 
     expect(exitCode).toBe(1);
@@ -532,7 +536,12 @@ describe("an engine failure under --json", () => {
 
   it("omits failures, and carries no engine notice, when nothing failed", async () => {
     const cwd = makeMixedProject({ valeRules: false });
-    const { stdout } = await runCli(["check", "-d", cwd, "doc.md", "--json"]);
+    const { stdout } = await runCli([
+      "check",
+      `--dir=${cwd}`,
+      "doc.md",
+      "--json",
+    ]);
     const output = parseJson(stdout);
 
     expect(output.success).toBe(true);
@@ -568,7 +577,7 @@ withVale("a repository containing a converter-dependent file", () => {
     mkdirSync(join(cwd, "docs"), { recursive: true });
     writeFileSync(join(cwd, "docs", "api.xml"), "<api>simply</api>\n");
 
-    const { stdout } = await runCli(["check", "-d", cwd, "--json"]);
+    const { stdout } = await runCli(["check", `--dir=${cwd}`, "--json"]);
     const output = parseJson(stdout);
 
     // The findings survive...
@@ -641,7 +650,7 @@ function makeTwoAdvisoryProject(): string {
 describe("check renders one marker per notice", () => {
   it("gives each advisory its own Notice: line in text output", async () => {
     const cwd = makeTwoAdvisoryProject();
-    const { stderr } = await runCli(["check", "-d", cwd]);
+    const { stderr } = await runCli(["check", `--dir=${cwd}`]);
 
     const advisoryLines = stderr
       .split("\n")
@@ -659,7 +668,7 @@ describe("check renders one marker per notice", () => {
 
   it("publishes them as separate --json elements, none spanning lines", async () => {
     const cwd = makeTwoAdvisoryProject();
-    const { stdout } = await runCli(["check", "-d", cwd, "--json"]);
+    const { stdout } = await runCli(["check", `--dir=${cwd}`, "--json"]);
     const notices = parseJson(stdout).notices ?? [];
 
     expect(notices.filter((notice) => notice.includes("assigns"))).toHaveLength(

@@ -93,7 +93,7 @@ describe("rule create: transient failures while polling and fetching", () => {
     const requestFile = join(cwd, "request.json");
     await writeFile(requestFile, JSON.stringify({ prompt: "add a rule" }));
     await runCommand(ruleCommand, {
-      rawArgs: ["create", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["create", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
   }
 
@@ -105,12 +105,10 @@ describe("rule create: transient failures while polling and fetching", () => {
     await runCommand(ruleCommand, {
       rawArgs: [
         subcommand,
-        "--resume",
-        requestId,
+        `--resume=${requestId}`,
         ...extra,
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ],
     });
   }

@@ -49,8 +49,7 @@ describe("the rule-feedback recipe", () => {
       binPath,
       "agent",
       "rule-feedback",
-      "--section",
-      "input-schema",
+      "--section=input-schema",
     ]);
     expect(stdout.startsWith("# Topic: rule-feedback ")).toBe(true);
     // The schema is rendered from the Zod source, so the choices the agent

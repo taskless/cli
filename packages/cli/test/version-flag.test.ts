@@ -43,8 +43,7 @@ describe("--version", () => {
       binPath,
       "check",
       "--version",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     expect(stdout).toBe(`${__VERSION__}\n`);
@@ -55,8 +54,7 @@ describe("--version", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
       "--",
       "-v",
@@ -80,11 +78,11 @@ describe("hasVersionFlag", () => {
     [["--version"], true],
     [["-v"], true],
     [["check", "--version"], true],
-    [["-d", "/tmp", "check", "-v"], true],
+    [["--dir=/tmp", "check", "-v"], true],
     [["check"], false],
     // A path after `--`, and a directory that reads like a flag, are values.
     [["check", "--", "-v"], false],
-    [["-d", "-v", "check"], false],
+    [["--dir=-v", "check"], false],
   ])("resolves %j to %s", (argv, expected) => {
     expect(hasVersionFlag(argv)).toBe(expected);
   });

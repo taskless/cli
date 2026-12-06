@@ -78,7 +78,7 @@ async function sgProbe(id: string): Promise<void> {
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-schemas-"));
-  await execFileAsync("node", [binPath, "init", "-d", cwd]);
+  await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
 });
 
 afterEach(async () => {
@@ -102,8 +102,7 @@ describe("the published schemas entry", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "validate",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
 
@@ -132,8 +131,7 @@ describe("the published schemas entry", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "verify",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
 
@@ -163,15 +161,13 @@ describe("the published schemas entry", () => {
     const check = await execFileAsync("node", [
       binPath,
       "check",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]).catch((error: unknown) => error as { stdout: string });
     const verify = await execFileAsync("node", [
       binPath,
       "verify",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
 

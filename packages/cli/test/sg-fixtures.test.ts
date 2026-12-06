@@ -72,7 +72,7 @@ async function sgRule(
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-sg-fixtures-"));
-  await runCli(["init", "-d", cwd]);
+  await runCli(["init", `--dir=${cwd}`]);
 });
 
 afterEach(async () => {
@@ -525,8 +525,7 @@ async function testSg(...extra: string[]) {
   return runCli([
     "verify",
     `.taskless/rules/sg/${SG_RULE}`,
-    "-d",
-    cwd,
+    `--dir=${cwd}`,
     ...extra,
   ]);
 }
@@ -635,8 +634,7 @@ describe("an ast-grep rule's fixture findings", () => {
     const { stdout } = await runCli([
       "verify",
       ".taskless/rules/sg",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const report = JSON.parse(stdout) as Report;
@@ -665,7 +663,7 @@ describe("an ast-grep rule's fixture findings", () => {
     try {
       await writeSwapRule();
       const passing = await runCli(
-        ["verify", `.taskless/rules/sg/${SG_RULE}`, "-d", cwd, "--json"],
+        ["verify", `.taskless/rules/sg/${SG_RULE}`, `--dir=${cwd}`, "--json"],
         environment
       );
       expect(passing.exitCode).toBe(0);
@@ -673,7 +671,7 @@ describe("an ast-grep rule's fixture findings", () => {
 
       await writeSwapRule({ passFires: true });
       const failing = await runCli(
-        ["verify", `.taskless/rules/sg/${SG_RULE}`, "-d", cwd, "--json"],
+        ["verify", `.taskless/rules/sg/${SG_RULE}`, `--dir=${cwd}`, "--json"],
         environment
       );
       expect(failing.exitCode).toBe(1);

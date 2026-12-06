@@ -654,8 +654,7 @@ describe("agent command parity", () => {
         "agent",
         topic,
         "--full",
-        "-d",
-        emptyDirectory,
+        `--dir=${emptyDirectory}`,
       ]);
       // The command trims trailing whitespace before printing; console.log then
       // adds the single newline that stdout carries. It also asks for the
@@ -762,10 +761,8 @@ describe("route's per-linter passage", () => {
         binPath,
         "agent",
         "route",
-        "--section",
-        "legacy-linters",
-        "-d",
-        directory,
+        "--section=legacy-linters",
+        `--dir=${directory}`,
       ]);
       expect(stdout).toContain("The linters `detect` found here");
       expect(stdout).toContain("**Ruff**");

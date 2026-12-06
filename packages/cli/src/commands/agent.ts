@@ -140,7 +140,6 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
     args: {
       dir: {
         type: "string",
-        alias: "d",
         description: "Working directory",
         default: process.cwd(),
       },

@@ -328,7 +328,6 @@ const createCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {
@@ -473,7 +472,6 @@ const improveCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {
@@ -619,7 +617,6 @@ const metaCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {
@@ -699,7 +696,6 @@ const deleteCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     ...localModeFlags("Accepted for compatibility; delete is purely local"),
@@ -883,7 +879,7 @@ const restoreCommand = defineCommand({
       "Put back the version of a rule Taskless issued, after it was edited or deleted",
   },
   args: {
-    dir: { type: "string", alias: "d", description: "Working directory" },
+    dir: { type: "string", description: "Working directory" },
     json: { type: "boolean", description: "Output as JSON", default: false },
     id: {
       type: "positional",
@@ -908,7 +904,7 @@ const rollbackCommand = defineCommand({
       "Make an earlier revision of a rule current, and write it to disk",
   },
   args: {
-    dir: { type: "string", alias: "d", description: "Working directory" },
+    dir: { type: "string", description: "Working directory" },
     json: { type: "boolean", description: "Output as JSON", default: false },
     id: {
       type: "positional",
@@ -936,7 +932,7 @@ const revisionsCommand = defineCommand({
       "List a rule's recent revisions, to choose one for `rule rollback`",
   },
   args: {
-    dir: { type: "string", alias: "d", description: "Working directory" },
+    dir: { type: "string", description: "Working directory" },
     json: { type: "boolean", description: "Output as JSON", default: false },
     id: {
       type: "positional",

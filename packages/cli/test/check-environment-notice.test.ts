@@ -59,7 +59,7 @@ describe("check out-of-date notice", () => {
   beforeEach(async () => {
     project = await mkdtemp(join(tmpdir(), "taskless-check-environment-"));
     await cp(fixturesDirectory, project, { recursive: true });
-    await migrateFixture(["-d", project]);
+    await migrateFixture([`--dir=${project}`]);
     measureEnvironment.mockReset();
     vi.stubEnv("NO_UPDATE_NOTIFIER", "");
     process.exitCode = undefined;
@@ -76,7 +76,7 @@ describe("check out-of-date notice", () => {
   });
 
   async function check(...extra: string[]): Promise<number | undefined> {
-    await runCommand(checkCommand, { rawArgs: ["-d", project, ...extra] });
+    await runCommand(checkCommand, { rawArgs: [`--dir=${project}`, ...extra] });
     const code = process.exitCode;
     process.exitCode = undefined;
     return typeof code === "number" ? code : undefined;

@@ -39,7 +39,7 @@ interface Report {
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-sg-parse-"));
-  await runCli(["init", "-d", cwd]);
+  await runCli(["init", `--dir=${cwd}`]);
 });
 
 afterEach(async () => {
@@ -85,7 +85,7 @@ const GOOD =
 const KEYWORD_KIND = "rule:\n  kind: readonly\n";
 
 async function report(command: string, path: string): Promise<Report> {
-  const result = await runCli([command, path, "-d", cwd, "--json"]);
+  const result = await runCli([command, path, `--dir=${cwd}`, "--json"]);
   return JSON.parse(result.stdout) as Report;
 }
 
@@ -182,7 +182,7 @@ describe("verify judges an sg rule on its own fixtures", () => {
     const scratch = await mkdtemp(join(tmpdir(), "tskl-sg-tmp-"));
     try {
       const result = await runCli(
-        ["verify", ".taskless/rules/sg/good", "-d", cwd, "--json"],
+        ["verify", ".taskless/rules/sg/good", `--dir=${cwd}`, "--json"],
         { TMPDIR: scratch, TMP: scratch, TEMP: scratch }
       );
       expect(result.exitCode).toBe(0);

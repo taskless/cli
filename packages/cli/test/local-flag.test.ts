@@ -50,7 +50,12 @@ describe("--local flag (per-command behavior matrix)", () => {
 
   describe("info --local", () => {
     it("skips the API/auth probe and reports loggedIn: false", async () => {
-      const result = await runCli(["info", "--local", "--json", "-d", cwd]);
+      const result = await runCli([
+        "info",
+        "--local",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(0);
       const parsed = JSON.parse(result.stdout) as {
         loggedIn: boolean;
@@ -64,7 +69,7 @@ describe("--local flag (per-command behavior matrix)", () => {
 
   describe("auth login --local", () => {
     it("rejects with exit 1 and 'auth commands cannot run in local mode'", async () => {
-      const result = await runCli(["auth", "login", "--local", "-d", cwd]);
+      const result = await runCli(["auth", "login", "--local", `--dir=${cwd}`]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("auth commands cannot run in local mode");
     });
@@ -72,7 +77,12 @@ describe("--local flag (per-command behavior matrix)", () => {
 
   describe("auth logout --local", () => {
     it("accepts the flag as no-op (same behavior as plain logout)", async () => {
-      const result = await runCli(["auth", "logout", "--local", "-d", cwd]);
+      const result = await runCli([
+        "auth",
+        "logout",
+        "--local",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(0);
       // Either "Logged out." or "Not logged in." depending on initial state;
       // both are success.
@@ -83,7 +93,7 @@ describe("--local flag (per-command behavior matrix)", () => {
   describe("check --local", () => {
     it("accepts the flag as no-op (same behavior as plain check)", async () => {
       // No .taskless/ directory → friendly "no rules" message, exit 0
-      const result = await runCli(["check", "--local", "-d", cwd]);
+      const result = await runCli(["check", "--local", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("No rules configured");
     });
@@ -93,7 +103,12 @@ describe("--local flag (per-command behavior matrix)", () => {
     it("exits with a pointer to the local-only recipe (does not run generation)", async () => {
       // No --from needed; the --local branch short-circuits before
       // file validation.
-      const result = await runCli(["rule", "create", "--local", "-d", cwd]);
+      const result = await runCli([
+        "rule",
+        "create",
+        "--local",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toMatch(
         /`(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent create-sg-rule`/
@@ -106,8 +121,7 @@ describe("--local flag (per-command behavior matrix)", () => {
         "create",
         "--local",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const parsed = JSON.parse(result.stdout) as { ok: boolean; code: string };
@@ -118,7 +132,12 @@ describe("--local flag (per-command behavior matrix)", () => {
 
   describe("rule improve --local", () => {
     it("exits with a pointer to the local-only recipe", async () => {
-      const result = await runCli(["rule", "improve", "--local", "-d", cwd]);
+      const result = await runCli([
+        "rule",
+        "improve",
+        "--local",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toMatch(
         /`(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent improve-rule --local`/
@@ -134,8 +153,7 @@ describe("--local flag (per-command behavior matrix)", () => {
         "delete",
         "nonexistent",
         "--local",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("not found");
@@ -157,8 +175,7 @@ describe("--local flag (per-command behavior matrix)", () => {
         "nonexistent",
         "--local",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const parsed = JSON.parse(result.stdout) as { code: string };
@@ -168,7 +185,7 @@ describe("--local flag (per-command behavior matrix)", () => {
 
   describe("init --local", () => {
     it("accepts the flag as no-op", async () => {
-      const result = await runCli(["init", "--local", "-d", cwd]);
+      const result = await runCli(["init", "--local", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
     });
   });
@@ -191,7 +208,12 @@ describe("--anonymous stays an alias of --local", () => {
   });
 
   it("info --anonymous skips the auth probe", async () => {
-    const result = await runCli(["info", "--anonymous", "--json", "-d", cwd]);
+    const result = await runCli([
+      "info",
+      "--anonymous",
+      "--json",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).toBe(0);
     const parsed = JSON.parse(result.stdout) as {
       loggedIn: boolean;
@@ -200,19 +222,34 @@ describe("--anonymous stays an alias of --local", () => {
   });
 
   it("auth login --anonymous is rejected like --local", async () => {
-    const result = await runCli(["auth", "login", "--anonymous", "-d", cwd]);
+    const result = await runCli([
+      "auth",
+      "login",
+      "--anonymous",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("auth commands cannot run in local mode");
   });
 
   it("rule create --anonymous points at the local-only recipe", async () => {
-    const result = await runCli(["rule", "create", "--anonymous", "-d", cwd]);
+    const result = await runCli([
+      "rule",
+      "create",
+      "--anonymous",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("agent create-sg-rule");
   });
 
   it("rule improve --anonymous points at the --local recipe", async () => {
-    const result = await runCli(["rule", "improve", "--anonymous", "-d", cwd]);
+    const result = await runCli([
+      "rule",
+      "improve",
+      "--anonymous",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("agent improve-rule --local");
   });
@@ -300,7 +337,14 @@ describe("local authoring needs no GitHub remote", () => {
         const from = join(cwd, "create.json");
         await writeFile(from, JSON.stringify({ prompt: "no eval" }));
         const result = await runCli(
-          ["rule", "create", "--from", from, "--local", "--json", "-d", cwd],
+          [
+            "rule",
+            "create",
+            `--from=${from}`,
+            "--local",
+            "--json",
+            `--dir=${cwd}`,
+          ],
           withToken
         );
         expect(result.stdout + result.stderr).not.toMatch(
@@ -309,14 +353,14 @@ describe("local authoring needs no GitHub remote", () => {
       });
 
       it("validate runs to completion", async () => {
-        const result = await runCli(["validate", "-d", cwd], withToken);
+        const result = await runCli(["validate", `--dir=${cwd}`], withToken);
         expect(result.stdout + result.stderr).not.toMatch(
           /NOT_A_GIT_REPOSITORY|NO_ORIGIN_REMOTE|UNSUPPORTED_REMOTE_HOST|NO_GITHUB_REMOTE/
         );
       });
 
       it("check runs to completion", async () => {
-        const result = await runCli(["check", "-d", cwd], withToken);
+        const result = await runCli(["check", `--dir=${cwd}`], withToken);
         expect(result.exitCode).toBe(0);
         expect(result.stdout + result.stderr).not.toMatch(
           /NOT_A_GIT_REPOSITORY|NO_ORIGIN_REMOTE|UNSUPPORTED_REMOTE_HOST|NO_GITHUB_REMOTE/
@@ -347,7 +391,7 @@ describe("info reports the repository context", () => {
     repositoryUrl: string | null;
     ghOwner: string;
   }> {
-    const result = await runCli(["info", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--json", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     const parsed = JSON.parse(result.stdout) as {
       repositoryUrl: string | null;
@@ -419,7 +463,7 @@ describe("info reports the repository context", () => {
       ],
       { cwd }
     );
-    const result = await runCli(["info", "--local", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--local", "--json", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     const info = JSON.parse(result.stdout) as {
       loggedIn: boolean;

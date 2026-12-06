@@ -17,7 +17,6 @@ export const detectCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {

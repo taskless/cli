@@ -40,8 +40,7 @@ describe("rules create --from", () => {
         binPath,
         "rule",
         "create",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect.fail("should have exited with non-zero code");
     } catch (error) {
@@ -56,10 +55,8 @@ describe("rules create --from", () => {
         binPath,
         "rule",
         "create",
-        "--from",
-        "nonexistent.json",
-        "-d",
-        temporaryDirectory,
+        "--from=nonexistent.json",
+        `--dir=${temporaryDirectory}`,
       ]);
       expect.fail("should have exited with non-zero code");
     } catch (error) {
@@ -77,10 +74,8 @@ describe("rules create --from", () => {
         binPath,
         "rule",
         "create",
-        "--from",
-        badFile,
-        "-d",
-        temporaryDirectory,
+        `--from=${badFile}`,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect.fail("should have exited with non-zero code");
     } catch (error) {
@@ -98,10 +93,8 @@ describe("rules create --from", () => {
         binPath,
         "rule",
         "create",
-        "--from",
-        noPromptFile,
-        "-d",
-        temporaryDirectory,
+        `--from=${noPromptFile}`,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect.fail("should have exited with non-zero code");
     } catch (error) {

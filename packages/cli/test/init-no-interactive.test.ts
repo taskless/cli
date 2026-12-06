@@ -30,7 +30,7 @@ async function exists(path: string): Promise<boolean> {
 
 /** Run a real install in `cwd`, then rewrite the recorded version. */
 async function installAtVersion(cwd: string, version: string): Promise<void> {
-  await execFileAsync("node", [binPath, "init", "-d", cwd]);
+  await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
   const manifestPath = join(cwd, ".taskless", "taskless.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
     install?: { cliVersion?: string };
@@ -85,8 +85,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain("Claude Code (.claude/)");
@@ -100,8 +99,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain("No tools detected. Using fallback: .agents/");
@@ -116,8 +114,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout, stderr } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     const combined = stdout + stderr;
@@ -135,8 +132,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout, stderr } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stderr).not.toContain("non-interactive");
@@ -152,8 +148,7 @@ describe("taskless init (the batch install)", () => {
       binPath,
       "init",
       "--no-interactive",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stderr).not.toContain("Unknown");
@@ -167,8 +162,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain("No tools detected. Using fallback: .agents/");
@@ -185,7 +179,7 @@ describe("taskless init (the batch install)", () => {
     // notice: the install would simply start happening again.
     await mkdir(join(cwd, ".claude"), { recursive: true });
 
-    await execFileAsync("node", [binPath, "update", "-d", cwd]);
+    await execFileAsync("node", [binPath, "update", `--dir=${cwd}`]);
 
     expect(
       await exists(join(cwd, ".claude", "skills", "taskless", "SKILL.md"))
@@ -195,7 +189,7 @@ describe("taskless init (the batch install)", () => {
   it("writes taskless.json with install state recorded", async () => {
     await mkdir(join(cwd, ".claude"), { recursive: true });
 
-    await execFileAsync("node", [binPath, "init", "-d", cwd]);
+    await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
 
     const manifest = JSON.parse(
       await readFile(join(cwd, ".taskless", "taskless.json"), "utf8")
@@ -213,8 +207,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toMatch(/^Your AI tool has the Taskless skill now\. /m);
@@ -229,8 +222,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).not.toContain("with no arguments");
@@ -241,8 +233,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toMatch(/^Your AI tool has the Taskless skill now\. /m);
@@ -262,8 +253,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     // Forcing a rewrite: the recorded version moved, so the canonical store
@@ -292,14 +282,13 @@ describe("taskless init (the batch install)", () => {
     await installAtVersion(cwd, "0.0.1-previous");
     // Rewrite at the previous version so the next run sees no move but has
     // to re-write the stubs it finds stale.
-    await execFileAsync("node", [binPath, "init", "-d", cwd]);
+    await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
     await mkdir(join(cwd, ".claude"), { recursive: true });
 
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain("belong in your next commit");
@@ -311,13 +300,12 @@ describe("taskless init (the batch install)", () => {
   it("prints no upgrade trailer when a re-install changed nothing", async () => {
     // A no-op has nothing to commit and nothing to reconcile. A trailer that
     // said so would teach an agent to skim it.
-    await execFileAsync("node", [binPath, "init", "-d", cwd]);
+    await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
 
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).not.toContain("next commit");
@@ -337,8 +325,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     const notice = boxedText(stdout);
@@ -382,8 +369,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain(
@@ -405,8 +391,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain("scripts.lint: @taskless/cli 0.0.1");
@@ -422,13 +407,12 @@ describe("taskless init (the batch install)", () => {
       join(cwd, "package.json"),
       JSON.stringify({ scripts: { lint: "npx @taskless/cli@^0.0.1 check" } })
     );
-    await execFileAsync("node", [binPath, "init", "-d", cwd]);
+    await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
 
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).not.toContain("next commit");
@@ -443,8 +427,7 @@ describe("taskless init (the batch install)", () => {
       binPath,
       "init",
       "--json",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(
       (JSON.parse(bare.stdout) as { pinnedCli: unknown }).pinnedCli
@@ -458,8 +441,7 @@ describe("taskless init (the batch install)", () => {
       binPath,
       "init",
       "--json",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(
       (JSON.parse(pinned.stdout) as { pinnedCli: unknown }).pinnedCli
@@ -482,8 +464,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "update",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).not.toContain(ONBOARD_PROMPT);
@@ -507,8 +488,7 @@ describe("taskless init (the batch install)", () => {
     const { stdout } = await execFileAsync("node", [
       binPath,
       "init",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
 
     expect(stdout).toContain(ONBOARD_PROMPT);
@@ -532,7 +512,7 @@ describe("taskless init (the batch install)", () => {
     let home: string;
     // A home of its own, so the run never reads the real user settings.
     const run = (...args: string[]) =>
-      execFileAsync("node", [binPath, "init", "-d", cwd, ...args], {
+      execFileAsync("node", [binPath, "init", `--dir=${cwd}`, ...args], {
         env: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: "" },
       });
     const userSettings = () => join(home, ".claude", "settings.json");
@@ -623,8 +603,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).toContain("RESTART YOUR AGENTS");
@@ -637,8 +616,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).not.toContain("RESTART YOUR AGENTS");
@@ -647,13 +625,12 @@ describe("taskless init (the batch install)", () => {
     it("stays quiet when the recorded version did not move", async () => {
       // The re-run case. A banner here would appear on every ordinary install
       // and train people to scroll past it.
-      await execFileAsync("node", [binPath, "init", "-d", cwd]);
+      await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
 
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).not.toContain("RESTART YOUR AGENTS");
@@ -670,8 +647,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).toContain("COMMIT BEFORE YOU START YOUR AGENT");
@@ -687,7 +663,7 @@ describe("taskless init (the batch install)", () => {
 
     it("prints again when init edits a file that was committed", async () => {
       await git(cwd, "init", "-q");
-      await execFileAsync("node", [binPath, "init", "-d", cwd]);
+      await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
       await git(cwd, "add", "-A");
       await git(cwd, "commit", "-q", "-m", "install");
       await installAtVersion(cwd, "0.0.1-planted");
@@ -696,8 +672,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).toContain("COMMIT BEFORE YOU START YOUR AGENT");
@@ -705,15 +680,14 @@ describe("taskless init (the batch install)", () => {
 
     it("stays quiet once everything init wrote is committed", async () => {
       await git(cwd, "init", "-q");
-      await execFileAsync("node", [binPath, "init", "-d", cwd]);
+      await execFileAsync("node", [binPath, "init", `--dir=${cwd}`]);
       await git(cwd, "add", "-A");
       await git(cwd, "commit", "-q", "-m", "install");
 
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).not.toContain("COMMIT BEFORE YOU START YOUR AGENT");
@@ -723,8 +697,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(stdout).not.toContain("COMMIT BEFORE YOU START YOUR AGENT");
@@ -736,8 +709,7 @@ describe("taskless init (the batch install)", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
         "--json",
       ]);
 

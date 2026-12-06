@@ -131,7 +131,7 @@ describe("rule create/improve --json: a served rule that fails verification", ()
     await writeFile(requestFile, JSON.stringify({ prompt: "add a rule" }));
 
     const runPromise = runCommand(ruleCommand, {
-      rawArgs: ["create", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["create", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
 
     await expect(runPromise).rejects.toThrow();
@@ -157,7 +157,7 @@ describe("rule create/improve --json: a served rule that fails verification", ()
     );
 
     const runPromise = runCommand(ruleCommand, {
-      rawArgs: ["improve", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["improve", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
 
     await expect(runPromise).rejects.toThrow();

@@ -111,7 +111,7 @@ describe("the runtime reference rule", () => {
   it("fires on every fail case and stays quiet on every pass case", async () => {
     const rule = await referenceRule("runtime");
     const cwd = stage(rule);
-    await execFileAsync("node", [builtCli(), "init", "-d", cwd]);
+    await execFileAsync("node", [builtCli(), "init", `--dir=${cwd}`]);
 
     // `verify` executes a runtime rule's check only under the flag. A failing
     // run exits non-zero, which `execFile` rejects with, so read the report
@@ -120,8 +120,7 @@ describe("the runtime reference rule", () => {
       builtCli(),
       "verify",
       rule.directory,
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
       "--dangerously-run-scripts",
     ]).catch((error: unknown) => error as { stdout: string });

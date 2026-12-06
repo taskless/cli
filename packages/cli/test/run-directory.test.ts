@@ -386,7 +386,7 @@ describe("check and its run directory", () => {
     cwd = await mkdtemp(join(tmpdir(), "tskl-run-check-"));
     await cp(fixture, cwd, { recursive: true });
     await execFileAsync("git", ["init", "-q"], { cwd });
-    await migrateFixture(["-d", cwd]);
+    await migrateFixture([`--dir=${cwd}`]);
   });
 
   afterEach(async () => {
@@ -396,7 +396,7 @@ describe("check and its run directory", () => {
   async function check(...extra: string[]) {
     const { stdout } = await execFileAsync(
       "node",
-      [binPath, "check", "-d", cwd, "--json", ...extra],
+      [binPath, "check", `--dir=${cwd}`, "--json", ...extra],
       { env: { ...process.env, TASKLESS_TOKEN: "" } }
     ).catch((error: { stdout: string }) => ({ stdout: error.stdout }));
     const line = stdout

@@ -157,22 +157,14 @@ function missingPathsNotice(missing: string[]): string {
 }
 
 /**
- * Extract positional path arguments from rawArgs. The shared scanner knows the
- * global value-taking flags and the POSIX `--` end-of-options marker (which is
- * what lets a path beginning with `-` be scanned); `--timeout` is check's own
- * value-taking flag, so it is named here rather than in the shared set.
+ * Extract positional path arguments from rawArgs. Every flag value is inside
+ * its token (`--rule=<id>`), so a token not starting with `-` is a path, and
+ * the POSIX `--` end-of-options marker lets a path beginning with `-` be
+ * scanned.
  */
 function extractPositionalPaths(rawArguments: string[]): string[] {
-  return splitRawArguments(rawArguments, VALUE_FLAGS, OPTIONAL_VALUE_FLAGS)
-    .positionals;
+  return splitRawArguments(rawArguments).positionals;
 }
-
-/**
- * `check`'s flags whose value is optional, and so is read only from the
- * `--flag=value` spelling: `--diff` reads stdin, `--diff=<file>` reads a file,
- * and the token after a bare `--diff` stays a positional path.
- */
-const OPTIONAL_VALUE_FLAGS = ["--diff"] as const;
 
 /** Where `check --diff` reads its diff from. */
 type DiffSource =
@@ -183,14 +175,10 @@ type DiffSource =
 /**
  * The diff `check` was asked to read, or `undefined` when `--diff` was not
  * given. Read through the same scanner as the positionals, so `--diff` after
- * `--` is a path and a `--timeout --diff` value is a timeout.
+ * `--` is a path.
  */
 function extractDiffSource(rawArguments: string[]): DiffSource | undefined {
-  const { flags, values } = splitRawArguments(
-    rawArguments,
-    VALUE_FLAGS,
-    OPTIONAL_VALUE_FLAGS
-  );
+  const { flags, values } = splitRawArguments(rawArguments);
   const occurrences = flags.filter(
     (flag) => flag === "--diff" || flag.startsWith("--diff=")
   );
@@ -238,41 +226,25 @@ function excludedPathsNotice(excluded: string[]): string {
 }
 
 /**
- * `check`'s own value-taking flags, for the shared argv scanner.
- *
- * `--rule` has to be here or its value is scanned as a positional path:
- * `check --rule no-eval` would look for a file called `no-eval`, find none, and
- * take the "every supplied path was filtered out" branch — a clean exit 0 with
- * no findings, which is the same output a rule that fires nowhere produces.
- */
-const VALUE_FLAGS = ["--timeout", "--rule"] as const;
-
-/**
  * Every `--rule` value in argv, in the order given.
  *
  * Read from raw argv rather than from citty's parsed `args` because the flag is
  * REPEATABLE, and a parser that collapses a repeat to a single value turns
- * `--rule a --rule b` into a measurement of one rule while the author reads the
- * number as covering two. Both spellings are accepted (`--rule a` and
- * `--rule=a`), and scanning stops at `--` so a path literally named `--rule`
- * after the end-of-options marker is a path.
+ * `--rule=a --rule=b` into a measurement of one rule while the author reads the
+ * number as covering two. Scanning stops at `--`, so a path literally named
+ * `--rule=x` after the end-of-options marker is a path.
  *
  * Read through `splitRawArguments`, the same scanner {@link extractPositionalPaths}
- * uses, rather than a second scan of its own. A private scan would not know
- * which OTHER flags consume a token. For the malformed `check --timeout --rule
- * no-eval`, the shared scanner hands `--rule` to `--timeout` as its value and
- * `no-eval` to `positionals`; a `--rule`-only scan would instead read `--rule`
- * as a flag and claim `no-eval` as a rule id, so the same tokens would be both
- * a path and a rule id in one run. One pass cannot disagree with itself.
+ * uses, so one pass decides both which tokens are paths and which are rule ids.
  */
 export function extractRuleFilters(rawArguments: string[]): string[] {
-  return splitRawArguments(rawArguments, VALUE_FLAGS)
+  return splitRawArguments(rawArguments)
     .values.filter((entry) => entry.flag === "--rule")
     .map((entry) => entry.value)
     .filter((id) => id !== "");
 }
 
-/** Parse `--timeout <seconds>` into milliseconds; invalid/absent → undefined (default). */
+/** Parse `--timeout=<seconds>` into milliseconds; invalid/absent → undefined (default). */
 function parseTimeoutMs(raw: string | undefined): number | undefined {
   if (raw === undefined) return undefined;
   const seconds = Number(raw);
@@ -310,7 +282,6 @@ export const checkCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {
@@ -333,7 +304,7 @@ export const checkCommand = defineCommand({
     },
     rule: {
       type: "string",
-      description: "Run only the named rule; repeatable (--rule a --rule b)",
+      description: "Run only the named rule; repeatable (--rule=a --rule=b)",
     },
     diff: {
       type: "boolean",

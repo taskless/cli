@@ -9,12 +9,12 @@ describe("resolveCommandName", () => {
     [["check", "--json"], "check"],
     [["rule", "create"], "rule create"],
     [["rule"], "rule"],
-    [["feedback", "send", "--from", "req.json"], "feedback send"],
+    [["feedback", "send", "--from=req.json"], "feedback send"],
     [["feedback", "dismiss"], "feedback dismiss"],
     [["feedback"], "feedback"],
     [["agent", "route"], "agent"],
-    [["-d", "/tmp", "check"], "check"],
-    [["--dir", "/tmp", "info"], "info"],
+    [["--dir=/tmp", "check"], "check"],
+    [["--dir=/tmp", "info"], "info"],
     [[], "(default)"],
   ])("resolves %j to %s", (argv, expected) => {
     expect(resolveCommandName(argv)).toBe(expected);

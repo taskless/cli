@@ -126,7 +126,6 @@ export const astCommand = defineCommand({
     },
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {

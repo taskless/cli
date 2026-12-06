@@ -93,7 +93,7 @@ describe("taskless onboard", () => {
   });
 
   it("bootstraps .taskless/ and prints the recipe on first run", async () => {
-    const { stdout, exitCode } = await runCli(["onboard", "-d", cwd], cwd);
+    const { stdout, exitCode } = await runCli(["onboard", `--dir=${cwd}`], cwd);
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("# Topic: onboard");
@@ -118,7 +118,7 @@ describe("taskless onboard", () => {
       "utf8"
     );
 
-    const { stdout, exitCode } = await runCli(["onboard", "-d", cwd], cwd);
+    const { stdout, exitCode } = await runCli(["onboard", `--dir=${cwd}`], cwd);
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("already marked complete");
@@ -139,7 +139,7 @@ describe("taskless onboard", () => {
       "utf8"
     );
 
-    const { stdout, exitCode } = await runCli(["onboard", "-d", cwd], cwd);
+    const { stdout, exitCode } = await runCli(["onboard", `--dir=${cwd}`], cwd);
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("# Topic: onboard");
@@ -158,7 +158,7 @@ describe("taskless onboard", () => {
     );
 
     const { stdout, exitCode } = await runCli(
-      ["onboard", "--force", "-d", cwd],
+      ["onboard", "--force", `--dir=${cwd}`],
       cwd
     );
 
@@ -186,7 +186,7 @@ describe("taskless onboard", () => {
     );
 
     const { stdout, exitCode } = await runCli(
-      ["onboard", "--mark-complete", "-d", cwd],
+      ["onboard", "--mark-complete", `--dir=${cwd}`],
       cwd
     );
 
@@ -208,14 +208,20 @@ describe("taskless onboard", () => {
   });
 
   it("--mark-complete is idempotent", async () => {
-    const first = await runCli(["onboard", "--mark-complete", "-d", cwd], cwd);
+    const first = await runCli(
+      ["onboard", "--mark-complete", `--dir=${cwd}`],
+      cwd
+    );
     expect(first.exitCode).toBe(0);
     const afterFirst = await readFile(
       join(cwd, ".taskless", "taskless.json"),
       "utf8"
     );
 
-    const second = await runCli(["onboard", "--mark-complete", "-d", cwd], cwd);
+    const second = await runCli(
+      ["onboard", "--mark-complete", `--dir=${cwd}`],
+      cwd
+    );
     expect(second.exitCode).toBe(0);
     const afterSecond = await readFile(
       join(cwd, ".taskless", "taskless.json"),
@@ -227,7 +233,7 @@ describe("taskless onboard", () => {
 
   it("rejects --force --mark-complete with exit 1 and a clear error", async () => {
     const { stderr, exitCode } = await runCli(
-      ["onboard", "--force", "--mark-complete", "-d", cwd],
+      ["onboard", "--force", "--mark-complete", `--dir=${cwd}`],
       cwd
     );
 
@@ -249,8 +255,8 @@ describe("taskless onboard", () => {
       "utf8"
     );
 
-    const agentRecipe = await runCli(["agent", "onboard", "-d", cwd], cwd);
-    const onboard = await runCli(["onboard", "--force", "-d", cwd], cwd);
+    const agentRecipe = await runCli(["agent", "onboard", `--dir=${cwd}`], cwd);
+    const onboard = await runCli(["onboard", "--force", `--dir=${cwd}`], cwd);
 
     expect(agentRecipe.exitCode).toBe(0);
     expect(onboard.exitCode).toBe(0);
@@ -292,7 +298,7 @@ describe("onboard renders a real invocation, not the agent-fill marker", () => {
   });
 
   it("resolves the invocation when launched through npx", async () => {
-    const stdout = await runUnderNpx(["onboard", "-d", cwd]);
+    const stdout = await runUnderNpx(["onboard", `--dir=${cwd}`]);
 
     expect(stdout).toContain("npx @taskless/cli");
     expect(stdout).not.toContain("<taskless-cli>");
@@ -301,8 +307,12 @@ describe("onboard renders a real invocation, not the agent-fill marker", () => {
   it("agrees with `agent onboard` under the same launcher", async () => {
     // The parity the bare-spawn test intends to assert, under an environment
     // where the two paths can actually disagree.
-    const viaOnboard = await runUnderNpx(["onboard", "--force", "-d", cwd]);
-    const viaAgent = await runUnderNpx(["agent", "onboard", "-d", cwd]);
+    const viaOnboard = await runUnderNpx([
+      "onboard",
+      "--force",
+      `--dir=${cwd}`,
+    ]);
+    const viaAgent = await runUnderNpx(["agent", "onboard", `--dir=${cwd}`]);
 
     expect(viaOnboard.trim()).toBe(viaAgent.trim());
   });
@@ -326,7 +336,7 @@ describe("onboard recipe establishes the routing surface first", () => {
 
   it("sends the agent to both `route` and `detect` before it proposes", async () => {
     const { stdout, exitCode } = await runCli(
-      ["agent", "onboard", "-d", cwd],
+      ["agent", "onboard", `--dir=${cwd}`],
       cwd
     );
 
@@ -339,7 +349,7 @@ describe("onboard recipe establishes the routing surface first", () => {
     // The ordering is the whole fix. A recipe that mentions `route` somewhere
     // is what shipped before; what matters is that it is read while the
     // candidates are still being decided.
-    const { stdout } = await runCli(["agent", "onboard", "-d", cwd], cwd);
+    const { stdout } = await runCli(["agent", "onboard", `--dir=${cwd}`], cwd);
 
     const routing = stdout.indexOf("Learn the routing surface");
     const writing = stdout.indexOf("Write the rules");
@@ -353,7 +363,7 @@ describe("onboard recipe establishes the routing surface first", () => {
   // step 7 sends the agent to.
   it("carries the destination in the bullet format", async () => {
     const { stdout } = await runCli(
-      ["agent", "onboard", "--section", "choosing-candidates", "-d", cwd],
+      ["agent", "onboard", "--section=choosing-candidates", `--dir=${cwd}`],
       cwd
     );
 
@@ -369,7 +379,7 @@ describe("onboard recipe establishes the routing surface first", () => {
     // The whole recipe, so a destination table added to any section, on
     // request or not, is noticed.
     const { stdout } = await runCli(
-      ["agent", "onboard", "--full", "-d", cwd],
+      ["agent", "onboard", "--full", `--dir=${cwd}`],
       cwd
     );
 
@@ -395,13 +405,13 @@ describe("onboard recipe asks one question and finishes on its own", () => {
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "taskless-onboard-v6-"));
-    ({ stdout } = await runCli(["agent", "onboard", "-d", cwd], cwd));
+    ({ stdout } = await runCli(["agent", "onboard", `--dir=${cwd}`], cwd));
   });
 
   /** One section the outline serves on request (#672), without the preamble. */
   async function section(name: string): Promise<string> {
     const { stdout: text, exitCode } = await runCli(
-      ["agent", "onboard", "--section", name, "-d", cwd],
+      ["agent", "onboard", `--section=${name}`, `--dir=${cwd}`],
       cwd
     );
     expect(exitCode).toBe(0);
@@ -651,8 +661,8 @@ describe("the two serving paths agree in every host-tool state", () => {
       return stdout.trim();
     };
     return [
-      await run(["onboard", "--force", "-d", cwd]),
-      await run(["agent", "onboard", "-d", cwd]),
+      await run(["onboard", "--force", `--dir=${cwd}`]),
+      await run(["agent", "onboard", `--dir=${cwd}`]),
     ];
   }
 

@@ -71,7 +71,7 @@ describe("standardized error envelope (--json)", () => {
 
   describe("rule create", () => {
     it("emits INVALID_INPUT when --from is missing", async () => {
-      const result = await runCli(["rule", "create", "--json", "-d", cwd]);
+      const result = await runCli(["rule", "create", "--json", `--dir=${cwd}`]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
       expect(env.ok).toBe(false);
@@ -83,11 +83,9 @@ describe("standardized error envelope (--json)", () => {
       const result = await runCli([
         "rule",
         "create",
-        "--from",
-        "nonexistent.json",
+        "--from=nonexistent.json",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -100,11 +98,9 @@ describe("standardized error envelope (--json)", () => {
       const result = await runCli([
         "rule",
         "create",
-        "--from",
-        badFile,
+        `--from=${badFile}`,
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -117,11 +113,9 @@ describe("standardized error envelope (--json)", () => {
       const result = await runCli([
         "rule",
         "create",
-        "--from",
-        file,
+        `--from=${file}`,
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -131,7 +125,12 @@ describe("standardized error envelope (--json)", () => {
 
   describe("rule improve", () => {
     it("emits INVALID_INPUT when --from is missing", async () => {
-      const result = await runCli(["rule", "improve", "--json", "-d", cwd]);
+      const result = await runCli([
+        "rule",
+        "improve",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
       expect(env.code).toBe("INVALID_INPUT");
@@ -149,8 +148,7 @@ describe("standardized error envelope (--json)", () => {
         "meta",
         "nonexistent-rule",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -171,8 +169,7 @@ describe("standardized error envelope (--json)", () => {
         "meta",
         "on-disk",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -187,8 +184,7 @@ describe("standardized error envelope (--json)", () => {
         "delete",
         "nonexistent-rule",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -208,8 +204,7 @@ describe("standardized error envelope (--json)", () => {
         "delete",
         "doomed",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).toBe(0);
       expect(result.stdout.trim()).toBe("");
@@ -233,8 +228,7 @@ describe("standardized error envelope (--json)", () => {
         "delete",
         "shared-id",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
 
       expect(result.exitCode).not.toBe(0);
@@ -255,8 +249,7 @@ describe("standardized error envelope (--json)", () => {
         "login",
         "--local",
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       const env = parseEnvelope(result.stdout);
@@ -267,7 +260,7 @@ describe("standardized error envelope (--json)", () => {
 
   describe("auth logout", () => {
     it("is silent on stdout in --json mode and exits 0", async () => {
-      const result = await runCli(["auth", "logout", "--json", "-d", cwd]);
+      const result = await runCli(["auth", "logout", "--json", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
       expect(result.stdout.trim()).toBe("");
     });
@@ -275,7 +268,7 @@ describe("standardized error envelope (--json)", () => {
 
   describe("envelope shape", () => {
     it("envelope has exactly the documented fields", async () => {
-      const result = await runCli(["rule", "create", "--json", "-d", cwd]);
+      const result = await runCli(["rule", "create", "--json", `--dir=${cwd}`]);
       const env = parseEnvelope(result.stdout);
       expect(Object.keys(env).toSorted()).toEqual(["code", "message", "ok"]);
       expect(env.ok).toBe(false);
@@ -345,11 +338,9 @@ describe("resolveIdentity failure codes (--json)", () => {
       const result = await runCli([
         "rule",
         "create",
-        "--from",
-        from,
+        `--from=${from}`,
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       expect(parseEnvelope(result.stdout).code).toBe("AUTH_REQUIRED");
@@ -360,11 +351,9 @@ describe("resolveIdentity failure codes (--json)", () => {
       const result = await runCli([
         "rule",
         "improve",
-        "--from",
-        from,
+        `--from=${from}`,
         "--json",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(result.exitCode).not.toBe(0);
       expect(parseEnvelope(result.stdout).code).toBe("AUTH_REQUIRED");
@@ -375,7 +364,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     it("emits NOT_A_GIT_REPOSITORY from rule create", async () => {
       const from = await writeCreateInput();
       const result = await runCli(
-        ["rule", "create", "--from", from, "--json", "-d", cwd],
+        ["rule", "create", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -385,7 +374,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     it("emits NOT_A_GIT_REPOSITORY from rule improve", async () => {
       const from = await writeImproveInput();
       const result = await runCli(
-        ["rule", "improve", "--from", from, "--json", "-d", cwd],
+        ["rule", "improve", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -404,7 +393,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     it("emits NO_ORIGIN_REMOTE from rule create", async () => {
       const from = await writeCreateInput();
       const result = await runCli(
-        ["rule", "create", "--from", from, "--json", "-d", cwd],
+        ["rule", "create", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -414,7 +403,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     it("emits NO_ORIGIN_REMOTE from rule improve", async () => {
       const from = await writeImproveInput();
       const result = await runCli(
-        ["rule", "improve", "--from", from, "--json", "-d", cwd],
+        ["rule", "improve", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -429,7 +418,7 @@ describe("resolveIdentity failure codes (--json)", () => {
       );
       const from = await writeCreateInput();
       const result = await runCli(
-        ["rule", "create", "--from", from, "--json", "-d", cwd],
+        ["rule", "create", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -442,7 +431,7 @@ describe("resolveIdentity failure codes (--json)", () => {
       );
       const from = await writeImproveInput();
       const result = await runCli(
-        ["rule", "improve", "--from", from, "--json", "-d", cwd],
+        ["rule", "improve", `--from=${from}`, "--json", `--dir=${cwd}`],
         withToken
       );
       expect(result.exitCode).not.toBe(0);
@@ -456,7 +445,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     // failure keeps its code even though its message names neither term, and
     // a no-remote failure keeps its code independently of its wording.
     const from = await writeCreateInput();
-    const args = ["rule", "create", "--from", from, "--json", "-d", cwd];
+    const args = ["rule", "create", `--from=${from}`, "--json", `--dir=${cwd}`];
 
     const noTokenRun = await runCli(args);
     const noToken = parseEnvelope(noTokenRun.stdout);
@@ -473,7 +462,7 @@ describe("resolveIdentity failure codes (--json)", () => {
     // credential problem. An agent that saw AUTH_REQUIRED here would send the
     // user through `auth login`, which cannot fix any of them.
     const from = await writeCreateInput();
-    const args = ["rule", "create", "--from", from, "--json", "-d", cwd];
+    const args = ["rule", "create", `--from=${from}`, "--json", `--dir=${cwd}`];
 
     const notARepoRun = await runCli(args, withToken);
     const notARepo = parseEnvelope(notARepoRun.stdout);

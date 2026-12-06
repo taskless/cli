@@ -38,7 +38,6 @@ export const reportCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     from: {

@@ -33,14 +33,11 @@ export function resolveCommandName(rawArguments: string[]): string {
 
 /** Resolve the working directory from `-d`/`--dir`, defaulting to cwd. */
 export function resolveCwd(rawArguments: string[]): string {
-  for (let index = 0; index < rawArguments.length; index++) {
-    const argument = rawArguments[index]!;
-    if (
-      (argument === "-d" || argument === "--dir") &&
-      rawArguments[index + 1]
-    ) {
-      return resolve(rawArguments[index + 1]!);
-    }
+  // `--dir=<path>` is the only spelling; the entry point refuses `-d` and a
+  // bare `--dir` before a command runs. Stops at `--`, after which a token
+  // reading `--dir=x` is a path.
+  for (const argument of rawArguments) {
+    if (argument === "--") break;
     if (argument.startsWith("--dir=")) {
       return resolve(argument.slice("--dir=".length));
     }

@@ -43,7 +43,7 @@ async function runJson(args: string[]): Promise<unknown> {
 async function ledgerSection(
   name: string
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  const result = await runCli(["agent", "update", "--section", name]);
+  const result = await runCli(["agent", "update", `--section=${name}`]);
   expect(result.exitCode, result.stderr).toBe(0);
   return result;
 }
@@ -113,13 +113,13 @@ describe("recording a rules reconciliation", () => {
   }
 
   async function installedVersion(): Promise<string> {
-    const result = await runCli(["info", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--json", `--dir=${cwd}`]);
     return (JSON.parse(result.stdout) as { version: string }).version;
   }
 
   it("records the version and the engines the rules are valid against", async () => {
     const version = await installedVersion();
-    const result = await runCli(["update", "--rules", "-d", cwd]);
+    const result = await runCli(["update", "--rules", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
 
     const rules = await readRules();
@@ -138,9 +138,9 @@ describe("recording a rules reconciliation", () => {
 
   it("reports the marker through info", async () => {
     const version = await installedVersion();
-    await runCli(["update", "--rules", "-d", cwd]);
+    await runCli(["update", "--rules", `--dir=${cwd}`]);
 
-    const info = await runCli(["info", "--json", "-d", cwd]);
+    const info = await runCli(["info", "--json", `--dir=${cwd}`]);
     const parsed = JSON.parse(info.stdout) as {
       rules: { reconciledTo: string | null };
     };
@@ -168,7 +168,7 @@ describe("recording a rules reconciliation", () => {
     });
 
     it("check refuses rules behind the bundled engine until --rules runs", async () => {
-      const refused = await runCli(["check", "--json", "-d", cwd]);
+      const refused = await runCli(["check", "--json", `--dir=${cwd}`]);
       expect(refused.exitCode).not.toBe(0);
       const envelope = JSON.parse(refused.stdout) as {
         ok: boolean;
@@ -189,19 +189,18 @@ describe("recording a rules reconciliation", () => {
         "check",
         "--json",
         "--allow-version-mismatches",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(overridden.stdout).not.toContain("RULES_ENGINE_MISMATCH");
 
-      const reconciled = await runCli(["update", "--rules", "-d", cwd]);
+      const reconciled = await runCli(["update", "--rules", `--dir=${cwd}`]);
       expect(reconciled.exitCode).toBe(0);
-      const after = await runCli(["check", "--json", "-d", cwd]);
+      const after = await runCli(["check", "--json", `--dir=${cwd}`]);
       expect(after.stdout).not.toContain("RULES_ENGINE_MISMATCH");
     });
 
     it("lists what --rules will rewrite before it runs", async () => {
-      const result = await runCli(["update", "--json", "-d", cwd]);
+      const result = await runCli(["update", "--json", `--dir=${cwd}`]);
       const payload = JSON.parse(result.stdout) as {
         ruleMigrations: { engine: string; engineVersion: string }[];
       };
@@ -211,7 +210,12 @@ describe("recording a rules reconciliation", () => {
     });
 
     it("rewrites the rules for the engines it crosses, then stamps", async () => {
-      const result = await runCli(["update", "--rules", "--json", "-d", cwd]);
+      const result = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(0);
       const payload = JSON.parse(result.stdout) as {
         migrated: { engineVersion: string; files: string[] }[];
@@ -232,14 +236,19 @@ describe("recording a rules reconciliation", () => {
       });
 
       // Stamped, so the next run has nothing left to apply.
-      const again = await runCli(["update", "--rules", "--json", "-d", cwd]);
+      const again = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(
         (JSON.parse(again.stdout) as { migrated: unknown[] }).migrated
       ).toEqual([]);
     });
 
     it("names the rewritten files on the human path", async () => {
-      const result = await runCli(["update", "--rules", "-d", cwd]);
+      const result = await runCli(["update", "--rules", `--dir=${cwd}`]);
       expect(result.stdout).toContain("`type_synonym`");
       expect(result.stdout).toContain(join("sg", "syn", "syn.yml"));
     });
@@ -253,7 +262,12 @@ describe("recording a rules reconciliation", () => {
       manifest["version"] = 1;
       await writeFile(manifestPath, JSON.stringify(manifest, undefined, 2));
 
-      const result = await runCli(["update", "--rules", "--json", "-d", cwd]);
+      const result = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).not.toBe(0);
       expect((JSON.parse(result.stdout) as { code: string }).code).toBe(
         "SCAFFOLD_MIGRATION_REQUIRED"
@@ -286,7 +300,12 @@ describe("recording a rules reconciliation", () => {
       };
       await writeFile(manifestPath, JSON.stringify(manifest, undefined, 2));
 
-      const result = await runCli(["update", "--rules", "--json", "-d", cwd]);
+      const result = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(0);
       const payload = JSON.parse(result.stdout) as {
         migrated: { engineVersion: string; files: string[] }[];
@@ -328,7 +347,12 @@ describe("recording a rules reconciliation", () => {
     // claiming work that could not have happened.
     const empty = await mkdtemp(join(tmpdir(), "taskless-noscaffold-"));
     try {
-      const result = await runCli(["update", "--rules", "--json", "-d", empty]);
+      const result = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${empty}`,
+      ]);
       expect(result.exitCode).not.toBe(0);
       const envelope = JSON.parse(result.stdout) as {
         code: string;
@@ -352,14 +376,14 @@ describe("recording a rules reconciliation", () => {
     //
     // Stamping here would mark a project that has walked nothing as fully
     // reconciled and skip every ledger entry.
-    const before = await runCli(["update", "--json", "-d", cwd]);
+    const before = await runCli(["update", "--json", `--dir=${cwd}`]);
     expect(
       (JSON.parse(before.stdout) as { walk: unknown }).walk
     ).not.toBeNull();
 
-    await runCli(["init", "-d", cwd]);
+    await runCli(["init", `--dir=${cwd}`]);
 
-    const after = await runCli(["update", "--json", "-d", cwd]);
+    const after = await runCli(["update", "--json", `--dir=${cwd}`]);
     const walk = (
       JSON.parse(after.stdout) as {
         walk: { from: string } | null;
@@ -381,7 +405,7 @@ describe("recording a rules reconciliation", () => {
       // The ledger is about rules already here, so there is nothing to owe.
       // The wizard left projects in this state, and `agent ok` then told a
       // person who had just installed that their rules were out of date.
-      await runCli(["init", "-d", cwd]);
+      await runCli(["init", `--dir=${cwd}`]);
 
       expect(await readRules()).toEqual({
         reconciledTo: await installedVersion(),
@@ -392,7 +416,7 @@ describe("recording a rules reconciliation", () => {
     it("moves forward with the CLI", async () => {
       await setMarker("0.11.0");
 
-      await runCli(["init", "-d", cwd]);
+      await runCli(["init", `--dir=${cwd}`]);
 
       const rules = await readRules();
       expect(rules?.["reconciledTo"]).toBe(await installedVersion());
@@ -413,7 +437,7 @@ describe("recording a rules reconciliation", () => {
       };
       await writeFile(path, JSON.stringify(manifest, undefined, 2));
 
-      await runCli(["init", "-d", cwd]);
+      await runCli(["init", `--dir=${cwd}`]);
 
       expect(await readRules()).toEqual({
         reconciledTo: await installedVersion(),
@@ -424,7 +448,7 @@ describe("recording a rules reconciliation", () => {
     it("keeps a marker a newer CLI wrote", async () => {
       await setMarker("999.0.0");
 
-      await runCli(["init", "-d", cwd, "--allow-version-mismatches"]);
+      await runCli(["init", `--dir=${cwd}`, "--allow-version-mismatches"]);
 
       const rules = await readRules();
       expect(rules?.["reconciledTo"]).toBe("999.0.0");
@@ -434,7 +458,7 @@ describe("recording a rules reconciliation", () => {
       const rule = join(cwd, ".taskless", "rules", "runtime", "some-rule");
       await mkdir(rule, { recursive: true });
 
-      await runCli(["init", "-d", cwd]);
+      await runCli(["init", `--dir=${cwd}`]);
 
       const rules = await readRules();
       expect(rules?.["reconciledTo"]).toBeUndefined();
@@ -445,7 +469,7 @@ describe("recording a rules reconciliation", () => {
     // The recipe tells an agent to read `rules.walk` from `info --json`. It
     // has to actually be there, or the guidance sends it looking for a field
     // that does not exist and back to deriving the boundary by hand.
-    const result = await runCli(["info", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--json", `--dir=${cwd}`]);
     const rules = (
       JSON.parse(result.stdout) as {
         rules: { walk: { from: string } | null };
@@ -457,7 +481,7 @@ describe("recording a rules reconciliation", () => {
   it("reports a walk from the baseline when no marker is recorded", async () => {
     // The behaviour that reaches existing projects: absent means "predates
     // the ledger", so every entry still applies.
-    const result = await runCli(["update", "--json", "-d", cwd]);
+    const result = await runCli(["update", "--json", `--dir=${cwd}`]);
     const payload = JSON.parse(result.stdout) as {
       reconciledTo: string | null;
       walk: { from: string; to: string } | null;
@@ -467,8 +491,8 @@ describe("recording a rules reconciliation", () => {
   });
 
   it("has nothing to walk once the rules are stamped", async () => {
-    await runCli(["update", "--rules", "-d", cwd]);
-    const result = await runCli(["update", "--json", "-d", cwd]);
+    await runCli(["update", "--rules", `--dir=${cwd}`]);
+    const result = await runCli(["update", "--json", `--dir=${cwd}`]);
     const payload = JSON.parse(result.stdout) as { walk: unknown };
     expect(payload.walk).toBeNull();
   });
@@ -507,7 +531,7 @@ describe("recording a rules reconciliation", () => {
     });
 
     it("reports a reconcile as required on info and update, with no walk", async () => {
-      const info = (await runJson(["info", "--json", "-d", cwd])) as {
+      const info = (await runJson(["info", "--json", `--dir=${cwd}`])) as {
         rules: { walk: unknown; reconcile: Reconcile };
       };
       expect(info.rules.walk).toBeNull();
@@ -516,7 +540,7 @@ describe("recording a rules reconciliation", () => {
         { engine: "sg", recorded: "0.45.3", bundled: AST_GREP_VERSION },
       ]);
 
-      const update = (await runJson(["update", "--json", "-d", cwd])) as {
+      const update = (await runJson(["update", "--json", `--dir=${cwd}`])) as {
         walk: unknown;
         reconcile: Reconcile;
       };
@@ -534,7 +558,7 @@ describe("recording a rules reconciliation", () => {
       manifest.install["cliVersion"] = "0.0.1-previous";
       await writeFile(manifestPath, JSON.stringify(manifest, undefined, 2));
 
-      const human = await runCli(["init", "-d", cwd]);
+      const human = await runCli(["init", `--dir=${cwd}`]);
       expect(human.exitCode).toBe(0);
       expect(human.stdout).toContain("not reconciled to this CLI");
       expect(human.stdout).toContain(
@@ -548,18 +572,18 @@ describe("recording a rules reconciliation", () => {
       expect(human.stdout.match(/update`/g)).toHaveLength(1);
 
       // A re-run moves no version and still has to say it.
-      const rerun = await runCli(["init", "-d", cwd]);
+      const rerun = await runCli(["init", `--dir=${cwd}`]);
       expect(rerun.stdout).toContain("not reconciled to this CLI");
 
-      const json = (await runJson(["init", "--json", "-d", cwd])) as {
+      const json = (await runJson(["init", "--json", `--dir=${cwd}`])) as {
         reconcile: Reconcile;
       };
       expect(json.reconcile.required).toBe(true);
       // One shape across the three commands that report it.
-      const info = (await runJson(["info", "--json", "-d", cwd])) as {
+      const info = (await runJson(["info", "--json", `--dir=${cwd}`])) as {
         rules: { reconcile: Reconcile };
       };
-      const update = (await runJson(["update", "--json", "-d", cwd])) as {
+      const update = (await runJson(["update", "--json", `--dir=${cwd}`])) as {
         reconcile: Reconcile;
       };
       expect(update.reconcile).toEqual(info.rules.reconcile);
@@ -567,16 +591,16 @@ describe("recording a rules reconciliation", () => {
     });
 
     it("clears once update --rules records the engines", async () => {
-      const reconciled = await runCli(["update", "--rules", "-d", cwd]);
+      const reconciled = await runCli(["update", "--rules", `--dir=${cwd}`]);
       expect(reconciled.exitCode).toBe(0);
-      const info = (await runJson(["info", "--json", "-d", cwd])) as {
+      const info = (await runJson(["info", "--json", `--dir=${cwd}`])) as {
         rules: { reconcile: Reconcile };
       };
       expect(info.rules.reconcile).toMatchObject({
         required: false,
         engines: [],
       });
-      const human = await runCli(["init", "-d", cwd]);
+      const human = await runCli(["init", `--dir=${cwd}`]);
       expect(human.stdout).not.toContain("not reconciled to this CLI");
     });
   });
@@ -618,7 +642,7 @@ describe("recording a rules reconciliation", () => {
       const ahead = [
         { engine: "sg", recorded: "999.0.0", bundled: AST_GREP_VERSION },
       ];
-      const info = (await runJson(["info", "--json", "-d", cwd])) as {
+      const info = (await runJson(["info", "--json", `--dir=${cwd}`])) as {
         rules: { reconcile: Reconcile };
       };
       expect(info.rules.reconcile).toMatchObject({
@@ -626,19 +650,24 @@ describe("recording a rules reconciliation", () => {
         engines: [],
         enginesAhead: ahead,
       });
-      const update = (await runJson(["update", "--json", "-d", cwd])) as {
+      const update = (await runJson(["update", "--json", `--dir=${cwd}`])) as {
         reconcile: Reconcile;
       };
       expect(update.reconcile).toEqual(info.rules.reconcile);
 
-      const refused = await runCli(["check", "--json", "-d", cwd]);
+      const refused = await runCli(["check", "--json", `--dir=${cwd}`]);
       expect(refused.exitCode).not.toBe(0);
       expect(refused.stdout).toContain("RULES_ENGINE_MISMATCH");
     });
 
     it("refuses update --rules rather than move them backwards", async () => {
       const before = await readRules();
-      const result = await runCli(["update", "--rules", "--json", "-d", cwd]);
+      const result = await runCli([
+        "update",
+        "--rules",
+        "--json",
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(1);
       const envelope = JSON.parse(result.stdout) as {
         code: string;
@@ -656,12 +685,12 @@ describe("recording a rules reconciliation", () => {
         recursive: true,
         force: true,
       });
-      const info = (await runJson(["info", "--json", "-d", cwd])) as {
+      const info = (await runJson(["info", "--json", `--dir=${cwd}`])) as {
         rules: { reconcile: Reconcile };
       };
       expect(info.rules.reconcile.enginesAhead).toEqual([]);
 
-      const result = await runCli(["update", "--rules", "-d", cwd]);
+      const result = await runCli(["update", "--rules", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
     });
   });
@@ -670,7 +699,7 @@ describe("recording a rules reconciliation", () => {
     const before = JSON.parse(
       await readFile(join(cwd, ".taskless", "taskless.json"), "utf8")
     ) as { install?: unknown };
-    await runCli(["update", "--rules", "-d", cwd]);
+    await runCli(["update", "--rules", `--dir=${cwd}`]);
     const after = JSON.parse(
       await readFile(join(cwd, ".taskless", "taskless.json"), "utf8")
     ) as { install?: unknown };
@@ -714,7 +743,7 @@ describe("taskless update with no flags", () => {
         join(cwd, ".taskless", "taskless.json"),
         '<<<<<<< HEAD\n{ "version": 6 }\n'
       );
-      const result = await runCli(["update", "--json", "-d", cwd]);
+      const result = await runCli(["update", "--json", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout)).toMatchObject({
         ok: false,
@@ -728,7 +757,7 @@ describe("taskless update with no flags", () => {
   it("reports nothing due where there is no .taskless/", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "taskless-empty-"));
     try {
-      const result = await runCli(["update", "--json", "-d", cwd]);
+      const result = await runCli(["update", "--json", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
       const payload = JSON.parse(result.stdout) as {
         ok: boolean;

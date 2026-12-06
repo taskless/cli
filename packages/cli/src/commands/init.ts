@@ -85,7 +85,6 @@ export const initCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {
@@ -293,7 +292,6 @@ export const updateCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     rules: {

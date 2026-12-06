@@ -58,13 +58,13 @@ describe("info: auth state", () => {
   }
 
   async function infoJson(): Promise<Record<string, unknown>> {
-    await runCommand(infoCommand, { rawArgs: ["--json", "-d", cwd] });
+    await runCommand(infoCommand, { rawArgs: ["--json", `--dir=${cwd}`] });
     const line = logSpy.mock.calls.at(-1)?.[0];
     return JSON.parse(String(line)) as Record<string, unknown>;
   }
 
   async function infoHuman(): Promise<string> {
-    await runCommand(infoCommand, { rawArgs: ["-d", cwd] });
+    await runCommand(infoCommand, { rawArgs: [`--dir=${cwd}`] });
     return logSpy.mock.calls.map((call) => String(call[0])).join("\n");
   }
 
@@ -141,7 +141,7 @@ describe("info: auth state", () => {
 
   it("reports --anonymous as anonymous, without calling the service", async () => {
     await runCommand(infoCommand, {
-      rawArgs: ["--json", "--anonymous", "-d", cwd],
+      rawArgs: ["--json", "--anonymous", `--dir=${cwd}`],
     });
     const json = JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])) as Record<
       string,

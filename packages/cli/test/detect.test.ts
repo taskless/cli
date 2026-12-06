@@ -66,7 +66,7 @@ interface DetectJson {
 
 async function detect(cwd: string): Promise<DetectJson> {
   const { stdout, exitCode } = await runCli(
-    ["detect", "--json", "-d", cwd],
+    ["detect", "--json", `--dir=${cwd}`],
     cwd
   );
   expect(exitCode).toBe(0);

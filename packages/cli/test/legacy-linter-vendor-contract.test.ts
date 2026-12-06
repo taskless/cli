@@ -105,15 +105,13 @@ describe.skipIf(!ENABLED)("legacy linter vendor contract", () => {
   describe("pylint", () => {
     it("does not know an extension's message until the extension is loaded", () => {
       const without = run("uvx", [
-        "--from",
-        PYLINT,
+        `--from=${PYLINT}`,
         "pylint",
         "--help-msg=bad-builtin",
       ]);
       expect(without.output).toContain("No such message id or symbol");
       const loaded = run("uvx", [
-        "--from",
-        PYLINT,
+        `--from=${PYLINT}`,
         "pylint",
         "--load-plugins=pylint.extensions.bad_builtin",
         "--help-msg=bad-builtin",
@@ -126,8 +124,7 @@ describe.skipIf(!ENABLED)("legacy linter vendor contract", () => {
 
     it("has the catch-all options the recipe names", () => {
       const { output } = run("uvx", [
-        "--from",
-        PYLINT,
+        `--from=${PYLINT}`,
         "pylint",
         "--load-plugins=pylint.extensions.bad_builtin",
         "--help",
@@ -150,8 +147,7 @@ describe.skipIf(!ENABLED)("legacy linter vendor contract", () => {
         "[flake8]\nbanned-modules =\n  requests = Use the client.\n"
       );
       const { output } = run("uvx", [
-        "--from",
-        FLAKE8,
+        `--from=${FLAKE8}`,
         "--with",
         FLAKE8_TIDY_IMPORTS,
         "flake8",
@@ -163,8 +159,7 @@ describe.skipIf(!ENABLED)("legacy linter vendor contract", () => {
 
     it("lists installed plugins as JSON with --bug-report", () => {
       const { status, stdout } = run("uvx", [
-        "--from",
-        FLAKE8,
+        `--from=${FLAKE8}`,
         "flake8",
         "--bug-report",
       ]);

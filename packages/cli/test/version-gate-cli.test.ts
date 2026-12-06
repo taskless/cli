@@ -69,7 +69,7 @@ describe("the version-pin gate", () => {
 
   it("refuses check when the project records another version", async () => {
     await record("0.0.1");
-    const result = await runCli(["check", "--json", "-d", cwd]);
+    const result = await runCli(["check", "--json", `--dir=${cwd}`]);
     expect(result.exitCode).not.toBe(0);
     const envelope = JSON.parse(result.stdout) as {
       ok: boolean;
@@ -86,40 +86,40 @@ describe("the version-pin gate", () => {
 
   it("refuses in prose without --json", async () => {
     await record("0.0.1");
-    const result = await runCli(["rule", "list", "-d", cwd]);
+    const result = await runCli(["rule", "list", `--dir=${cwd}`]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("as recorded in .taskless/taskless.json");
   });
 
   it("lets info run, so the refusal can be diagnosed", async () => {
     await record("0.0.1");
-    const result = await runCli(["info", "--json", "-d", cwd]);
+    const result = await runCli(["info", "--json", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
   });
 
   it("lets init run, since init is what moves the record", async () => {
     await record("0.0.1");
-    const result = await runCli(["init", "--json", "-d", cwd]);
+    const result = await runCli(["init", "--json", `--dir=${cwd}`]);
     expect(result.stdout).not.toContain("CLI_VERSION_MISMATCH");
     expect(result.exitCode).toBe(0);
   });
 
   it("leaves an unreadable manifest to the command's own refusal", async () => {
     await writeFile(join(cwd, ".taskless", "taskless.json"), "{ not json");
-    const result = await runCli(["check", "--json", "-d", cwd]);
+    const result = await runCli(["check", "--json", `--dir=${cwd}`]);
     expect(result.stdout).not.toContain("CLI_VERSION_MISMATCH");
     expect(result.stdout).toContain("SCAFFOLD_MANIFEST_UNREADABLE");
   });
 
   it("does not refuse the recorded version", async () => {
     await record(builtCliVersion());
-    const result = await runCli(["check", "--json", "-d", cwd]);
+    const result = await runCli(["check", "--json", `--dir=${cwd}`]);
     expect(result.stdout).not.toContain("CLI_VERSION_MISMATCH");
   });
 
   it("does not refuse under the environment override", async () => {
     await record("0.0.1");
-    const result = await runCli(["check", "--json", "-d", cwd], {
+    const result = await runCli(["check", "--json", `--dir=${cwd}`], {
       TASKLESS_ALLOW_VERSION_MISMATCHES: "1",
     });
     expect(result.stdout).not.toContain("CLI_VERSION_MISMATCH");

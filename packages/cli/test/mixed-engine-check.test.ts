@@ -80,8 +80,7 @@ describe("check over a project with both engines", () => {
     it("reports findings from both engines in one run", async () => {
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
@@ -95,7 +94,7 @@ describe("check over a project with both engines", () => {
     });
 
     it("attributes each finding to the engine and file it came from", async () => {
-      const { stdout } = await runCli(["check", "-d", project, "--json"]);
+      const { stdout } = await runCli(["check", `--dir=${project}`, "--json"]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
       const byRule = new Map(output.results.map((f) => [f.ruleId, f]));
 
@@ -126,7 +125,7 @@ describe("check over a project with both engines", () => {
     it("strips Vale's styles prefix from the reported rule id", async () => {
       // Vale reports `rules.no-simply`, named for the styles directory. A user
       // authored `no-simply`, so that is what a finding has to say.
-      const { stdout } = await runCli(["check", "-d", project, "--json"]);
+      const { stdout } = await runCli(["check", `--dir=${project}`, "--json"]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
       const valeRules = output.results
         .filter((finding) => finding.source === "vale")
@@ -139,7 +138,7 @@ describe("check over a project with both engines", () => {
     });
 
     it("names both engines in human output", async () => {
-      const { stdout } = await runCli(["check", "-d", project]);
+      const { stdout } = await runCli(["check", `--dir=${project}`]);
       expect(stdout).toContain("no-eval");
       expect(stdout).toContain("no-simply");
       expect(stdout).toContain("sample.js");
@@ -152,8 +151,7 @@ describe("check over a project with both engines", () => {
       await rm(join(project, "sample.js"));
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
@@ -171,8 +169,7 @@ describe("check over a project with both engines", () => {
       await rm(join(project, "README.md"));
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
@@ -195,7 +192,7 @@ describe("check over a project with both engines", () => {
         "This readme simply describes things, and obviously so.\n"
       );
 
-      const { stdout } = await runCli(["check", "-d", project, "--json"]);
+      const { stdout } = await runCli(["check", `--dir=${project}`, "--json"]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;
 
       // Vale still ran — otherwise this passes for the wrong reason.
@@ -221,8 +218,7 @@ describe("check over a project with both engines", () => {
 
       const { stdout } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
         ".taskless/notes.md",
       ]);
@@ -251,7 +247,7 @@ describe("check over a project with both engines", () => {
       // about.
       const scaffold = await mkdtemp(join(tmpdir(), "taskless-scaffold-"));
       try {
-        const init = await runCli(["init", "-d", scaffold]);
+        const init = await runCli(["init", `--dir=${scaffold}`]);
         expect(init.exitCode).toBe(0);
 
         // Author the rule the way a user would: one directory holding the
@@ -274,7 +270,11 @@ describe("check over a project with both engines", () => {
         );
         await writeFile(join(scaffold, "doc.md"), "Just simply do it.\n");
 
-        const { stdout } = await runCli(["check", "-d", scaffold, "--json"]);
+        const { stdout } = await runCli([
+          "check",
+          `--dir=${scaffold}`,
+          "--json",
+        ]);
         const output = JSON.parse(stdout.trim()) as CheckOutput;
 
         expect(
@@ -309,7 +309,7 @@ describe("check over a project with both engines", () => {
         "no-simply.no-simply = YES\n[*.md]\ntskl) rule = no-simply\n"
       );
 
-      const verified = await runCli(["validate", "-d", project, "--json"]);
+      const verified = await runCli(["validate", `--dir=${project}`, "--json"]);
       expect(verified.exitCode).not.toBe(0);
       const report = JSON.parse(verified.stdout) as {
         rules: { ruleId: string; violations: { constraintId: string }[] }[];
@@ -323,8 +323,7 @@ describe("check over a project with both engines", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput & {
@@ -365,8 +364,7 @@ describe("check over a project with both engines", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput & {
@@ -394,7 +392,7 @@ describe("check over a project with both engines", () => {
         "[*.md]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n\n[.taskless/**]\ntskl) rule = no-simply\nno-simply.no-simply = NO\n"
       );
 
-      const { stdout } = await runCli(["check", "-d", project, "--json"]);
+      const { stdout } = await runCli(["check", `--dir=${project}`, "--json"]);
       const output = JSON.parse(stdout.trim()) as CheckOutput & {
         failures?: string[];
         notices?: string[];
@@ -416,7 +414,7 @@ describe("check over a project with both engines", () => {
     it("still reports every other file's findings, end to end", async () => {
       const scaffold = await mkdtemp(join(tmpdir(), "taskless-parse-error-"));
       try {
-        const init = await runCli(["init", "-d", scaffold]);
+        const init = await runCli(["init", `--dir=${scaffold}`]);
         expect(init.exitCode).toBe(0);
 
         const rule = join(scaffold, ".taskless", "rules", "vale", "no-simply");
@@ -448,8 +446,7 @@ describe("check over a project with both engines", () => {
         const { stdout, exitCode } = await runCli([
           "check",
           "content/blog",
-          "-d",
-          scaffold,
+          `--dir=${scaffold}`,
           "--json",
         ]);
         const output = JSON.parse(stdout.trim()) as CheckOutput;
@@ -490,8 +487,7 @@ describe("check over a project with both engines", () => {
       // error-severity code rule either way.
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        project,
+        `--dir=${project}`,
         "--json",
       ]);
       const output = JSON.parse(stdout.trim()) as CheckOutput;

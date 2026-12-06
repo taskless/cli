@@ -26,6 +26,49 @@ async function resolveValue<T>(
 }
 
 /**
+ * The commands the positionals name, root first: `taskless auth login` is
+ * `[main, auth, login]`. The first positional that is not a subcommand of the
+ * command reached so far ends the walk (it is an argument, or a typo).
+ *
+ * Widened to `CommandDef` once: each command has its own args shape, and every
+ * caller reads meta and args generically.
+ */
+export async function resolveCommandChain<T extends ArgsDef = ArgsDef>(
+  root: CommandDef<T>,
+  rawArguments: string[]
+): Promise<CommandDef[]> {
+  let command = root as unknown as CommandDef;
+  const chain = [command];
+  for (const name of splitRawArguments(rawArguments).positionals) {
+    const subCommands = await resolveValue(command.subCommands);
+    const child = subCommands
+      ? await resolveValue(subCommands[name])
+      : undefined;
+    if (!child) break;
+    command = child;
+    chain.push(command);
+  }
+  return chain;
+}
+
+/**
+ * The value-taking flags of every command in `chain`, each spelled `--name`.
+ * Read from the definitions, so a flag is covered the day it is declared.
+ */
+export async function valueFlagNames(
+  chain: CommandDef[]
+): Promise<Set<string>> {
+  const names = new Set<string>();
+  for (const command of chain) {
+    const args = await resolveValue(command.args);
+    for (const [name, definition] of Object.entries(args ?? {})) {
+      if (definition.type === "string") names.add(`--${name}`);
+    }
+  }
+  return names;
+}
+
+/**
  * Render usage for the deepest command the positionals resolve to, with its
  * parent (so nested commands like `auth login` print their own usage under
  * their own name). Returns normally — never exits — so the caller's telemetry
@@ -35,23 +78,9 @@ export async function showResolvedUsage<T extends ArgsDef = ArgsDef>(
   root: CommandDef<T>,
   rawArguments: string[]
 ): Promise<void> {
-  // Widen once: the walk descends into subcommands, each with its own args
-  // shape, and only the rendering (which reads meta and args generically) is
-  // done with the result.
-  let command = root as unknown as CommandDef;
-  let parent: CommandDef | undefined;
-
-  for (const name of splitRawArguments(rawArguments).positionals) {
-    const subCommands = await resolveValue(command.subCommands);
-    const child = subCommands
-      ? await resolveValue(subCommands[name])
-      : undefined;
-    // The first token that is not a child of the current command ends the
-    // walk (it is a positional argument, or a typo) — render what resolved.
-    if (!child) break;
-    parent = command;
-    command = child;
-  }
+  const chain = await resolveCommandChain(root, rawArguments);
+  const command = chain.at(-1)!;
+  const parent = chain.at(-2);
 
   console.log(getAgentInstallLine());
   console.log("");

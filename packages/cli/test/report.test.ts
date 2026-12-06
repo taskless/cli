@@ -1184,7 +1184,7 @@ describe("taskless report", () => {
     try {
       const { stdout, stderr } = await execFileAsync(
         "node",
-        [binPath, ...args, "-d", cwd],
+        [binPath, ...args, `--dir=${cwd}`],
         {
           env: {
             ...process.env,
@@ -1304,7 +1304,7 @@ describe("taskless report", () => {
     );
     const env = { TASKLESS_REPORT_URL: `${fake.url}/api/v1/reports` };
 
-    const published = await run(["report", "--from", factsPath], env);
+    const published = await run(["report", `--from=${factsPath}`], env);
     expect(published.exitCode).toBe(0);
     expect(published.stdout).toContain("https://tskl.es/r/abc");
     expect(published.stdout).toContain("can be deleted after review");
@@ -1324,7 +1324,7 @@ describe("taskless report", () => {
     ) as { deleteUrl: string };
     expect(record.deleteUrl).toBe(deleteUrl);
 
-    const deleted = await run(["report", "--delete", records[0]!], env);
+    const deleted = await run(["report", `--delete=${records[0]!}`], env);
     expect(deleted.exitCode).toBe(0);
     expect(fake.requests.at(-1)).toMatchObject({
       method: "DELETE",
@@ -1375,7 +1375,10 @@ describe("taskless report", () => {
       await writeFile(join(directory, name), "{}\n", "utf8");
     }
 
-    const published = await run(["report", "--from", factsPath, "--json"], env);
+    const published = await run(
+      ["report", `--from=${factsPath}`, "--json"],
+      env
+    );
     expect(published.exitCode).toBe(0);
     const result = JSON.parse(published.stdout) as { record: string };
     expect(result.record).toMatch(/_2\.json$/);
@@ -1393,13 +1396,13 @@ describe("taskless report", () => {
     const directory = reportsDirectory(cwd);
     await chmod(directory, 0o555);
     try {
-      const human = await run(["report", "--from", factsPath], env);
+      const human = await run(["report", `--from=${factsPath}`], env);
       expect(human.exitCode).not.toBe(0);
       expect(human.stderr).toContain("REPORT_RECORD_FAILED");
       expect(human.stderr).toContain("https://tskl.es/r/abc");
       expect(human.stderr).toContain(deleteUrl);
 
-      const json = await run(["report", "--from", factsPath, "--json"], env);
+      const json = await run(["report", `--from=${factsPath}`, "--json"], env);
       expect(json.exitCode).not.toBe(0);
       expect(JSON.parse(json.stdout)).toMatchObject({
         ok: false,
@@ -1423,7 +1426,7 @@ describe("taskless report", () => {
       JSON.stringify(factsFor(["alpha", "beta"])),
       "utf8"
     );
-    const { stderr, exitCode } = await run(["report", "--from", factsPath], {
+    const { stderr, exitCode } = await run(["report", `--from=${factsPath}`], {
       TASKLESS_REPORT_URL: "http://127.0.0.1:9/unreachable",
     });
     expect(exitCode).not.toBe(0);
@@ -1431,7 +1434,7 @@ describe("taskless report", () => {
   });
 
   it("reports a missing record", async () => {
-    const { stderr, exitCode } = await run(["report", "--delete", "nope.json"]);
+    const { stderr, exitCode } = await run(["report", "--delete=nope.json"]);
     expect(exitCode).not.toBe(0);
     expect(stderr).toContain("REPORT_NOT_FOUND");
   });
@@ -1442,7 +1445,7 @@ describe("taskless report", () => {
       "/tmp/outside.json",
       "notes.txt",
     ]) {
-      const { stderr, exitCode } = await run(["report", "--delete", record]);
+      const { stderr, exitCode } = await run(["report", `--delete=${record}`]);
       expect(exitCode, record).not.toBe(0);
       expect(stderr, record).toContain("INVALID_INPUT");
     }
@@ -1485,8 +1488,7 @@ describe("taskless report", () => {
     const { stdout, exitCode } = await run([
       "agent",
       "report",
-      "--section",
-      "counting-evidence",
+      "--section=counting-evidence",
     ]);
     expect(exitCode).toBe(0);
     for (const kind of RULE_SOURCES) {
@@ -1509,8 +1511,7 @@ describe("taskless report", () => {
     const { stdout, exitCode } = await run([
       "agent",
       "report",
-      "--section",
-      "estimating-violations",
+      "--section=estimating-violations",
     ]);
     expect(exitCode).toBe(0);
     const flat = stdout.replaceAll(/\s+/g, " ");
@@ -1548,10 +1549,8 @@ describe("taskless report", () => {
   it("refuses --from and --delete together", async () => {
     const { stderr, exitCode } = await run([
       "report",
-      "--from",
-      "x.json",
-      "--delete",
-      "y.json",
+      "--from=x.json",
+      "--delete=y.json",
     ]);
     expect(exitCode).not.toBe(0);
     expect(stderr).toContain("INVALID_INPUT");

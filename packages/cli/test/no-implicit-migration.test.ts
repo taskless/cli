@@ -100,7 +100,7 @@ describe("a reporting command never migrates", () => {
     "%s leaves the working tree exactly as it found it",
     async (command) => {
       // The whole point. Not "it warns" — it must not have MOVED anything.
-      const { exitCode } = await runCli([command, "-d", directory]);
+      const { exitCode } = await runCli([command, `--dir=${directory}`]);
       expect(exitCode).toBe(1);
 
       const manifest = JSON.parse(
@@ -119,7 +119,7 @@ describe("a reporting command never migrates", () => {
     "%s names the command that fixes it",
     async (command) => {
       // A refusal that does not say what to run is just a wall.
-      const { stderr } = await runCli([command, "-d", directory]);
+      const { stderr } = await runCli([command, `--dir=${directory}`]);
       expect(stderr).toContain("schema version 3");
       expect(stderr).toContain(String(LATEST_SCHEMA_VERSION));
       expect(stderr).toMatch(/init/);
@@ -129,7 +129,11 @@ describe("a reporting command never migrates", () => {
   it.each(["check", "validate", "verify"] as const)(
     "%s --json carries the code an agent branches on",
     async (command) => {
-      const { stdout } = await runCli([command, "--json", "-d", directory]);
+      const { stdout } = await runCli([
+        command,
+        "--json",
+        `--dir=${directory}`,
+      ]);
       const envelope = parseEnvelope<{
         ok?: boolean;
         code?: string;
@@ -158,8 +162,7 @@ describe("a reporting command never migrates", () => {
       const { stdout, stderr } = await runCli([
         command,
         "--json",
-        "-d",
-        directory,
+        `--dir=${directory}`,
       ]);
       const output = `${stdout}${stderr}`;
       expect(output).toContain("SCAFFOLD_VERSION_MISMATCH");
@@ -178,8 +181,7 @@ describe("a reporting command never migrates", () => {
 
     const { stderr } = await runCli([
       "check",
-      "-d",
-      directory,
+      `--dir=${directory}`,
       "--allow-version-mismatches",
     ]);
     expect(stderr).not.toContain("SCAFFOLD_VERSION_MISMATCH");
@@ -187,9 +189,9 @@ describe("a reporting command never migrates", () => {
 
   it("still runs against a project that is already current", async () => {
     // The refusal is about being BEHIND, not about having a scaffold.
-    await runCli(["init", "-d", directory]);
+    await runCli(["init", `--dir=${directory}`]);
 
-    const { stderr, exitCode } = await runCli(["check", "-d", directory]);
+    const { stderr, exitCode } = await runCli(["check", `--dir=${directory}`]);
     expect(stderr).not.toContain("schema version");
     expect(exitCode).not.toBe(1);
   });
@@ -204,7 +206,7 @@ describe("a reporting command never migrates", () => {
     // this call lost its notice handler.
     const bare = await mkdtemp(join(tmpdir(), "tskl-bare-json-"));
     try {
-      const { stderr } = await runCli([command, "--json", "-d", bare]);
+      const { stderr } = await runCli([command, "--json", `--dir=${bare}`]);
       expect(stderr).not.toContain("Migrating .taskless/");
       expect(stderr).not.toContain("Migrated .taskless/");
     } finally {
@@ -217,7 +219,7 @@ describe("a reporting command never migrates", () => {
     // the only thing telling someone their working tree just changed.
     const bare = await mkdtemp(join(tmpdir(), "tskl-bare-human-"));
     try {
-      const { stderr } = await runCli(["validate", "-d", bare]);
+      const { stderr } = await runCli(["validate", `--dir=${bare}`]);
       expect(stderr).toContain("Migrating .taskless/");
     } finally {
       await rm(bare, { recursive: true, force: true });
@@ -229,7 +231,7 @@ describe("a reporting command never migrates", () => {
     // rules, which is its existing behaviour and not this error.
     const bare = await mkdtemp(join(tmpdir(), "tskl-bare-"));
     try {
-      const { stderr } = await runCli(["check", "-d", bare]);
+      const { stderr } = await runCli(["check", `--dir=${bare}`]);
       expect(stderr).not.toContain("schema version");
     } finally {
       await rm(bare, { recursive: true, force: true });
@@ -239,7 +241,7 @@ describe("a reporting command never migrates", () => {
   it("migrates when asked, and reports what moved", async () => {
     // The other half of the trade: the migration still happens, on a command
     // whose job is to change the project.
-    const { stdout } = await runCli(["init", "--json", "-d", directory]);
+    const { stdout } = await runCli(["init", "--json", `--dir=${directory}`]);
 
     const envelope = parseEnvelope<{
       migrated?: { from: number; to: number };
@@ -295,15 +297,14 @@ describe("onboard and report never migrate", () => {
     ["onboard", "--force"],
     ["onboard", "--mark-complete"],
     ["report"],
-    ["report", "--from", "facts.json"],
-    ["report", "--delete", "2026-10-13_142200.json"],
+    ["report", "--from=facts.json"],
+    ["report", "--delete=2026-10-13_142200.json"],
   ])(
     "%s %s refuses and leaves the working tree as it found it",
     async (...args) => {
       const { stdout, stderr, exitCode } = await runCli([
         ...args,
-        "-d",
-        directory,
+        `--dir=${directory}`,
       ]);
       expect(exitCode).toBe(1);
       // Printed in prose too, so a recipe can branch on it without `--json`.
@@ -319,8 +320,7 @@ describe("onboard and report never migrate", () => {
     const { stdout, exitCode } = await runCli([
       "report",
       "--json",
-      "-d",
-      directory,
+      `--dir=${directory}`,
     ]);
     expect(exitCode).toBe(1);
     const envelope = parseEnvelope<{ ok?: boolean; code?: string }>(stdout);
@@ -339,8 +339,7 @@ describe("onboard and report never migrate", () => {
       );
       const { stdout, stderr, exitCode } = await runCli([
         ...args,
-        "-d",
-        directory,
+        `--dir=${directory}`,
       ]);
       expect(exitCode).toBe(1);
       expect(`${stdout}${stderr}`).toContain("SCAFFOLD_VERSION_MISMATCH");
@@ -351,7 +350,7 @@ describe("onboard and report never migrate", () => {
     // Absent is not behind: creating a fresh directory is not a rewrite.
     const bare = await mkdtemp(join(tmpdir(), "tskl-bare-onboard-"));
     try {
-      const { stdout, exitCode } = await runCli(["onboard", "-d", bare]);
+      const { stdout, exitCode } = await runCli(["onboard", `--dir=${bare}`]);
       expect(exitCode).toBe(0);
       expect(stdout).not.toContain("SCAFFOLD_MIGRATION_REQUIRED");
       const manifest = JSON.parse(
@@ -369,8 +368,7 @@ describe("onboard and report never migrate", () => {
       const { stdout, stderr, exitCode } = await runCli([
         "report",
         "--json",
-        "-d",
-        bare,
+        `--dir=${bare}`,
       ]);
       expect(exitCode).toBe(0);
       expect(stderr).not.toContain("Migrating .taskless/");
@@ -417,7 +415,11 @@ describe("a manifest that cannot be parsed", () => {
   it.each(["check", "validate", "verify"] as const)(
     "%s --json reports the file, not a version it guessed",
     async (command) => {
-      const { stdout } = await runCli([command, "--json", "-d", directory]);
+      const { stdout } = await runCli([
+        command,
+        "--json",
+        `--dir=${directory}`,
+      ]);
       const envelope = parseEnvelope<{
         ok?: boolean;
         code?: string;
@@ -436,7 +438,7 @@ describe("a manifest that cannot be parsed", () => {
   );
 
   it("check does not tell a person to run the command that would overwrite it", async () => {
-    const { stderr } = await runCli(["check", "-d", directory]);
+    const { stderr } = await runCli(["check", `--dir=${directory}`]);
     expect(stderr).toContain("could not be read");
     // `init` may be NAMED, since the message explains that it refuses here too.
     // What it must never be is the remedy, and the remedy is the last line.
@@ -444,7 +446,7 @@ describe("a manifest that cannot be parsed", () => {
   });
 
   it("init refuses rather than rewriting what it could not parse", async () => {
-    const { exitCode } = await runCli(["init", "-d", directory]);
+    const { exitCode } = await runCli(["init", `--dir=${directory}`]);
     expect(exitCode).toBe(1);
 
     // Byte-for-byte. Measured before the fix, this file came back as
@@ -459,7 +461,7 @@ describe("a manifest that cannot be parsed", () => {
     const bare = await mkdtemp(join(tmpdir(), "tskl-no-manifest-"));
     try {
       await mkdir(join(bare, ".taskless", "rules"), { recursive: true });
-      const { stdout } = await runCli(["init", "--json", "-d", bare]);
+      const { stdout } = await runCli(["init", "--json", `--dir=${bare}`]);
       const envelope = parseEnvelope<{
         migrated?: { from: number; to: number };
       }>(stdout);

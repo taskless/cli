@@ -22,8 +22,9 @@ import { ensureTasklessDirectory } from "../../src/filesystem/directory";
  * break the several tests whose subject is a project that has none.
  */
 export async function migrateFixture(args: string[]): Promise<void> {
-  const index = args.indexOf("-d");
-  const cwd = index === -1 ? undefined : args[index + 1];
+  const cwd = args
+    .find((argument) => argument.startsWith("--dir="))
+    ?.slice("--dir=".length);
   if (cwd === undefined) return;
   try {
     await stat(join(cwd, ".taskless"));

@@ -56,7 +56,7 @@ interface InfoJson {
 
 async function info(cwd: string): Promise<InfoJson> {
   const { stdout, exitCode } = await runCli(
-    ["info", "--json", "--anonymous", "-d", cwd],
+    ["info", "--json", "--anonymous", `--dir=${cwd}`],
     cwd
   );
   expect(exitCode).toBe(0);
@@ -190,7 +190,10 @@ describe("taskless info --json", () => {
       },
     ]);
 
-    const { stdout } = await runCli(["info", "--anonymous", "-d", cwd], cwd);
+    const { stdout } = await runCli(
+      ["info", "--anonymous", `--dir=${cwd}`],
+      cwd
+    );
     expect(stdout).toContain(
       "packages/app/package.json devDependencies: @taskless/cli 0.0.1 -> remove the dependency"
     );

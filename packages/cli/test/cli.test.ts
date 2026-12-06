@@ -61,10 +61,10 @@ describe("cli", () => {
     });
   });
 
-  // citty resolves a subcommand from the first token not starting with `-`,
-  // so before argv was joined, the path after `-d` was read as a command name
-  // and every parent with subcommands failed with "Unknown command".
-  describe("-d <path> before a subcommand", () => {
+  // citty resolves a subcommand from the first token not starting with `-`.
+  // A directory carried inside `--dir=<path>` is never that token, so every
+  // parent with subcommands still dispatches.
+  describe("--dir=<path> before a subcommand", () => {
     let temporaryDirectory: string;
 
     beforeEach(async () => {
@@ -80,41 +80,36 @@ describe("cli", () => {
       delete environment.TASKLESS_TOKEN;
       const { stdout } = await execFileAsync(
         "node",
-        [binPath, "auth", "-d", temporaryDirectory],
+        [binPath, "auth", `--dir=${temporaryDirectory}`],
         { env: environment }
       );
       expect(stdout).toContain("Not logged in.");
     });
 
-    it("dispatches the root's subcommand after -d", async () => {
+    it("dispatches the root's subcommand after --dir=<path>", async () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "info",
         "--json",
       ]);
       expect(JSON.parse(stdout.trim())).toHaveProperty("version");
     });
 
-    // With no subcommand, `-d` alone still reaches the wizard / agent-index
-    // fallback rather than usage, in both spellings, once argv is joined.
-    it.each([["-d"], ["--dir="]])(
-      "routes a bare %s<path> to the agent index when not a TTY",
-      async (flag) => {
-        const argv =
-          flag === "-d"
-            ? ["-d", temporaryDirectory]
-            : [`--dir=${temporaryDirectory}`];
-        const { stderr } = await execFileAsync("node", [binPath, ...argv]);
-        expect(stderr).toContain("non-interactive context detected");
-      }
-    );
+    // With no subcommand, `--dir=<path>` alone still reaches the wizard /
+    // agent-index fallback rather than usage.
+    it("routes a bare --dir=<path> to the agent index when not a TTY", async () => {
+      const { stderr } = await execFileAsync("node", [
+        binPath,
+        `--dir=${temporaryDirectory}`,
+      ]);
+      expect(stderr).toContain("non-interactive context detected");
+    });
 
     it("says CI is why a bare run skipped the wizard", async () => {
       const { stderr } = await execFileAsync(
         "node",
-        [binPath, "-d", temporaryDirectory],
+        [binPath, `--dir=${temporaryDirectory}`],
         { env: { ...process.env, CI: "true" } }
       );
       expect(stderr).toContain("non-interactive context detected");
@@ -132,8 +127,7 @@ describe("cli", () => {
       );
       const { stderr } = await execFileAsync("node", [
         binPath,
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect(stderr).toContain("run `./.taskless/bin/cli.mjs agent`");
       expect(stderr).not.toMatch(/run `(?:npx|pnpm dlx|yarn dlx) \S+ agent`/);
@@ -155,8 +149,7 @@ describe("cli", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect(stdout).toContain("No tools detected. Using fallback: .agents/");
       expect(stdout).toContain("Agent Skills (.agents/)");
@@ -168,8 +161,7 @@ describe("cli", () => {
       const { stdout } = await execFileAsync("node", [
         binPath,
         "init",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
       expect(stdout).toContain("Claude Code");
 
@@ -188,15 +180,18 @@ describe("cli", () => {
       await mkdir(join(temporaryDirectory, ".claude"), { recursive: true });
 
       // Install first
-      await execFileAsync("node", [binPath, "init", "-d", temporaryDirectory]);
+      await execFileAsync("node", [
+        binPath,
+        "init",
+        `--dir=${temporaryDirectory}`,
+      ]);
 
       // Check info
       const { stdout } = await execFileAsync("node", [
         binPath,
         "info",
         "--json",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
       const parsed = JSON.parse(stdout.trim()) as {
         version: string;

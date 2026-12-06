@@ -316,8 +316,7 @@ describe("check: static vs runtime dispatch", () => {
   it("logged out: static runs, runtime is skipped and reported in --json", async () => {
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      directory,
+      `--dir=${directory}`,
       "--json",
     ]);
     const output = parseJson(stdout);
@@ -331,13 +330,13 @@ describe("check: static vs runtime dispatch", () => {
   });
 
   it("logged out: skip notice on stderr, static findings on stdout", async () => {
-    const { stdout, stderr } = await runCli(["check", "-d", directory]);
+    const { stdout, stderr } = await runCli(["check", `--dir=${directory}`]);
     expect(stderr).toContain("was not run");
     expect(stdout).toContain("no-console");
   });
 
   it("logged out: one notice says rules were not verified and names auth login", async () => {
-    const { stderr } = await runCli(["check", "-d", directory]);
+    const { stderr } = await runCli(["check", `--dir=${directory}`]);
     expect(stderr.split("Rules were not verified")).toHaveLength(2);
     expect(stderr).toContain(
       "Notice: Rules were not verified: not authenticated."
@@ -353,7 +352,7 @@ describe("check: static vs runtime dispatch", () => {
       recursive: true,
       force: true,
     });
-    const human = await runCli(["check", "-d", directory]);
+    const human = await runCli(["check", `--dir=${directory}`]);
     expect(human.stderr).toContain(
       "Notice: Rules were not verified: not authenticated. Static rules ran without verification."
     );
@@ -362,8 +361,7 @@ describe("check: static vs runtime dispatch", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      directory,
+      `--dir=${directory}`,
       "--json",
     ]);
     const output = parseJson(stdout);
@@ -377,7 +375,7 @@ describe("check: static vs runtime dispatch", () => {
   it.each(["--local", "--anonymous"])(
     "%s: the notice names dropping --local, not auth login",
     async (flag) => {
-      const { stderr } = await runCli(["check", "-d", directory, flag]);
+      const { stderr } = await runCli(["check", `--dir=${directory}`, flag]);
       expect(stderr).toContain("Rules were not verified: `--local` was set.");
       expect(stderr).toContain("without `--local`");
       expect(stderr).toContain("1 runtime rule(s) did not run");
@@ -390,14 +388,13 @@ describe("check: static vs runtime dispatch", () => {
       recursive: true,
       force: true,
     });
-    const human = await runCli(["check", "-d", directory, "--local"]);
+    const human = await runCli(["check", `--dir=${directory}`, "--local"]);
     expect(human.stderr).not.toContain("Rules were not verified");
     expect(human.stdout).toContain("no-console");
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      directory,
+      `--dir=${directory}`,
       "--local",
       "--json",
     ]);
@@ -445,11 +442,14 @@ describe("check: static vs runtime dispatch", () => {
     "authenticated with $name: the notice names that remote problem",
     async ({ arrange, cause, remedy }) => {
       await arrange(directory);
-      const { stderr, exitCode } = await runCli(["check", "-d", directory], {
-        TASKLESS_TOKEN: "fake.token",
-        // Never reached: the remote is resolved before any network call.
-        TASKLESS_API_URL: "http://127.0.0.1:9/cli",
-      });
+      const { stderr, exitCode } = await runCli(
+        ["check", `--dir=${directory}`],
+        {
+          TASKLESS_TOKEN: "fake.token",
+          // Never reached: the remote is resolved before any network call.
+          TASKLESS_API_URL: "http://127.0.0.1:9/cli",
+        }
+      );
       expect(exitCode).toBe(0);
       expect(stderr).toContain(`Rules were not verified: ${cause}.`);
       expect(stderr).toContain(remedy);
@@ -465,7 +465,7 @@ describe("check: static vs runtime dispatch", () => {
     const server = await startMockServer(responder, whoami);
     try {
       const result = await runCli(
-        ["check", "-d", directory, ...extraArguments],
+        ["check", `--dir=${directory}`, ...extraArguments],
         {
           TASKLESS_TOKEN: "fake.token",
           TASKLESS_API_URL: server.apiUrl,
@@ -478,7 +478,7 @@ describe("check: static vs runtime dispatch", () => {
   }
 
   it("reports every rule directory of every engine, files relative, fixtures excluded", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const fixtures = join(
       directory,
       ".taskless",
@@ -542,7 +542,7 @@ describe("check: static vs runtime dispatch", () => {
   });
 
   it("an edited static rule does not run, fails the run, and names restore", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const before = await treeDigest(directory);
     const { stdout, exitCode } = await authedCheck((request) => ({
       statusCode: 200,
@@ -690,7 +690,7 @@ describe("check: static vs runtime dispatch", () => {
   });
 
   it("a renamed copy of an issued rule does not run, fails once as a rename, and logs it", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const before = await treeDigest(directory);
     const copyOf = {
       ruleId: "no-console-3fa9c21b",
@@ -783,7 +783,7 @@ describe("check: static vs runtime dispatch", () => {
 
   it("an id shared across engines stops the run before reconcile", async () => {
     const decoy = join(directory, ".taskless", "rules", "sg", "demo");
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     await mkdir(decoy, { recursive: true });
     await writeFile(
       join(decoy, "demo.yml"),
@@ -924,8 +924,7 @@ describe("check: static vs runtime dispatch", () => {
   it("--dangerously-run-scripts: runs runtime offline behind a warning", async () => {
     const { stdout, stderr } = await runCli([
       "check",
-      "-d",
-      directory,
+      `--dir=${directory}`,
       "--dangerously-run-scripts",
     ]);
     const warningLines = stderr
@@ -939,7 +938,7 @@ describe("check: static vs runtime dispatch", () => {
   });
 
   it("a malformed runtime rule is reported and skipped, never fatal", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const broken = join(directory, ".taskless", "rules", "runtime", "broken");
     await mkdir(join(broken, "captures"), { recursive: true });
     await writeFile(
@@ -1000,7 +999,7 @@ describe("check: static vs runtime dispatch", () => {
   });
 
   it("run and withheld together: the run rule executes and the run still fails", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const other = join(directory, ".taskless", "rules", "runtime", "other");
     await mkdir(join(other, "captures"), { recursive: true });
     await writeFile(
