@@ -217,9 +217,9 @@ describe("check --diff", () => {
 
   it("resolves a relative --diff=<file> against --dir, as --from does", async () => {
     await writeFile(join(directory, "change.patch"), modifies("sample.js"));
-    // Spawned from elsewhere, so only resolving against `-d` finds the file.
+    // Spawned from elsewhere, so only resolving against `--dir` finds the file.
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff=change.patch"],
+      ["check", `--dir=${directory}`, "--json", "--diff=change.patch"],
       ""
     );
     expect(run.exitCode).toBe(1);
