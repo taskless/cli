@@ -24,6 +24,7 @@ import {
   toolVariants,
 } from "../prompts/recipes";
 import { withSurveyInvite } from "../survey/invite";
+import { splitRawArguments } from "../util/argv";
 import { applyCliInvocation } from "../util/invocation";
 import {
   detectCliInvocation,
@@ -164,19 +165,11 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       },
     },
     async run({ args, rawArgs }) {
-      // Extract positional args from rawArgs, skipping flags and their values.
-      // --dir/--tool/--section take a value (as --flag=value); --json/--local/--anonymous/--full are
-      // boolean and do not.
-      const valueFlagSet = new Set(["--dir", "-d", "--tool", "--section"]);
-      const positionals: string[] = [];
-      for (let index = 0; index < rawArgs.length; index++) {
-        const argument = rawArgs[index]!;
-        if (argument.startsWith("-")) {
-          if (!argument.includes("=") && valueFlagSet.has(argument)) index++;
-          continue;
-        }
-        if (argument !== "agent") positionals.push(argument);
-      }
+      // A value flag carries its value after `=`, so every non-flag token is
+      // a positional; the shared scanner says which those are.
+      const positionals = splitRawArguments(rawArgs).positionals.filter(
+        (argument) => argument !== "agent"
+      );
 
       const cwd = resolve(args.dir);
       const telemetry = await getTelemetry(cwd);
