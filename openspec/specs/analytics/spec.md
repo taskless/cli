@@ -189,7 +189,7 @@ other event SHALL omit the `cli_` prefix.
 
 #### Scenario: Rule creation emits a concrete state event plus cli_run
 
-- **WHEN** a user runs `taskless rule create --from req.json` and a rule is written
+- **WHEN** a user runs `taskless rule create --from=req.json` and a rule is written
 - **THEN** PostHog SHALL receive one `cli_run` event with `command: "rule create"`
 - **AND** SHALL receive a `cli_rule_created` event
 - **AND** SHALL NOT receive `cli_rule_create` or `cli_rule_create_completed`

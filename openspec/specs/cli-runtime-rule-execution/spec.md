@@ -106,7 +106,7 @@ the overall `check` run.
 ### Requirement: check.ts execution is bounded by a timeout
 
 The CLI SHALL bound each `check.ts` invocation with a wall-clock timeout and SHALL accept a
-`--timeout <seconds>` flag on `check` to override the default. When a `check.ts` exceeds the
+`--timeout=<seconds>` flag on `check` to override the default. When a `check.ts` exceeds the
 timeout the CLI SHALL terminate it, record a single error-severity finding for that rule, and
 continue executing the remaining rules — a runaway check SHALL NOT wedge the overall `check`
 run.
@@ -119,7 +119,7 @@ run.
 
 #### Scenario: --timeout overrides the default
 
-- **WHEN** a user runs `taskless check --timeout <seconds>`
+- **WHEN** a user runs `taskless check --timeout=<seconds>`
 - **THEN** the CLI SHALL use that value as the per-check wall-clock bound
 
 ### Requirement: check.ts runs via a bundled TypeScript loader

@@ -8,7 +8,7 @@ Defines the `agent` subcommand for the `@taskless/cli` package, including recipe
 
 ### Requirement: Agent subcommand serves recipes for commands
 
-The CLI SHALL support an `agent` subcommand that accepts at most one positional argument identifying a topic, an optional `--anonymous` boolean flag, an optional `--tool <name>` value flag, an optional `--section <name>` value flag, AND an optional `--full` boolean flag. Topics SHALL be addressed by a single token; the subcommand SHALL NOT join multiple positionals into a topic key. When a topic is provided, the subcommand SHALL look up a matching recipe file embedded at build time using the following resolution order:
+The CLI SHALL support an `agent` subcommand that accepts at most one positional argument identifying a topic, an optional `--anonymous` boolean flag, an optional `--tool=<name>` value flag, an optional `--section=<name>` value flag, AND an optional `--full` boolean flag. Topics SHALL be addressed by a single token; the subcommand SHALL NOT join multiple positionals into a topic key. When a topic is provided, the subcommand SHALL look up a matching recipe file embedded at build time using the following resolution order:
 
 1. If `--tool` is set AND `<topic>.<tool>.md` exists in the embedded map, return that file.
 2. If `--anonymous` is set AND `<topic>.anonymous.md` exists in the embedded map, return that file.
@@ -17,7 +17,7 @@ The CLI SHALL support an `agent` subcommand that accepts at most one positional 
 
 On a topic that has tool variants, `--tool` SHALL refuse, with a non-zero exit and a message naming the recipe to use instead, a tool that has its own authoring recipe (`ast-grep`, `vale`) or that cannot hold a rule (`prettier`, `black`). An unrecognized tool name SHALL fall back to `<topic>.md`.
 
-Which part of the resolved recipe is printed is governed by the requirement "Long topics are served as an outline with sections on request": by default its outline, with `--section` one section, with `--full` all of it. A second positional SHALL NOT be read as a section name; the error for it SHALL name `--section <name>`.
+Which part of the resolved recipe is printed is governed by the requirement "Long topics are served as an outline with sections on request": by default its outline, with `--section` one section, with `--full` all of it. A second positional SHALL NOT be read as a section name; the error for it SHALL name `--section=<name>`.
 
 When no positional argument is provided, the subcommand SHALL print a topic index containing a one-paragraph human slug followed by a topic disambiguation table mapping topic names to their summaries.
 
@@ -98,7 +98,7 @@ Every recipe file at `packages/cli/src/agent/<topic>.md` SHALL follow the canoni
 
 #### Scenario: Recipe with --from input includes JSON schema placeholder
 
-- **WHEN** a topic recipe documents a CLI invocation that uses `--from <file>`
+- **WHEN** a topic recipe documents a CLI invocation that uses `--from=<file>`
 - **THEN** the recipe SHALL contain an `## Input schema` section with a code-fenced block containing the `%(INPUT_SCHEMA)s` placeholder
 - **AND** the JSON Schema SHALL be derived at render time from the corresponding Zod schema in `packages/cli/src/schemas/`
 
@@ -256,7 +256,7 @@ The `agent` command SHALL construct, at build time, a Set of topic names that ha
 
 ### Requirement: Embedded JSON schemas are generated via zod-to-json-schema
 
-For every recipe topic that documents a CLI command accepting `--from <file>`, the corresponding Zod input schema in `packages/cli/src/schemas/` SHALL be converted to JSON Schema and embedded in the recipe's `## Input schema` section as a fenced code block. Generation MAY happen at runtime (small dep, fast) or at build time; runtime is acceptable.
+For every recipe topic that documents a CLI command accepting `--from=<file>`, the corresponding Zod input schema in `packages/cli/src/schemas/` SHALL be converted to JSON Schema and embedded in the recipe's `## Input schema` section as a fenced code block. Generation MAY happen at runtime (small dep, fast) or at build time; runtime is acceptable.
 
 #### Scenario: The remote authoring recipe embeds its input schema
 
@@ -700,9 +700,9 @@ The `init` recipe SHALL document the `telemetry` field of the `init --json` enve
 
 A recipe's `## ` headings outside fenced blocks SHALL divide it into sections, and everything before the first is its preamble: the header block and the one-command-per-call paragraph. Each section SHALL be addressable by the slug of its heading: lowercase, every run of characters other than letters and digits collapsed to one hyphen, with none leading or trailing. An author SHALL mark a section to be served on request by writing `<!-- on-demand -->` on the line directly above its heading. The marker SHALL be removed from every rendering, and a marker not directly above a `## ` heading SHALL fail when the recipes load.
 
-`taskless agent <topic>` SHALL print the topic's outline: the preamble and every section not marked on demand, in order, then a `## Sections on request` section naming each section it left out and the command that prints one, `<invocation> agent <topic> --section <name>`, spelled with the `--tool` or `--anonymous` flag that selected the recipe. A recipe with no section marked on demand SHALL print unchanged. `taskless onboard` and `taskless update` (without `--rules`) SHALL print the same outline as `agent onboard` and `agent update`.
+`taskless agent <topic>` SHALL print the topic's outline: the preamble and every section not marked on demand, in order, then a `## Sections on request` section naming each section it left out and the command that prints one, `<invocation> agent <topic> --section=<name>`, spelled with the `--tool` or `--anonymous` flag that selected the recipe. A recipe with no section marked on demand SHALL print unchanged. `taskless onboard` and `taskless update` (without `--rules`) SHALL print the same outline as `agent onboard` and `agent update`.
 
-`--section <name>` SHALL print the preamble, that one section, and a closing line naming the command that prints the topic's outline. A name the topic has no section for SHALL exit 1 and list the topic's section names. `--full` SHALL print the whole recipe, identical to what `@taskless/cli/prompts` renders for the same options with the directive requested. The `@taskless/cli/prompts` export SHALL render the whole recipe.
+`--section=<name>` SHALL print the preamble, that one section, and a closing line naming the command that prints the topic's outline. A name the topic has no section for SHALL exit 1 and list the topic's section names. `--full` SHALL print the whole recipe, identical to what `@taskless/cli/prompts` renders for the same options with the directive requested. The `@taskless/cli/prompts` export SHALL render the whole recipe.
 
 A cross-reference to another section of the same recipe SHALL be written as a markdown link to its name, `[Quirks](#quirks)`. The whole recipe SHALL keep the link. The outline and a section SHALL rewrite a link to a section they do not print as that section's name. A cross-reference to a section of another topic SHALL be written as the command that prints it.
 
@@ -719,13 +719,13 @@ A section fetch SHALL capture `cli_agent` with `topic` and `section`, and SHALL 
 
 #### Scenario: One section is printed
 
-- **WHEN** a user runs `taskless agent create-sg-rule --section quirks`
+- **WHEN** a user runs `taskless agent create-sg-rule --section=quirks`
 - **THEN** stdout SHALL begin with the recipe's header block and one-command-per-call paragraph
 - **AND** SHALL contain the `## Quirks` section and no other section
 
 #### Scenario: An unknown section is refused
 
-- **WHEN** a user runs `taskless agent create-sg-rule --section nope`
+- **WHEN** a user runs `taskless agent create-sg-rule --section=nope`
 - **THEN** the CLI SHALL exit 1 and list the topic's section names on stderr
 
 #### Scenario: The whole recipe is printed on request
@@ -752,7 +752,7 @@ A section fetch SHALL capture `cli_agent` with `topic` and `section`, and SHALL 
 
 #### Scenario: A section fetch is told apart in telemetry
 
-- **WHEN** a user runs `taskless agent create-sg-rule --section quirks`
+- **WHEN** a user runs `taskless agent create-sg-rule --section=quirks`
 - **THEN** PostHog SHALL receive `cli_agent` with `topic: "create-sg-rule"` and `section: "quirks"`
 - **AND** stdout SHALL NOT carry the feedback invite
 
