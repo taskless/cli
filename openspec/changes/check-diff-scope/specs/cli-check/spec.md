@@ -90,12 +90,6 @@ Each refusal SHALL use the standard error envelope under `--json` and exit 1.
 
 - **WHEN** a user pipes the output of a structural diff tool that prints no `diff --git`, `---`, or `+++` headers into `taskless check --diff`
 - **THEN** the CLI SHALL exit 1 with `INVALID_INPUT`
-
-#### Scenario: The token after a bare --diff is a path, not a diff file
-
-- **WHEN** a user runs `taskless check --diff change.patch` with a diff piped on stdin
-- **THEN** `change.patch` SHALL be read as a positional path, not as the diff
-- **AND** the CLI SHALL exit 1 with `INVALID_INPUT` because a diff and positional paths were given together
 - **AND** SHALL NOT report the run as clean
 
 #### Scenario: Interactive stdin
