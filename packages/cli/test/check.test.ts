@@ -93,8 +93,7 @@ describe("check", () => {
   it("exits 0 with friendly message when .taskless/ does not exist", async () => {
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
     expect(exitCode).toBe(0);
     expect(stdout).toContain("No rules configured");
@@ -108,7 +107,7 @@ describe("check", () => {
   it("does not scaffold .taskless/ in a project that has none", async () => {
     // `check` reads; it must not write a scaffold as a side effect of looking
     // for rules — which also keeps it working on a read-only checkout.
-    await runCli(["check", "-d", temporaryDirectory]);
+    await runCli(["check", `--dir=${temporaryDirectory}`]);
 
     await expect(stat(join(temporaryDirectory, ".taskless"))).rejects.toThrow();
   });
@@ -120,8 +119,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
     expect(exitCode).toBe(0);
     expect(stdout).toContain("No rules configured");
@@ -146,7 +144,7 @@ describe("check", () => {
     );
     await writeFile(join(temporaryDirectory, "doc.md"), "Just simply do it.\n");
 
-    const { stdout } = await runCli(["check", "-d", temporaryDirectory]);
+    const { stdout } = await runCli(["check", `--dir=${temporaryDirectory}`]);
 
     expect(stdout).not.toContain("No rules configured");
   });
@@ -156,8 +154,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
     expect(exitCode).toBe(1); // has error-severity match (no-eval)
     expect(stdout).toContain("no-eval");
@@ -171,8 +168,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
     ]);
     expect(exitCode).toBe(1);
@@ -226,7 +222,7 @@ describe("check", () => {
       'console.warn("hello");\n'
     );
 
-    const { exitCode } = await runCli(["check", "-d", temporaryDirectory]);
+    const { exitCode } = await runCli(["check", `--dir=${temporaryDirectory}`]);
     expect(exitCode).toBe(0); // warnings only → exit 0
   });
 
@@ -235,7 +231,7 @@ describe("check", () => {
       await writeMixedSeverityProject(temporaryDirectory);
 
       const { stdout, exitCode } = await runCli(
-        ["check", "-d", temporaryDirectory],
+        ["check", `--dir=${temporaryDirectory}`],
         { CI: "true" }
       );
       expect(exitCode).toBe(1);
@@ -254,7 +250,7 @@ describe("check", () => {
       );
 
       const { stdout, exitCode } = await runCli(
-        ["check", "-d", temporaryDirectory],
+        ["check", `--dir=${temporaryDirectory}`],
         { CI: "1" }
       );
       expect(exitCode).toBe(0);
@@ -266,7 +262,7 @@ describe("check", () => {
       await writeMixedSeverityProject(temporaryDirectory);
 
       const { stdout } = await runCli(
-        ["check", "-d", temporaryDirectory, "--include-warnings"],
+        ["check", `--dir=${temporaryDirectory}`, "--include-warnings"],
         { CI: "true" }
       );
       expect(stdout).toContain("no-console-warn");
@@ -277,7 +273,7 @@ describe("check", () => {
       await writeMixedSeverityProject(temporaryDirectory);
 
       const { stdout } = await runCli(
-        ["check", "-d", temporaryDirectory, "--json"],
+        ["check", `--dir=${temporaryDirectory}`, "--json"],
         { CI: "true" }
       );
       const output = JSON.parse(stdout) as {
@@ -292,9 +288,12 @@ describe("check", () => {
     it("hides nothing when CI is not a claim of CI", async () => {
       await writeMixedSeverityProject(temporaryDirectory);
 
-      const { stdout } = await runCli(["check", "-d", temporaryDirectory], {
-        CI: "false",
-      });
+      const { stdout } = await runCli(
+        ["check", `--dir=${temporaryDirectory}`],
+        {
+          CI: "false",
+        }
+      );
       expect(stdout).toContain("no-console-warn");
     });
   });
@@ -305,8 +304,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
       ]);
       expect(exitCode).toBe(1);
@@ -343,8 +341,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "--summary",
       ]);
@@ -361,8 +358,7 @@ describe("check", () => {
     it("carries an empty summary when no rules are configured", async () => {
       const { stdout } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "--summary",
       ]);
@@ -377,8 +373,7 @@ describe("check", () => {
 
       const { stdout } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--summary",
       ]);
       expect(stdout).toContain("sg/no-console-error: 1 error across 1 file");
@@ -399,8 +394,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
     expect(exitCode).toBe(1); // has error-severity match (no-eval)
     expect(stdout).toContain("no-eval");
@@ -433,8 +427,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
     ]);
 
@@ -486,8 +479,7 @@ describe("check", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
     ]);
 
@@ -542,8 +534,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         positional,
       ]);
@@ -573,8 +564,7 @@ describe("check", () => {
 
     const { stdout } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
     ]);
 
@@ -614,8 +604,7 @@ describe("check", () => {
 
     const { stdout } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
       ".taskless",
     ]);
@@ -638,8 +627,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "sample.js",
       ]);
@@ -662,8 +650,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "sample.js",
         "deleted-in-diff.js",
@@ -689,8 +676,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "missing-a.js",
         "missing-b.js",
@@ -716,8 +702,7 @@ describe("check", () => {
 
       const { stderr, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "missing-a.js",
       ]);
 
@@ -753,8 +738,7 @@ describe("check", () => {
           const outsidePath = pathOf();
           const { stdout, exitCode } = await runCli([
             "check",
-            "-d",
-            temporaryDirectory,
+            `--dir=${temporaryDirectory}`,
             "--json",
             outsidePath,
           ]);
@@ -775,8 +759,7 @@ describe("check", () => {
         const outsidePath = join(outsideDirectory, "bug.js");
         const { stdout, exitCode } = await runCli([
           "check",
-          "-d",
-          temporaryDirectory,
+          `--dir=${temporaryDirectory}`,
           "--json",
           "sample.js",
           outsidePath,
@@ -791,8 +774,7 @@ describe("check", () => {
         const outsidePath = join(outsideDirectory, "bug.js");
         const { stderr, exitCode } = await runCli([
           "check",
-          "-d",
-          temporaryDirectory,
+          `--dir=${temporaryDirectory}`,
           outsidePath,
         ]);
 
@@ -810,8 +792,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        realDirectory,
+        `--dir=${realDirectory}`,
         "--json",
         join(temporaryDirectory, "sample.js"),
       ]);
@@ -831,8 +812,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         realSample,
       ]);
@@ -853,8 +833,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
       ]);
 
@@ -879,8 +858,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "src",
       ]);
@@ -909,8 +887,7 @@ describe("check", () => {
 
       const { stdout, exitCode } = await runCli([
         "check",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
         "--json",
         "--",
         "-weird.js",

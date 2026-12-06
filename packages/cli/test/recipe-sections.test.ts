@@ -343,8 +343,7 @@ describe("taskless agent --section", () => {
         binPath,
         "agent",
         ...args,
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       return { stdout, stderr, exitCode: 0 };
     } catch (error) {
@@ -365,7 +364,7 @@ describe("taskless agent --section", () => {
   });
 
   it("prints one section", async () => {
-    const result = await run(["create-sg-rule", "--section", "quirks"]);
+    const result = await run(["create-sg-rule", "--section=quirks"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("# Topic: create-sg-rule");
     expect(result.stdout).toContain("## Quirks");
@@ -373,19 +372,14 @@ describe("taskless agent --section", () => {
   });
 
   it("refuses a section the topic does not have, and lists the ones it does", async () => {
-    const result = await run(["create-sg-rule", "--section", "nope"]);
+    const result = await run(["create-sg-rule", "--section=nope"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Unknown section for create-sg-rule: nope");
     expect(result.stderr).toContain("quirks");
   });
 
   it("refuses --section together with --full", async () => {
-    const result = await run([
-      "create-sg-rule",
-      "--section",
-      "quirks",
-      "--full",
-    ]);
+    const result = await run(["create-sg-rule", "--section=quirks", "--full"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("--section and --full cannot be combined");
   });

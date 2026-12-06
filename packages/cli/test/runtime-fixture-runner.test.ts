@@ -171,8 +171,7 @@ async function testRule(...extra: string[]) {
   return runCli([
     "verify",
     `.taskless/rules/runtime/${RULE}`,
-    "-d",
-    cwd,
+    `--dir=${cwd}`,
     ...extra,
   ]);
 }
@@ -184,7 +183,7 @@ async function testRuleJson(...extra: string[]): Promise<Report> {
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-rt-runner-"));
-  await runCli(["init", "-d", cwd]);
+  await runCli(["init", `--dir=${cwd}`]);
 });
 
 afterEach(async () => {

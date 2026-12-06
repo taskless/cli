@@ -744,7 +744,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "tskl-verify-mixed-"));
-    await runVerifyMixedRunCli(["init", "-d", cwd]);
+    await runVerifyMixedRunCli(["init", `--dir=${cwd}`]);
   });
 
   afterEach(async () => {
@@ -763,8 +763,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
 
     const jsonResult = await runVerifyMixedRunCli([
       "verify",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const report = JSON.parse(jsonResult.stdout) as {
@@ -791,7 +790,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
 
     // The human summary is the only place `tested` is rendered at all — it is
     // not in the `--json` envelope — so this is the only way to pin its value.
-    const humanResult = await runVerifyMixedRunCli(["verify", "-d", cwd]);
+    const humanResult = await runVerifyMixedRunCli(["verify", `--dir=${cwd}`]);
     expect(humanResult.exitCode).not.toBe(0);
     expect(humanResult.stdout).toContain("1 of 2 rule(s) failed.");
     expect(humanResult.stdout).toContain("1 rule(s) did not run.");
@@ -807,15 +806,14 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
 
     const jsonResult = await runVerifyMixedRunCli([
       "verify",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const report = JSON.parse(jsonResult.stdout) as { ok: boolean };
     expect(report.ok).toBe(false);
     expect(jsonResult.exitCode).toBe(2);
 
-    const humanResult = await runVerifyMixedRunCli(["verify", "-d", cwd]);
+    const humanResult = await runVerifyMixedRunCli(["verify", `--dir=${cwd}`]);
     expect(humanResult.exitCode).toBe(2);
     expect(humanResult.stdout).toContain("1 rule(s) verified.");
     expect(humanResult.stdout).toContain("1 rule(s) did not run.");
@@ -828,8 +826,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
     const jsonResult = await runVerifyMixedRunCli([
       "verify",
       join(".taskless", "rules", "runtime", "rt-rule"),
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     expect(jsonResult.exitCode).toBe(2);
@@ -840,7 +837,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
     expect(report.ok).toBe(false);
     expect(report.rules[0]?.ran).toBe(false);
 
-    const humanResult = await runVerifyMixedRunCli(["verify", "-d", cwd]);
+    const humanResult = await runVerifyMixedRunCli(["verify", `--dir=${cwd}`]);
     expect(humanResult.exitCode).toBe(2);
     expect(humanResult.stdout).toContain("0 rule(s) verified.");
     expect(humanResult.stdout).toContain("1 rule(s) did not run.");
@@ -850,7 +847,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
     await sgRule("fail-rule", { passes: false });
     await refusedRuntimeRule("rt-rule");
 
-    const { exitCode } = await runVerifyMixedRunCli(["verify", "-d", cwd]);
+    const { exitCode } = await runVerifyMixedRunCli(["verify", `--dir=${cwd}`]);
     expect(exitCode).toBe(1);
   });
 
@@ -864,8 +861,7 @@ describe("verify: the verified/failed/refused split on a mixed run (#284)", () =
       const { exitCode } = await runVerifyMixedRunCli([
         "verify",
         join(".taskless", "rules", engine),
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
       ]);
       expect(exitCode, engine).toBe(0);
     }
@@ -944,7 +940,7 @@ describe("verify reports the findings each fixture case produced", () => {
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "tskl-findings-"));
-    await runVerifyMixedRunCli(["init", "-d", cwd]);
+    await runVerifyMixedRunCli(["init", `--dir=${cwd}`]);
   });
 
   afterEach(async () => {
@@ -1010,8 +1006,7 @@ describe("verify reports the findings each fixture case produced", () => {
     return runVerifyMixedRunCli([
       "verify",
       `.taskless/rules/vale/${VALE_RULE}`,
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       ...extra,
     ]);
   }
@@ -1195,8 +1190,7 @@ export default async function (root, matches) {
     return runVerifyMixedRunCli([
       "verify",
       `.taskless/rules/runtime/${RUNTIME_RULE}`,
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--dangerously-run-scripts",
       ...extra,
     ]);
@@ -1258,8 +1252,7 @@ export default async function (root, matches) {
       const { stdout } = await runVerifyMixedRunCli([
         "verify",
         `.taskless/rules/runtime/${RUNTIME_RULE}`,
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
         "--json",
       ]);
       const report = JSON.parse(stdout) as FindingsReport;
@@ -1298,8 +1291,7 @@ export default async function (root, matches) {
       const { stdout } = await runVerifyMixedRunCli([
         "verify",
         ".taskless/rules/sg/no-eval-sg",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
         "--json",
       ]);
       const report = JSON.parse(stdout) as FindingsReport;
@@ -1314,8 +1306,7 @@ export default async function (root, matches) {
       const { stdout } = await runVerifyMixedRunCli([
         "validate",
         ".taskless/rules/sg/no-eval-sg",
-        "-d",
-        cwd,
+        `--dir=${cwd}`,
         "--json",
       ]);
       const report = JSON.parse(stdout) as FindingsReport;
@@ -1330,7 +1321,7 @@ describe("validate honors a rule's trap acknowledgement (#713)", () => {
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "tskl-acknowledge-"));
-    await runVerifyMixedRunCli(["init", "-d", cwd]);
+    await runVerifyMixedRunCli(["init", `--dir=${cwd}`]);
   });
 
   afterEach(async () => {
@@ -1372,8 +1363,7 @@ describe("validate honors a rule's trap acknowledgement (#713)", () => {
     const { stdout } = await runVerifyMixedRunCli([
       "validate",
       ".taskless/rules/sg/prisma-updatemany-where",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     return JSON.parse(stdout) as AcknowledgeReport;

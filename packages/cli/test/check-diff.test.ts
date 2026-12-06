@@ -79,15 +79,15 @@ function modifies(...files: string[]): string {
     .join("");
 }
 
-describe("splitRawArguments with optional-value flags", () => {
-  it("never takes the token after a bare optional-value flag", () => {
-    const split = splitRawArguments(["--diff", "src/a.ts"], [], ["--diff"]);
+describe("splitRawArguments and --diff", () => {
+  it("never takes the token after a bare --diff", () => {
+    const split = splitRawArguments(["--diff", "src/a.ts"]);
     expect(split.positionals).toEqual(["src/a.ts"]);
     expect(split.values).toEqual([]);
   });
 
   it("reads the value from the = spelling", () => {
-    const split = splitRawArguments(["--diff=change.patch"], [], ["--diff"]);
+    const split = splitRawArguments(["--diff=change.patch"]);
     expect(split.positionals).toEqual([]);
     expect(split.values).toEqual([{ flag: "--diff", value: "change.patch" }]);
   });
@@ -109,7 +109,7 @@ describe("check --diff", () => {
 
   it("checks only the files the diff changes", async () => {
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       modifies("sample.js")
     );
     expect(run.exitCode).toBe(1);
@@ -120,7 +120,7 @@ describe("check --diff", () => {
   it("reports a finding on a line the diff did not change", async () => {
     // The diff changes line 4; `eval` sits on line 2.
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       modifies("sample.js")
     );
     const evalFinding = parse(run).results?.find(
@@ -139,7 +139,7 @@ describe("check --diff", () => {
     await writeFile(join(fixture, "handler.js"), 'eval("fixture");\n');
 
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       modifies(
         ".taskless/rules/sg/no-eval/no-eval.yml",
         ".taskless/rules/sg/no-eval/tests/fail/case/handler.js"
@@ -157,7 +157,7 @@ describe("check --diff", () => {
 
   it("checks nothing, and says so, when the diff is empty", async () => {
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       ""
     );
     expect(run.exitCode).toBe(0);
@@ -170,7 +170,7 @@ describe("check --diff", () => {
 
   it("checks nothing when the diff only deletes files", async () => {
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       [
         "diff --git a/gone.js b/gone.js",
         "deleted file mode 100644",
@@ -187,7 +187,7 @@ describe("check --diff", () => {
 
   it("refuses input that is not a unified diff", async () => {
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       "sample.js --- 1/1 --- JavaScript\n2 const result = eval();\n"
     );
     expect(run.exitCode).toBe(1);
@@ -196,7 +196,7 @@ describe("check --diff", () => {
 
   it("reads the token after a bare --diff as a path, and refuses the pair", async () => {
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff", "other.js"],
+      ["check", `--dir=${directory}`, "--json", "--diff", "other.js"],
       modifies("sample.js")
     );
     expect(run.exitCode).toBe(1);
@@ -207,7 +207,7 @@ describe("check --diff", () => {
     const patch = join(directory, "change.patch");
     await writeFile(patch, modifies("sample.js"));
     const run = await runCli(
-      ["check", "-d", directory, "--json", `--diff=${patch}`],
+      ["check", `--dir=${directory}`, "--json", `--diff=${patch}`],
       ""
     );
     expect(run.exitCode).toBe(1);
@@ -231,8 +231,7 @@ describe("check --diff", () => {
     const run = await runCli(
       [
         "check",
-        "-d",
-        directory,
+        `--dir=${directory}`,
         "--json",
         `--diff=${join(directory, "nope.patch")}`,
       ],
@@ -243,7 +242,7 @@ describe("check --diff", () => {
   });
 
   it("reads what git diff --staged writes, and reports a pre-existing finding", async () => {
-    await migrateFixture(["-d", directory]);
+    await migrateFixture([`--dir=${directory}`]);
     const git = (...args: string[]) =>
       execFileSync("git", args, { cwd: directory, encoding: "utf8" });
     git("init", "-q");
@@ -271,7 +270,7 @@ describe("check --diff", () => {
     );
 
     const run = await runCli(
-      ["check", "-d", directory, "--json", "--diff"],
+      ["check", `--dir=${directory}`, "--json", "--diff"],
       diff
     );
     expect(run.exitCode).toBe(1);
@@ -293,7 +292,12 @@ describe("check --diff", () => {
     await mkdir(fixture, { recursive: true });
     await writeFile(join(fixture, "handler.js"), 'eval("fixture");\n');
     const run = await runCli(
-      ["check", "-d", directory, "--json", ".taskless/rules/sg/no-eval/tests"],
+      [
+        "check",
+        `--dir=${directory}`,
+        "--json",
+        ".taskless/rules/sg/no-eval/tests",
+      ],
       ""
     );
     expect(run.exitCode).toBe(1);

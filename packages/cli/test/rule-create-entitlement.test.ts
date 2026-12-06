@@ -136,7 +136,7 @@ describe("rule create/improve: a runtime rule the plan will not run", () => {
     const requestFile = join(cwd, "request.json");
     await writeFile(requestFile, JSON.stringify({ prompt: "add a rule" }));
     await runCommand(ruleCommand, {
-      rawArgs: ["create", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["create", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
   }
 
@@ -167,7 +167,7 @@ describe("rule create/improve: a runtime rule the plan will not run", () => {
       JSON.stringify({ ruleId: "plan-runtime-rule", guidance: "tighten" })
     );
     await runCommand(ruleCommand, {
-      rawArgs: ["improve", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["improve", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
     expect(planWarnings()).toHaveLength(1);
   });
@@ -347,7 +347,7 @@ describe("rule create/improve: a runtime rule the plan will not run", () => {
     );
     await expect(
       runCommand(ruleCommand, {
-        rawArgs: ["improve", "--from", requestFile, "--json", "-d", cwd],
+        rawArgs: ["improve", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
       })
     ).rejects.toThrow();
     const envelope = JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])) as {

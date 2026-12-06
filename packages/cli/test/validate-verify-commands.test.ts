@@ -50,7 +50,7 @@ interface Report {
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-verify-cmd-"));
-  await runCli(["init", "-d", cwd]);
+  await runCli(["init", `--dir=${cwd}`]);
 });
 
 afterEach(async () => {
@@ -118,8 +118,7 @@ describe("validate addresses rules by path", () => {
     const result = await runCli([
       "validate",
       ".taskless/rules/vale/no-simply",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const report = JSON.parse(result.stdout) as Report;
@@ -142,15 +141,14 @@ describe("validate addresses rules by path", () => {
     const valeResult = await runCli([
       "validate",
       ".taskless/rules/vale/shared",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const vale = JSON.parse(valeResult.stdout) as Report;
     expect(vale.rules).toHaveLength(1);
     expect(vale.rules[0]?.engine).toBe("vale");
 
-    const bothResult = await runCli(["validate", "-d", cwd, "--json"]);
+    const bothResult = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     const both = JSON.parse(bothResult.stdout) as Report;
     expect(both.rules.map((rule) => rule.engine).toSorted()).toEqual([
       "sg",
@@ -159,7 +157,7 @@ describe("validate addresses rules by path", () => {
   });
 
   it("rejects a path outside the rules tree by name", async () => {
-    const result = await runCli(["validate", "src", "-d", cwd]);
+    const result = await runCli(["validate", "src", `--dir=${cwd}`]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("not inside .taskless/rules/");
   });
@@ -167,7 +165,7 @@ describe("validate addresses rules by path", () => {
   // A fresh install has no rules. Failing here would make `validate` unusable in
   // CI until someone writes the first one.
   it("succeeds with no rules present", async () => {
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
     expect((JSON.parse(result.stdout) as Report).rules).toEqual([]);
   });
@@ -176,7 +174,7 @@ describe("validate addresses rules by path", () => {
 describe("validate checks components without requiring tests", () => {
   it("passes a rule that has no fixtures yet", async () => {
     await valeRule("no-simply", { config: SCOPED });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -184,7 +182,7 @@ describe("validate checks components without requiring tests", () => {
   // reports nothing. That is the silent disable the layout exists to prevent.
   it("fails a Vale rule that nothing scopes", async () => {
     await valeRule("no-simply");
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const report = JSON.parse(result.stdout) as Report;
     expect(report.rules[0]?.errors.join(" ")).toContain("never run");
@@ -194,7 +192,7 @@ describe("validate checks components without requiring tests", () => {
     await valeRule("no-simply", {
       config: "[*.md]\ntskl) rule = no-simply\n",
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.errors.join(" ")).toContain("present but off");
@@ -211,7 +209,7 @@ describe("validate checks components without requiring tests", () => {
     await valeRule("no-simply", {
       config: `${SCOPED}no-hedging.no-hedging = NO\n`,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.violations).toHaveLength(1);
@@ -231,7 +229,7 @@ describe("validate checks components without requiring tests", () => {
         "[docs/**]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n\n" +
         `${SCOPED}no-simply.no-simply = NO\n`,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.ok).toBe(true);
@@ -261,7 +259,7 @@ describe("validate checks components without requiring tests", () => {
       );
       await mkdir(grammars, { recursive: true });
       if (populated) await writeFile(join(grammars, "go.wasm"), "\0asm");
-      const result = await runCli(["validate", "-d", cwd, "--json"]);
+      const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
       expect(result.exitCode).not.toBe(0);
       const rule = (JSON.parse(result.stdout) as Report).rules.find(
         (entry) => entry.ruleId === "no-simply"
@@ -283,7 +281,7 @@ describe("validate checks components without requiring tests", () => {
     await mkdir(join(cwd, ".taskless", "rules", "vale", "config", "grammars"), {
       recursive: true,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const violations = (JSON.parse(result.stdout) as Report).rules.flatMap(
       (rule) => rule.violations.map((violation) => violation.constraintId)
@@ -302,7 +300,7 @@ describe("validate checks components without requiring tests", () => {
         'extends: existence\nmessage: "Avoid the twist"\nlevel: warning\nraw:\n' +
         '  - "\\\\bstops being\\\\b"\n  - "\\\\band becomes\\\\b"\n',
     });
-    const json = await runCli(["validate", "-d", cwd, "--json"]);
+    const json = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(json.exitCode).toBe(0);
     const rule = (JSON.parse(json.stdout) as Report).rules[0];
     expect(rule?.ok).toBe(true);
@@ -311,7 +309,7 @@ describe("validate checks components without requiring tests", () => {
       "no-twist: raw has 2 entries; Vale joins them into one pattern with no separator, so the second never matches on its own. Write one entry with (a|b) unless the join is intended.",
     ]);
 
-    const text = await runCli(["validate", "-d", cwd]);
+    const text = await runCli(["validate", `--dir=${cwd}`]);
     expect(text.exitCode).toBe(0);
     expect(text.stdout).toContain("notice: no-twist: raw has 2 entries");
   });
@@ -323,13 +321,13 @@ describe("validate checks components without requiring tests", () => {
         'extends: existence\nmessage: "Avoid the twist"\nlevel: warning\nraw:\n' +
         '  - "(\\\\bstops being\\\\b|\\\\band becomes\\\\b)"\n',
     });
-    const json = await runCli(["validate", "-d", cwd, "--json"]);
+    const json = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(json.exitCode).toBe(0);
     const rule = (JSON.parse(json.stdout) as Report).rules[0];
     expect(rule?.ok).toBe(true);
     expect(rule?.notices).toEqual([]);
 
-    const text = await runCli(["validate", "-d", cwd]);
+    const text = await runCli(["validate", `--dir=${cwd}`]);
     expect(text.stdout).not.toContain("notice:");
   });
 
@@ -342,7 +340,7 @@ describe("validate checks components without requiring tests", () => {
         'extends: existence\nmessage: "Avoid the twist"\nlevel: warning\nraw:\n' +
         "  - a\n  - b\n",
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     // Two elements, not one string a consumer has to split on a separator
@@ -358,7 +356,7 @@ describe("validate checks components without requiring tests", () => {
 
     // Text mode prefixes every line, so the second advisory is labelled too
     // rather than trailing the first as an unindented stray.
-    const text = await runCli(["validate", "-d", cwd]);
+    const text = await runCli(["validate", `--dir=${cwd}`]);
     const noticeLines = text.stdout
       .split("\n")
       .filter((line) => line.startsWith("    notice: "));
@@ -373,7 +371,7 @@ describe("validate checks components without requiring tests", () => {
     await valeRule("no-simply", {
       config: `${SCOPED}no-simply.no-simply = NO\n`,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.violations.map((violation) => violation.constraintId)).toEqual(
@@ -394,7 +392,7 @@ describe("validate checks components without requiring tests", () => {
       config: SCOPED.replaceAll("no-simply", "ize-ise"),
       style: `extends: consistency\nmessage: "Use '%s' consistently"\nlevel: warning\nnonword: true\neither:\n  organize: organise\n`,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     expect(
       (JSON.parse(result.stdout) as Report).rules[0]?.errors.join(" ")
@@ -403,7 +401,7 @@ describe("validate checks components without requiring tests", () => {
 
   it("accepts a hyphenated id on every other extension point", async () => {
     await valeRule("no-simply", { config: SCOPED });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -412,7 +410,7 @@ describe("validate checks components without requiring tests", () => {
       config: SCOPED,
       style: `extends: existence\nmessage: "x"\nlevel: catastrophic\ntokens:\n  - simply\n`,
     });
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     expect(
       (JSON.parse(result.stdout) as Report).rules[0]?.errors.join(" ")
@@ -423,7 +421,7 @@ describe("validate checks components without requiring tests", () => {
 withVale("verify runs validate first", () => {
   it("passes a rule that fires on fail/ and stays quiet on pass/", async () => {
     await valeRule("no-simply", { config: SCOPED, fixtures: true });
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -435,7 +433,7 @@ withVale("verify runs validate first", () => {
       config: SCOPED,
       style: `extends: existence\nlevel: warning\ntokens:\n  - simply\n`,
     });
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const errors =
       (JSON.parse(result.stdout) as Report).rules[0]?.errors.join(" ") ?? "";
@@ -452,7 +450,7 @@ withVale("verify runs validate first", () => {
       recursive: true,
       force: true,
     });
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     expect(
       (JSON.parse(result.stdout) as Report).rules[0]?.errors.join(" ")
@@ -474,7 +472,7 @@ describe("verify reports every sg case", () => {
       "evaluate(x);\n"
     );
 
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.status).toBe("failed");
@@ -494,7 +492,7 @@ describe("verify reports every sg case", () => {
 
   it("reports passing cases on a passing rule", async () => {
     await sgRule("no-eval", "no-eval");
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(0);
     expect((JSON.parse(result.stdout) as Report).rules[0]?.status).toBe(
       "passed"
@@ -507,13 +505,13 @@ describe("verify reports every sg case", () => {
 
   it("carries an empty list from validate, which runs no cases", async () => {
     await sgRule("no-eval", "no-eval");
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect((JSON.parse(result.stdout) as Report).rules[0]?.cases).toEqual([]);
   });
 
   it("reports no status from validate, which runs no tests", async () => {
     await sgRule("no-eval", "no-eval");
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     expect(rule?.ok).toBe(true);
     expect(rule).not.toHaveProperty("status");
@@ -523,7 +521,7 @@ describe("verify reports every sg case", () => {
     // Directory and `id:` disagree, which `validate` refuses, so `verify`
     // stops before its cases run.
     await sgRule("no-eval", "something-else");
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(1);
     const rule = (
       JSON.parse(result.stdout) as {
@@ -547,7 +545,7 @@ withVale("verify reports every Vale case", () => {
       "You simply do it.\n"
     );
 
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
     const path = ".taskless/rules/vale/no-simply/tests/pass/plain";
@@ -582,8 +580,7 @@ async function verifyErrors(style: string): Promise<string> {
   const result = await runCli([
     "validate",
     ".taskless/rules/vale/no-simply",
-    "-d",
-    cwd,
+    `--dir=${cwd}`,
     "--json",
   ]);
   const report = JSON.parse(result.stdout) as Report;
@@ -623,8 +620,7 @@ withVale("validate schema-checks a Vale rule", () => {
     const result = await runCli([
       "validate",
       ".taskless/rules/vale/no-simply",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     expect((JSON.parse(result.stdout) as Report).ok).toBe(true);
@@ -649,8 +645,7 @@ withVale("validate schema-checks a Vale rule", () => {
     const result = await runCli([
       "validate",
       ".taskless/rules/vale/no-simply",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     expect((JSON.parse(result.stdout) as Report).ok).toBe(true);
@@ -681,8 +676,7 @@ withVale("validate schema-checks a Vale rule", () => {
     const result = await runCli([
       "validate",
       ".taskless/rules/vale",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
       "--json",
     ]);
     const report = JSON.parse(result.stdout) as Report;
@@ -710,7 +704,7 @@ withVale("a rule Vale would choke on never reaches Vale", () => {
       fixtures: true,
       style: `extends: occurrence\nmessage: "x"\nlevel: warning\nscope: sentence\ntoken: very\nmax: 1\ntokens:\n  - simply\n`,
     });
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).not.toBe(0);
     const rule = (
       JSON.parse(result.stdout) as {
@@ -737,7 +731,7 @@ withVale("a rule Vale would choke on never reaches Vale", () => {
       fixtures: true,
       style: `extends: nonsense\nmessage: "x"\nlevel: warning\ntokens:\n  - simply\n`,
     });
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     const rule = (
       JSON.parse(result.stdout) as {
         rules: { ran: boolean; errors: string[] }[];
@@ -754,7 +748,7 @@ describe("a rejection names the constraint it violated", () => {
     // another team consumes. A unit test over `validateOneRule` would prove the
     // field is produced and not that it is published.
     await sgRule("probe-rule", "mismatched");
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
 
     expect(result.exitCode).not.toBe(0);
     const rule = (JSON.parse(result.stdout) as Report).rules[0];
@@ -772,7 +766,7 @@ describe("a rejection names the constraint it violated", () => {
 
   it("reports an empty list on a rule that passed", async () => {
     await sgRule("probe-rule", "probe-rule");
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
 
     expect(result.exitCode).toBe(0);
     // Empty, never absent. A consumer must be able to tell "no constraint was
@@ -819,7 +813,7 @@ async function noticesFor(
   path: string,
   passes = true
 ): Promise<string[] | undefined> {
-  const result = await runCli(["verify", path, "-d", cwd, "--json"]);
+  const result = await runCli(["verify", path, `--dir=${cwd}`, "--json"]);
   const rule = (JSON.parse(result.stdout) as Report).rules[0];
   // A notice, never a failure: a narrow glob can be deliberate.
   expect(result.exitCode === 0).toBe(passes);

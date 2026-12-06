@@ -93,7 +93,6 @@ const loginCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     ...localModeFlags("Rejected: auth commands cannot run in local mode"),
@@ -223,7 +222,6 @@ const logoutCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     ...localModeFlags("Accepted for compatibility; logout is already local"),
@@ -281,7 +279,6 @@ export const authCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     json: {

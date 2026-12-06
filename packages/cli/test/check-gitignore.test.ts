@@ -75,8 +75,7 @@ async function checkedFiles(
 ): Promise<CheckFinding[]> {
   const { stdout } = await runCli([
     "check",
-    "-d",
-    project,
+    `--dir=${project}`,
     "--json",
     ...arguments_,
   ]);

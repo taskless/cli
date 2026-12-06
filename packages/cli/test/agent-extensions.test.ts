@@ -43,7 +43,7 @@ describe("taskless agent (no args)", () => {
   });
 
   it("prints the human slug", async () => {
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("For agents:");
     expect(result.stdout).toContain("For humans:");
@@ -54,12 +54,12 @@ describe("taskless agent (no args)", () => {
     // rather than sending the reader to the released package. A prod build
     // rewrites to the same string, which is why the sibling ast-grep rule
     // `no-unrouted-cli-invocation` is what actually guards the routing.
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     expect(result.stdout).toContain(`\`${buildInvocation()}\` (no args)`);
   });
 
   it("prints the topic table including all expected topics", async () => {
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     expect(result.stdout).toContain("Topics:");
     for (const topic of ["init", "info", "check", "auth", "rule"]) {
       expect(result.stdout).toContain(topic);
@@ -67,12 +67,12 @@ describe("taskless agent (no args)", () => {
   });
 
   it("mentions the --local flag", async () => {
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     expect(result.stdout).toContain("--local");
   });
 
   it("lists the routing recipe topics under Authoring recipes", async () => {
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     expect(result.stdout).toContain("Authoring recipes:");
     for (const topic of [
       "route",
@@ -87,7 +87,7 @@ describe("taskless agent (no args)", () => {
   });
 
   it("no longer advertises the removed topic names", async () => {
-    const result = await runCli(["agent", "-d", cwd]);
+    const result = await runCli(["agent", `--dir=${cwd}`]);
     // `static`/`existing`/`remote` were renamed and `engine-selection` was
     // merged into `route`. Listing a name that resolves to nothing is worse
     // than not listing it — the agent spends a fetch to learn it is gone.
@@ -116,7 +116,7 @@ describe("taskless agent <routing topic>", () => {
     "create-runtime-rule",
     "create-remote-rule",
   ])("resolves the %s recipe without an unknown-topic error", async (topic) => {
-    const result = await runCli(["agent", topic, "-d", cwd]);
+    const result = await runCli(["agent", topic, `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(`# Topic: ${topic}`);
     expect(result.stdout).toContain("## Goal");
@@ -128,7 +128,7 @@ describe("taskless agent <routing topic>", () => {
     // again next task, stale skill after an install. The recipe files do
     // not carry it (see prompts.test.ts); the renderer adds it here.
     for (const args of [["agent", "check"], ["agent", "init"], ["update"]]) {
-      const result = await runCli([...args, "-d", cwd]);
+      const result = await runCli([...args, `--dir=${cwd}`]);
       const lines = result.stdout.split("\n");
       expect(lines[0], args.join(" ")).toMatch(/^# Topic:/);
       expect(lines[1], args.join(" ")).toContain("do not reuse this copy");
@@ -148,7 +148,7 @@ describe("taskless agent <routing topic>", () => {
     "create-runtime-rule",
     "create-remote-rule",
   ])("opens %s with the orientation banner", async (topic) => {
-    const result = await runCli(["agent", topic, "-d", cwd]);
+    const result = await runCli(["agent", topic, `--dir=${cwd}`]);
     expect(result.stdout).toContain("## You are here");
     expect(result.stdout).toContain(`This is \`${topic}\`.`);
     // Recipes name the CLI through `%(TASKLESS_CLI)s`, which renders as the
@@ -160,7 +160,7 @@ describe("taskless agent <routing topic>", () => {
   it.each(["existing", "static", "remote", "engine-selection", "rule-create"])(
     "no longer resolves the removed topic %s",
     async (topic) => {
-      const result = await runCli(["agent", topic, "-d", cwd]);
+      const result = await runCli(["agent", topic, `--dir=${cwd}`]);
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("Unknown command");
     }
@@ -179,7 +179,11 @@ describe("taskless agent <topic>", () => {
   });
 
   it("returns the canonical recipe for a known topic", async () => {
-    const result = await runCli(["agent", "create-remote-rule", "-d", cwd]);
+    const result = await runCli([
+      "agent",
+      "create-remote-rule",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("# Topic: create-remote-rule");
     expect(result.stdout).toContain("## Goal");
@@ -187,7 +191,11 @@ describe("taskless agent <topic>", () => {
   });
 
   it("interpolates %(CLI_VERSION)s in the recipe header", async () => {
-    const result = await runCli(["agent", "create-remote-rule", "-d", cwd]);
+    const result = await runCli([
+      "agent",
+      "create-remote-rule",
+      `--dir=${cwd}`,
+    ]);
     // Should contain a version pattern, not the literal placeholder.
     // Guard against both the legacy mustache syntax and the current
     // sprintf-js named-arg syntax leaking through.
@@ -201,10 +209,8 @@ describe("taskless agent <topic>", () => {
     const result = await runCli([
       "agent",
       "create-remote-rule",
-      "--section",
-      "input-schema",
-      "-d",
-      cwd,
+      "--section=input-schema",
+      `--dir=${cwd}`,
     ]);
     expect(result.stdout).not.toContain("{{INPUT_SCHEMA}}");
     expect(result.stdout).not.toContain("%(INPUT_SCHEMA)s");
@@ -215,7 +221,7 @@ describe("taskless agent <topic>", () => {
   });
 
   it("serves the ci recipe with the launcher command and no placeholders", async () => {
-    const result = await runCli(["agent", "ci", "-d", cwd]);
+    const result = await runCli(["agent", "ci", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).not.toContain("%(");
     expect(result.stdout).not.toContain("<package-manager-dlx>");
@@ -223,13 +229,13 @@ describe("taskless agent <topic>", () => {
   });
 
   it("exits 1 for an unknown topic", async () => {
-    const result = await runCli(["agent", "totally-unknown", "-d", cwd]);
+    const result = await runCli(["agent", "totally-unknown", `--dir=${cwd}`]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("Unknown command");
   });
 
   it("points an unknown topic at `agent`, not the removed command", async () => {
-    const result = await runCli(["agent", "totally-unknown", "-d", cwd]);
+    const result = await runCli(["agent", "totally-unknown", `--dir=${cwd}`]);
     // Through the launcher, not a bare `taskless` that may not be on PATH.
     expect(result.stderr).toMatch(
       /Run `(?:npx|pnpm dlx) @taskless\/cli@\d[^\s`]* agent` for available/
@@ -241,7 +247,7 @@ describe("taskless agent <topic>", () => {
   // invited an agent to paraphrase a topic name and still get a hit. Extra
   // positionals are now an error rather than something to guess at.
   it("rejects a multi-token topic instead of joining the positionals", async () => {
-    const result = await runCli(["agent", "rule", "create", "-d", cwd]);
+    const result = await runCli(["agent", "rule", "create", `--dir=${cwd}`]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).not.toContain("# Topic:");
     expect(result.stderr).toContain("Too many arguments");
@@ -263,7 +269,12 @@ describe("taskless agent --local (variant lookup)", () => {
   it.each(["--local", "--anonymous"])(
     "returns the .anonymous variant when one exists (improve-rule, %s)",
     async (flag) => {
-      const result = await runCli(["agent", "improve-rule", flag, "-d", cwd]);
+      const result = await runCli([
+        "agent",
+        "improve-rule",
+        flag,
+        `--dir=${cwd}`,
+      ]);
       expect(result.exitCode).toBe(0);
       // The local-mode recipe declares "(local mode)" in its header
       expect(result.stdout).toContain("(local mode)");
@@ -271,8 +282,13 @@ describe("taskless agent --local (variant lookup)", () => {
   );
 
   it("falls back to the canonical recipe when no variant exists (check)", async () => {
-    const canonical = await runCli(["agent", "check", "-d", cwd]);
-    const anonymous = await runCli(["agent", "check", "--local", "-d", cwd]);
+    const canonical = await runCli(["agent", "check", `--dir=${cwd}`]);
+    const anonymous = await runCli([
+      "agent",
+      "check",
+      "--local",
+      `--dir=${cwd}`,
+    ]);
     expect(anonymous.exitCode).toBe(0);
     // Same body — falls back to check.md since no check.anonymous.md
     expect(anonymous.stdout).toBe(canonical.stdout);
@@ -284,13 +300,16 @@ describe("taskless agent --local (variant lookup)", () => {
   // be "the local version of the remote one" — the contradiction `route`
   // resolves. It falls back to the canonical text instead.
   it("has no anonymous variant of the service recipe", async () => {
-    const canonical = await runCli(["agent", "create-remote-rule", "-d", cwd]);
+    const canonical = await runCli([
+      "agent",
+      "create-remote-rule",
+      `--dir=${cwd}`,
+    ]);
     const anonymous = await runCli([
       "agent",
       "create-remote-rule",
       "--local",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(anonymous.exitCode).toBe(0);
     expect(anonymous.stdout).toBe(canonical.stdout);
@@ -298,7 +317,7 @@ describe("taskless agent --local (variant lookup)", () => {
   });
 
   it("returns the canonical recipe when --local is omitted", async () => {
-    const result = await runCli(["agent", "improve-rule", "-d", cwd]);
+    const result = await runCli(["agent", "improve-rule", `--dir=${cwd}`]);
     expect(result.stdout).toContain("# Topic: improve-rule");
     expect(result.stdout).not.toContain("(local mode)");
   });
@@ -331,7 +350,7 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
   });
 
   it("puts the evidence before the destination", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("before you name a destination");
   });
@@ -341,10 +360,8 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
     const result = await runCli([
       "agent",
       "route",
-      "--section",
-      "engine-boundaries",
-      "-d",
-      cwd,
+      "--section=engine-boundaries",
+      `--dir=${cwd}`,
     ]);
     // Each is a wrong answer someone actually reaches for.
     expect(result.stdout).toContain("Prose about code is still prose");
@@ -356,10 +373,8 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
     const result = await runCli([
       "agent",
       "route",
-      "--section",
-      "important-notes",
-      "-d",
-      cwd,
+      "--section=important-notes",
+      `--dir=${cwd}`,
     ]);
     // "choose an engine whose availability you can assert" stays correct on an
     // unsupported arch and server-side alike; naming `sg` outright would be
@@ -372,16 +387,14 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
     const result = await runCli([
       "agent",
       "route",
-      "--section",
-      "important-notes",
-      "-d",
-      cwd,
+      "--section=important-notes",
+      `--dir=${cwd}`,
     ]);
     expect(result.stdout).toContain("outranks how the request was");
   });
 
   it("names all five destinations", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     for (const destination of [
       "create-legacy-rule",
       "create-sg-rule",
@@ -394,19 +407,19 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
   });
 
   it("splits the runtime destination on login state", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     // D7: reading login state early is what makes the destination set correct.
     expect(result.stdout).toContain("info --json");
     expect(result.stdout).toContain("logged out");
   });
 
   it("sends the reader to a command rather than a category", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.stdout).toMatch(/agent create-vale-rule/);
   });
 
   it("follows the recipe header and section convention", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.stdout).toContain("# Topic: route");
     for (const section of ["## Goal", "## Preconditions", "## Steps"]) {
       expect(result.stdout).toContain(section);
@@ -418,7 +431,7 @@ describe("taskless agent route (absorbed engine reasoning)", () => {
   it("sends the reader to the engine reach before the decision", async () => {
     // The reach lists decide the destination and were what truncation lost,
     // so the steps name each section to print (taskless/cli#672).
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     for (const section of ["ast-grep-reach", "vale-reach", "legacy-linters"]) {
       expect(result.stdout).toContain(`section \`${section}\``);
     }
@@ -443,7 +456,7 @@ describe("the GitHub-owner constraint is guarded twice", () => {
   });
 
   it("route reads ghOwner from the info call it already makes", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("ghOwner");
     // Read from the payload, not re-derived, so the offer matches what the
@@ -452,7 +465,7 @@ describe("the GitHub-owner constraint is guarded twice", () => {
   });
 
   it("route drops remote generation when there is no owner", async () => {
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.stdout).toContain("Drop remote generation");
     expect(result.stdout).toContain("[unknown]");
   });
@@ -460,12 +473,16 @@ describe("the GitHub-owner constraint is guarded twice", () => {
   it("route says the omission is not fixable by logging in", async () => {
     // The failure most likely to be misread as an auth problem. An agent that
     // sends the user to `auth login` wastes a turn and lands back here.
-    const result = await runCli(["agent", "route", "-d", cwd]);
+    const result = await runCli(["agent", "route", `--dir=${cwd}`]);
     expect(result.stdout).toContain("not fixed by `auth login`");
   });
 
   it("the remote recipe guards the constraint itself", async () => {
-    const result = await runCli(["agent", "create-remote-rule", "-d", cwd]);
+    const result = await runCli([
+      "agent",
+      "create-remote-rule",
+      `--dir=${cwd}`,
+    ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Check the GitHub owner first");
     expect(result.stdout).toContain("ghOwner");
@@ -474,7 +491,11 @@ describe("the GitHub-owner constraint is guarded twice", () => {
   });
 
   it("the remote recipe does not send the user to auth login for it", async () => {
-    const result = await runCli(["agent", "create-remote-rule", "-d", cwd]);
+    const result = await runCli([
+      "agent",
+      "create-remote-rule",
+      `--dir=${cwd}`,
+    ]);
     expect(result.stdout).toContain("`auth login` does not fix it");
   });
 
@@ -486,7 +507,7 @@ describe("the GitHub-owner constraint is guarded twice", () => {
     "%s documents every code the populations raise",
     async (topic) => {
       // `--full`: the Errors table may be served on request (taskless/cli#672).
-      const result = await runCli(["agent", topic, "--full", "-d", cwd]);
+      const result = await runCli(["agent", topic, "--full", `--dir=${cwd}`]);
       expect(result.exitCode).toBe(0);
       for (const code of [
         "NOT_A_GIT_REPOSITORY",
@@ -503,7 +524,7 @@ describe("the GitHub-owner constraint is guarded twice", () => {
   it.each(["create-remote-rule", "improve-rule"])(
     "%s says auth login does not fix a missing owner",
     async (topic) => {
-      const result = await runCli(["agent", topic, "-d", cwd]);
+      const result = await runCli(["agent", topic, `--dir=${cwd}`]);
       expect(result.stdout).toMatch(/`auth login` (does not|cannot) fix/);
     }
   );
@@ -529,10 +550,8 @@ describe("create-sg-rule warns about silently inert relational rules", () => {
     const result = await runCli([
       "agent",
       "create-sg-rule",
-      "--section",
-      "relational-quirks",
-      "-d",
-      cwd,
+      "--section=relational-quirks",
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("stopBy: end` to cross punctuation");
@@ -544,10 +563,8 @@ describe("create-sg-rule warns about silently inert relational rules", () => {
     const result = await runCli([
       "agent",
       "create-sg-rule",
-      "--section",
-      "relational-quirks",
-      "-d",
-      cwd,
+      "--section=relational-quirks",
+      `--dir=${cwd}`,
     ]);
     expect(result.stdout).toContain("excludes everything");
     expect(result.stdout).toContain("its own descendant");
@@ -559,10 +576,8 @@ describe("create-sg-rule warns about silently inert relational rules", () => {
     const result = await runCli([
       "agent",
       "create-sg-rule",
-      "--section",
-      "quirks",
-      "-d",
-      cwd,
+      "--section=quirks",
+      `--dir=${cwd}`,
     ]);
     expect(result.stdout).toContain("reads exactly like a clean codebase");
   });
@@ -588,10 +603,8 @@ describe("create-sg-rule names the tree-sitter traps under Quirks", () => {
     const result = await runCli([
       "agent",
       "create-sg-rule",
-      "--section",
-      "pattern-quirks",
-      "-d",
-      cwd,
+      "--section=pattern-quirks",
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("### A keyword is not a valid `kind`");
@@ -604,10 +617,8 @@ describe("create-sg-rule names the tree-sitter traps under Quirks", () => {
     const result = await runCli([
       "agent",
       "create-sg-rule",
-      "--section",
-      "pattern-quirks",
-      "-d",
-      cwd,
+      "--section=pattern-quirks",
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(
@@ -641,8 +652,7 @@ describe("taskless agent --tool (variant lookup)", () => {
       "agent",
       "create-legacy-rule",
       `--tool=${tool}`,
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(`# Topic: create-legacy-rule (${tool})`);
@@ -652,23 +662,24 @@ describe("taskless agent --tool (variant lookup)", () => {
     const result = await runCli([
       "agent",
       "create-legacy-rule",
-      "--tool",
-      "ruff",
-      "-d",
-      cwd,
+      "--tool=ruff",
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("# Topic: create-legacy-rule (ruff)");
   });
 
   it("falls back to the generic recipe for a tool with no variant", async () => {
-    const generic = await runCli(["agent", "create-legacy-rule", "-d", cwd]);
+    const generic = await runCli([
+      "agent",
+      "create-legacy-rule",
+      `--dir=${cwd}`,
+    ]);
     const rubocop = await runCli([
       "agent",
       "create-legacy-rule",
       "--tool=rubocop",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(rubocop.exitCode).toBe(0);
     expect(rubocop.stdout).toBe(generic.stdout);
@@ -685,8 +696,7 @@ describe("taskless agent --tool (variant lookup)", () => {
       "agent",
       "create-legacy-rule",
       `--tool=${tool}`,
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain(instead);
@@ -694,8 +704,13 @@ describe("taskless agent --tool (variant lookup)", () => {
   });
 
   it("refuses only on a topic that has tool variants", async () => {
-    const plain = await runCli(["agent", "route", "-d", cwd]);
-    const vale = await runCli(["agent", "route", "--tool=vale", "-d", cwd]);
+    const plain = await runCli(["agent", "route", `--dir=${cwd}`]);
+    const vale = await runCli([
+      "agent",
+      "route",
+      "--tool=vale",
+      `--dir=${cwd}`,
+    ]);
     expect(vale.exitCode).toBe(0);
     expect(vale.stdout).toBe(plain.stdout);
   });
@@ -705,8 +720,7 @@ describe("taskless agent --tool (variant lookup)", () => {
       "agent",
       "no-such-topic",
       "--tool=vale",
-      "-d",
-      cwd,
+      `--dir=${cwd}`,
     ]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("Unknown command: no-such-topic");

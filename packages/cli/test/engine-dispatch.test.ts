@@ -592,8 +592,7 @@ describe("check dispatches by directory end to end", () => {
 
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
       "--json",
     ]);
     const output = parseJson(stdout);
@@ -618,7 +617,7 @@ describe("check dispatches by directory end to end", () => {
       );
       await writeFile(join(legacy, "src.ts"), 'eval("danger");\n', "utf8");
 
-      const { stdout } = await runCli(["check", "-d", legacy, "--json"]);
+      const { stdout } = await runCli(["check", `--dir=${legacy}`, "--json"]);
 
       expect(parseJson(stdout).results.map((r) => r.ruleId)).toEqual([
         "no-eval",

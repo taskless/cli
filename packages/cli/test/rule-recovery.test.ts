@@ -235,7 +235,9 @@ describe("rule restore / rule rollback", () => {
   }
 
   async function run(argv: string[]): Promise<Record<string, unknown>> {
-    await runCommand(ruleCommand, { rawArgs: [...argv, "--json", "-d", cwd] });
+    await runCommand(ruleCommand, {
+      rawArgs: [...argv, "--json", `--dir=${cwd}`],
+    });
     return JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])) as Record<
       string,
       unknown
@@ -245,7 +247,7 @@ describe("rule restore / rule rollback", () => {
   /** Run without `--json`, returning what was printed to stdout. */
   async function print(): Promise<string> {
     await runCommand(ruleCommand, {
-      rawArgs: ["revisions", RULE_ID, "-d", cwd],
+      rawArgs: ["revisions", RULE_ID, `--dir=${cwd}`],
     });
     return logSpy.mock.calls.map((call) => String(call[0])).join("\n");
   }
@@ -663,7 +665,9 @@ describe("rule restore / rule rollback", () => {
       verdict: { kind: "unsafe", expected: await canonicalHash(ISSUED) },
       served: REFUSAL,
     });
-    await runCommand(ruleCommand, { rawArgs: ["restore", RULE_ID, "-d", cwd] });
+    await runCommand(ruleCommand, {
+      rawArgs: ["restore", RULE_ID, `--dir=${cwd}`],
+    });
     const printed = errorSpy.mock.calls
       .map((call) => String(call[0]))
       .join("\n");

@@ -101,7 +101,6 @@ const dismissCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
   },
@@ -127,7 +126,6 @@ const sendCommand = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
       description: "Working directory",
     },
     from: {

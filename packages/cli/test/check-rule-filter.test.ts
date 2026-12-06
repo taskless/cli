@@ -82,26 +82,23 @@ function triples(results: CheckFinding[]): string[] {
 const valeAvailable = findValeBinary().path !== undefined;
 
 describe("extractRuleFilters", () => {
-  it("collects every --rule value, in both spellings", () => {
+  it("collects every --rule value, in order", () => {
     expect(
-      extractRuleFilters(["check", "--rule", "a", "--json", "--rule=b"])
+      extractRuleFilters(["check", "--rule=a", "--json", "--rule=b"])
     ).toEqual(["a", "b"]);
   });
 
   it("stops at the end-of-options marker", () => {
     // After `--` every token is a path, including one spelled like this flag.
-    expect(extractRuleFilters(["check", "--", "--rule", "a"])).toEqual([]);
+    expect(extractRuleFilters(["check", "--", "--rule=a"])).toEqual([]);
   });
 
-  it("agrees with the positional scan about a value-taking flag", () => {
-    // Malformed: `--timeout` was given no value, so it eats `--rule` and
-    // `no-eval` is a path. Both readings come off one scan, so they cannot
-    // disagree about whether `no-eval` is a path or a rule id.
-    const argv = ["check", "--timeout", "--rule", "no-eval"];
-    expect(extractRuleFilters(argv)).toEqual([]);
-    expect(
-      splitRawArguments(argv, ["--timeout", "--rule"]).positionals
-    ).toEqual(["check", "no-eval"]);
+  it("agrees with the positional scan", () => {
+    // Both readings come off one scan, so they cannot disagree about whether
+    // a token is a path or a rule id.
+    const argv = ["check", "--rule=no-eval", "src"];
+    expect(extractRuleFilters(argv)).toEqual(["no-eval"]);
+    expect(splitRawArguments(argv).positionals).toEqual(["check", "src"]);
   });
 });
 
@@ -127,8 +124,7 @@ describe("check --rule", () => {
   async function check(...arguments_: string[]): Promise<CheckOutput> {
     const { stdout } = await runCli([
       "check",
-      "-d",
-      project,
+      `--dir=${project}`,
       "--json",
       ...arguments_,
     ]);
@@ -145,7 +141,7 @@ describe("check --rule", () => {
   });
 
   it("narrows an ast-grep run to the named rule", async () => {
-    const filtered = await check("--rule", "no-eval");
+    const filtered = await check("--rule=no-eval");
 
     expect(triples(filtered.results)).toEqual(["ast-grep no-eval sample.js"]);
     // The flag's value is not a path: were it scanned as one it would not
@@ -158,11 +154,9 @@ describe("check --rule", () => {
   it("errors naming an id no rule directory has", async () => {
     const { stdout, exitCode } = await runCli([
       "check",
-      "-d",
-      project,
+      `--dir=${project}`,
       "--json",
-      "--rule",
-      "no-such-rule",
+      "--rule=no-such-rule",
     ]);
     const envelope = JSON.parse(stdout.trim()) as {
       ok: boolean;
@@ -180,7 +174,7 @@ describe("check --rule", () => {
 
   it("reports exactly what an unfiltered run reports for that rule", async () => {
     const everything = await check();
-    const filtered = await check("--rule", "no-console-warn");
+    const filtered = await check("--rule=no-console-warn");
 
     expect(triples(filtered.results)).toEqual(
       triples(
@@ -205,7 +199,7 @@ describe("check --rule", () => {
     });
 
     it("keeps the exclusions a whole-project run applies", async () => {
-      const filtered = await check("--rule", "no-eval");
+      const filtered = await check("--rule=no-eval");
 
       // Not vacuous: the tracked copy of the same file still fires.
       expect(triples(filtered.results)).toEqual(["ast-grep no-eval sample.js"]);
@@ -244,7 +238,7 @@ describe("check --rule", () => {
 
     it("refuses a filtered run exactly as the unfiltered run does", async () => {
       const everything = await check();
-      const filtered = await check("--rule", "no-obviously");
+      const filtered = await check("--rule=no-obviously");
 
       // The unfiltered run is the reference: one rejected config refuses the
       // whole Vale engine, fail-closed, and nothing Vale would have found is
@@ -273,7 +267,7 @@ describe("check --rule", () => {
     it("refuses even when the filter names no Vale rule at all", async () => {
       // The ast-grep selection is the only non-empty one here, so this is the
       // path where Vale assembly could most plausibly be skipped outright.
-      const filtered = await check("--rule", "no-eval");
+      const filtered = await check("--rule=no-eval");
 
       expect(filtered.success).toBe(false);
       expect(filtered.failures?.join("\n")).toContain("bad-rule");
@@ -284,7 +278,7 @@ describe("check --rule", () => {
 
   withVale("with the Vale binary available", () => {
     it("narrows a Vale run to the named rule", async () => {
-      const filtered = await check("--rule", "no-obviously");
+      const filtered = await check("--rule=no-obviously");
 
       expect(triples(filtered.results)).toEqual([
         "vale no-obviously README.md",
@@ -292,7 +286,7 @@ describe("check --rule", () => {
     });
 
     it("unions repeated --rule across both engines", async () => {
-      const filtered = await check("--rule", "no-eval", "--rule", "no-simply");
+      const filtered = await check("--rule=no-eval", "--rule=no-simply");
 
       expect(triples(filtered.results)).toEqual([
         "ast-grep no-eval sample.js",
@@ -302,7 +296,7 @@ describe("check --rule", () => {
 
     it("matches the unfiltered run for a Vale rule, scope included", async () => {
       const everything = await check();
-      const filtered = await check("--rule", "no-obviously");
+      const filtered = await check("--rule=no-obviously");
 
       // The equality that matters for Vale: each rule's own matchers are kept
       // verbatim in the filtered config, so removing the other rules cannot
@@ -337,7 +331,7 @@ describe("check --rule", () => {
       // is exactly the case the per-rule check in `validate` exists to catch.
       // `check` still has to measure both, and `rules/rule-filter.ts` says so.
       // Do not "simplify" this back into the `beforeEach`.
-      await migrateFixture(["-d", project]);
+      await migrateFixture([`--dir=${project}`]);
 
       const valeRule = join(project, ".taskless/rules/vale/no-eval");
       await mkdir(valeRule, { recursive: true });
@@ -359,7 +353,7 @@ describe("check --rule", () => {
         )
       );
 
-      const filtered = await check("--rule", "no-eval");
+      const filtered = await check("--rule=no-eval");
 
       expect(triples(filtered.results)).toEqual([
         "ast-grep no-eval sample.js",
@@ -373,7 +367,7 @@ describe("check --rule", () => {
       await writeFile(join(project, ".gitignore"), "ignored/\n");
       await execFileAsync("git", ["init", "--quiet"], { cwd: project });
 
-      const filtered = await check("--rule", "no-obviously");
+      const filtered = await check("--rule=no-obviously");
 
       expect(triples(filtered.results)).toEqual([
         "vale no-obviously README.md",

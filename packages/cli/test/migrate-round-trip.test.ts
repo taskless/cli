@@ -151,7 +151,7 @@ withVale("a version-4 project upgraded through 0005", () => {
   it("still reports a finding from each static engine", async () => {
     await seedVersion4Project();
 
-    const result = await runCli(["check", "-d", cwd, "--json"]);
+    const result = await runCli(["check", `--dir=${cwd}`, "--json"]);
     const byRule = new Map(
       parseJson<CheckOutput>(result.stdout).results.map((finding) => [
         finding.ruleId,
@@ -168,7 +168,7 @@ withVale("a version-4 project upgraded through 0005", () => {
 
   it("retargets the Vale assignment from rules.<id> to <id>.<id>", async () => {
     await seedVersion4Project();
-    await runCli(["check", "-d", cwd, "--json"]);
+    await runCli(["check", `--dir=${cwd}`, "--json"]);
 
     const config = await readFile(
       join(tasklessDirectory, "rules", "vale", "no-simply", ".vale.ini"),
@@ -184,7 +184,7 @@ withVale("a version-4 project upgraded through 0005", () => {
   it("still validates every migrated rule", async () => {
     await seedVersion4Project();
 
-    const result = await runCli(["validate", "-d", cwd, "--json"]);
+    const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     const report = parseJson<RuleReport>(result.stdout);
     // Engine order follows the `ENGINES` declaration, not the alphabet.
     expect(report.rules.map((rule) => `${rule.engine}/${rule.ruleId}`)).toEqual(
@@ -199,7 +199,7 @@ withVale("a version-4 project upgraded through 0005", () => {
 
     // The seed holds a runtime rule, which does not run without the flag, so
     // the run as a whole is incomplete (exit 2) rather than failed (exit 1).
-    const result = await runCli(["verify", "-d", cwd, "--json"]);
+    const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
     expect(result.exitCode).toBe(2);
     const { rules } = parseJson<RuleReport>(result.stdout);
     const statics = rules.filter((rule) => rule.engine !== "runtime");
@@ -221,7 +221,7 @@ withVale("a version-4 project upgraded through 0005", () => {
       ),
     };
 
-    await runCli(["check", "-d", cwd, "--json"]);
+    await runCli(["check", `--dir=${cwd}`, "--json"]);
 
     const moved = join(
       tasklessDirectory,
@@ -237,13 +237,13 @@ withVale("a version-4 project upgraded through 0005", () => {
 
   it("is a no-op the second time", async () => {
     await seedVersion4Project();
-    await runCli(["check", "-d", cwd, "--json"]);
+    await runCli(["check", `--dir=${cwd}`, "--json"]);
     const first = await readFile(
       join(tasklessDirectory, "rules", "vale", "no-simply", ".vale.ini"),
       "utf8"
     );
 
-    const second = await runCli(["check", "-d", cwd, "--json"]);
+    const second = await runCli(["check", `--dir=${cwd}`, "--json"]);
     expect(second.stdout).not.toContain("Migrating");
     expect(
       await readFile(
@@ -276,7 +276,7 @@ describe("a current-layout project with no taskless.json", () => {
     });
     await writeFile(join(cwd, "app.ts"), "eval(raw);\n", "utf8");
 
-    const result = await runCli(["check", "-d", cwd, "--json"]);
+    const result = await runCli(["check", `--dir=${cwd}`, "--json"]);
 
     expect(
       parseJson<CheckOutput>(result.stdout).results.map(
@@ -303,7 +303,7 @@ describe("a current-layout project with no taskless.json", () => {
     });
     await writeFile(join(cwd, "app.ts"), "eval(raw);\n", "utf8");
 
-    const result = await runCli(["check", "-d", cwd, "--json"]);
+    const result = await runCli(["check", `--dir=${cwd}`, "--json"]);
 
     expect(
       parseJson<CheckOutput>(result.stdout).results.map(
@@ -332,7 +332,7 @@ describe("a current-layout project with no taskless.json", () => {
     });
     await writeFile(join(cwd, "app.ts"), "eval(raw);\ndebugger;\n", "utf8");
 
-    const result = await runCli(["check", "-d", cwd, "--json"]);
+    const result = await runCli(["check", `--dir=${cwd}`, "--json"]);
 
     // Both survive: the already-partitioned rule stays put, the stray one is
     // relocated into the layout rather than left where 0005 refuses to run.
@@ -345,7 +345,7 @@ describe("a current-layout project with no taskless.json", () => {
     );
     expect(result.exitCode).toBe(1);
 
-    const verified = await runCli(["validate", "-d", cwd, "--json"]);
+    const verified = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     expect(
       parseJson<RuleReport>(verified.stdout)
         .rules.map((rule) => `${rule.engine}/${rule.ruleId}`)
@@ -361,9 +361,9 @@ describe("a current-layout project with no taskless.json", () => {
       "rules/runtime/.gitkeep": "",
     });
 
-    await runCli(["check", "-d", cwd, "--json"]);
+    await runCli(["check", `--dir=${cwd}`, "--json"]);
 
-    const verified = await runCli(["validate", "-d", cwd, "--json"]);
+    const verified = await runCli(["validate", `--dir=${cwd}`, "--json"]);
     const report = parseJson<RuleReport>(verified.stdout);
     expect(report.rules.map((rule) => `${rule.engine}/${rule.ruleId}`)).toEqual(
       ["sg/no-eval"]

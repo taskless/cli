@@ -120,8 +120,7 @@ describe("who migrates, and who refuses", () => {
     const { stdout } = await runCli([
       "init",
       "--json",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     const envelope = parseEnvelope(stdout);
@@ -141,8 +140,7 @@ describe("who migrates, and who refuses", () => {
     const { stderr } = await runCli([
       "init",
       "--json",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     expect(stderr).not.toContain("Migrat");
@@ -158,8 +156,7 @@ describe("who migrates, and who refuses", () => {
     const { stdout } = await runCli([
       "init",
       "--json",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     const envelope = parseEnvelope(stdout) as {
@@ -212,13 +209,12 @@ describe("who migrates, and who refuses", () => {
 
   it("init --json reports changed:false, a recorded version, and empty lists on a no-op re-install", async () => {
     await seedVersion3();
-    await runCli(["init", "-d", temporaryDirectory]);
+    await runCli(["init", `--dir=${temporaryDirectory}`]);
 
     const { stdout } = await runCli([
       "init",
       "--json",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     const envelope = parseEnvelope(stdout) as {
@@ -238,13 +234,12 @@ describe("who migrates, and who refuses", () => {
   it("init --json omits the field when nothing migrated", async () => {
     // Absence is the signal, so a consumer never reads empty arrays to decide.
     await seedVersion3();
-    await runCli(["init", "-d", temporaryDirectory]);
+    await runCli(["init", `--dir=${temporaryDirectory}`]);
 
     const { stdout } = await runCli([
       "init",
       "--json",
-      "-d",
-      temporaryDirectory,
+      `--dir=${temporaryDirectory}`,
     ]);
 
     expect(parseEnvelope(stdout)).not.toHaveProperty("migrated");
@@ -262,8 +257,7 @@ describe("who migrates, and who refuses", () => {
       const { stdout, stderr } = await runCli([
         command,
         "--json",
-        "-d",
-        temporaryDirectory,
+        `--dir=${temporaryDirectory}`,
       ]);
 
       const output = `${stdout}${stderr}`;
@@ -284,7 +278,7 @@ describe("who migrates, and who refuses", () => {
   it("names the versions and the files on human stderr", async () => {
     await seedVersion3();
 
-    const { stderr } = await runCli(["init", "-d", temporaryDirectory]);
+    const { stderr } = await runCli(["init", `--dir=${temporaryDirectory}`]);
 
     const span = `from schema version ${String(SEEDED_FROM)} to ${String(LATEST_SCHEMA_VERSION)}`;
     expect(stderr).toContain(`Migrating .taskless/ ${span}`);
@@ -295,9 +289,9 @@ describe("who migrates, and who refuses", () => {
 
   it("says nothing on stderr when the scaffold is already current", async () => {
     await seedVersion3();
-    await runCli(["init", "-d", temporaryDirectory]);
+    await runCli(["init", `--dir=${temporaryDirectory}`]);
 
-    const { stderr } = await runCli(["init", "-d", temporaryDirectory]);
+    const { stderr } = await runCli(["init", `--dir=${temporaryDirectory}`]);
 
     expect(stderr).not.toContain("Migrat");
   });

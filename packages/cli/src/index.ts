@@ -26,18 +26,13 @@ import {
 } from "./telemetry";
 import { emitRunEvents, resolveCommandName, resolveCwd } from "./telemetry-run";
 import { runWizard } from "./wizard";
-import {
-  DIR_FLAGS,
-  hasHelpFlag,
-  hasVersionFlag,
-  joinDirectoryValues,
-  splitRawArguments,
-} from "./util/argv";
+import { hasHelpFlag, hasVersionFlag, splitRawArguments } from "./util/argv";
 import {
   nonInteractivePreamble,
   shouldLaunchWizard,
   wizardBlocker,
 } from "./util/interactive";
+import { spacedValueFlagMessage } from "./util/value-flags";
 import { showResolvedUsage } from "./util/help";
 import { getCliPrefix } from "./util/package-manager";
 import { CLIError } from "./util/cli-error";
@@ -84,8 +79,7 @@ const main = defineCommand({
   args: {
     dir: {
       type: "string",
-      alias: "d",
-      description: "Set the working directory",
+      description: "Set the working directory (--dir=<path>)",
     },
     json: {
       type: "boolean",
@@ -114,22 +108,21 @@ const main = defineCommand({
   async run({ rawArgs, cmd }) {
     // citty always calls the parent's run handler, even after a subcommand.
     // Only take action when no positional args (i.e. no subcommand) were
-    // provided. A value following `-d`/`--dir` is a flag value, not a
-    // positional, so splitRawArguments skips it.
+    // provided. A flag's value is inside its token (`--dir=<path>`), so it is
+    // never mistaken for a positional.
     const { positionals, flags } = splitRawArguments(rawArgs);
     if (positionals.length > 0) {
       return;
     }
 
     // Only delegate to `init` when the only flags present are ones init
-    // also understands (`-d` / `--dir`). `--json`, a bare `--`, and any
+    // also understands (`--dir=<path>`). `--json`, a bare `--`, and any
     // unknown flags should fall through to citty's default help instead of
     // silently launching the wizard. (`--help`/`-h` and `--version`/`-v`
     // never reach here — they are intercepted before dispatch below.)
-    // Compared by name before any `=`: argv arrives with `-d <path>` already
-    // joined into `--dir=<path>` (see joinDirectoryValues).
-    const onlyInitFlags = flags.every((flag) =>
-      DIR_FLAGS.has(flag.split("=", 1)[0]!)
+    // Compared by name before any `=`.
+    const onlyInitFlags = flags.every(
+      (flag) => flag.split("=", 1)[0] === "--dir"
     );
     if (!onlyInitFlags) {
       await showUsage(cmd);
@@ -174,7 +167,7 @@ const main = defineCommand({
         recipes,
       })
     );
-    // Forward the parent's rawArgs (e.g. `-d <path>`) so the agent command
+    // Forward the parent's rawArgs (e.g. `--dir=<path>`) so the agent command
     // doesn't mis-parse them as positional topic names.
     await runCommand(agentCommand, { rawArgs: ["agent", ...rawArgs] });
   },
@@ -209,9 +202,10 @@ async function requireRecordedVersionForRun(
 }
 
 // main loop to run cli and make every attempt to shut down gracefully
-// `-d <path>` is joined into `--dir=<path>` so citty's subcommand resolution
-// cannot mistake the path for a command name (see joinDirectoryValues).
-const rawArguments = joinDirectoryValues(process.argv.slice(2));
+// Every flag value is inside its token (`--dir=<path>`), so citty's subcommand
+// resolution, which takes the first token not starting with `-`, never mistakes
+// a value for a command name. The other spelling is refused below.
+const rawArguments = process.argv.slice(2);
 const runCwd = resolveCwd(rawArguments);
 const startedAt = Date.now();
 // Resolve identity at invocation START so cli_run reports who *initiated* the
@@ -231,8 +225,20 @@ try {
   } else if (hasVersionFlag(rawArguments)) {
     process.stdout.write(`${__VERSION__}\n`);
   } else {
-    await requireRecordedVersionForRun(rawArguments);
-    await runCommand(main, { rawArgs: rawArguments });
+    // Refused before the version gate, so a malformed call is turned away
+    // without reading the project.
+    const spaced = await spacedValueFlagMessage(main, rawArguments);
+    if (spaced === undefined) {
+      await requireRecordedVersionForRun(rawArguments);
+      await runCommand(main, { rawArgs: rawArguments });
+    } else {
+      if (rawArguments.includes("--json")) {
+        writeJsonError("INVALID_INPUT", spaced);
+      } else {
+        console.error(`Error: ${spaced}`);
+      }
+      process.exitCode = 1;
+    }
   }
 } catch (error) {
   // CLIError = expected failure. Most throw sites (the `fail()` helpers) print

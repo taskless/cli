@@ -41,7 +41,7 @@ let previousToken: string | undefined;
 let logSpy: ReturnType<typeof vi.spyOn>;
 
 async function run(...args: string[]): Promise<unknown> {
-  await runCommand(authCommand, { rawArgs: [...args, "-d", cwd] });
+  await runCommand(authCommand, { rawArgs: [...args, `--dir=${cwd}`] });
   const [line] = logSpy.mock.calls.map((call) => String(call[0]));
   return line === undefined ? undefined : JSON.parse(line);
 }
@@ -200,7 +200,7 @@ describe("auth login (interactive) after auth logout", () => {
       };
     });
     try {
-      await runCommand(authCommand, { rawArgs: ["login", "-d", cwd] });
+      await runCommand(authCommand, { rawArgs: ["login", `--dir=${cwd}`] });
       expect(process.exitCode).toBe(1);
       expect(errorSpy).toHaveBeenCalledWith(
         expect.stringContaining("The login was cancelled")
@@ -228,7 +228,7 @@ async function failedLogin(poll: () => Promise<unknown>): Promise<string[]> {
   });
   mockedPollForToken.mockImplementation(poll);
   try {
-    await runCommand(authCommand, { rawArgs: ["login", "-d", cwd] });
+    await runCommand(authCommand, { rawArgs: ["login", `--dir=${cwd}`] });
     return errorSpy.mock.calls.map((call) => String(call[0]));
   } finally {
     errorSpy.mockRestore();
@@ -278,7 +278,7 @@ describe("auth logout", () => {
       expiresAt: Date.now() + 600_000,
     };
     await savePendingLogin(cwd, pending);
-    await runCommand(authCommand, { rawArgs: ["logout", "-d", cwd] });
+    await runCommand(authCommand, { rawArgs: ["logout", `--dir=${cwd}`] });
     expect(await readPendingLogin(cwd)).toBeUndefined();
   });
 });

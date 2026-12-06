@@ -174,7 +174,7 @@ describe("rule create: a request with several rules", () => {
     const requestFile = join(cwd, "request.json");
     await writeFile(requestFile, JSON.stringify({ prompt: "add rules" }));
     await runCommand(ruleCommand, {
-      rawArgs: ["create", "--from", requestFile, "--json", "-d", cwd],
+      rawArgs: ["create", `--from=${requestFile}`, "--json", `--dir=${cwd}`],
     });
   }
 

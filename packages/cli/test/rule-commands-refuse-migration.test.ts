@@ -34,8 +34,8 @@ const FLAT_RULE =
   "id: no-eval\nlanguage: TypeScript\nseverity: error\nmessage: no eval\nrule:\n  pattern: eval($A)\n";
 
 const COMMANDS: Record<string, string[]> = {
-  create: ["rule", "create", "--from", "request.json"],
-  improve: ["rule", "improve", "--from", "request.json"],
+  create: ["rule", "create", "--from=request.json"],
+  improve: ["rule", "improve", "--from=request.json"],
   restore: ["rule", "restore", "no-eval"],
   rollback: ["rule", "rollback", "no-eval", "some-revision"],
 };
@@ -103,8 +103,7 @@ describe("rule-writing commands never migrate", () => {
       const { stdout, exitCode } = await runCli([
         ...COMMANDS[name]!,
         "--json",
-        "-d",
-        directory,
+        `--dir=${directory}`,
       ]);
       expect(exitCode).toBe(1);
       const envelope = JSON.parse(stdout.trim()) as {
@@ -133,8 +132,7 @@ describe("rule-writing commands never migrate", () => {
       await seedVersion(99);
       const { stdout, stderr, exitCode } = await runCli([
         ...COMMANDS[name]!,
-        "-d",
-        directory,
+        `--dir=${directory}`,
       ]);
       expect(exitCode).toBe(1);
       expect(`${stdout}${stderr}`).toMatch(/Upgrade the CLI/);

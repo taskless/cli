@@ -302,7 +302,7 @@ describe("taskless ast", () => {
 
   it("emits the tree as JSON", async () => {
     await writeFile(join(cwd, "a.py"), "def f():\n    return 1\n");
-    const result = await runCli(["ast", "a.py", "--json", "-d", cwd], cwd);
+    const result = await runCli(["ast", "a.py", "--json", `--dir=${cwd}`], cwd);
     expect(result.exitCode).toBe(0);
     const output = JSON.parse(result.stdout) as {
       ok: boolean;
@@ -318,7 +318,7 @@ describe("taskless ast", () => {
 
   it("cuts the tree to --range", async () => {
     await writeFile(join(cwd, "a.js"), "const a = 1;\nconst b = 2;\nfoo(b);\n");
-    const result = await runCli(["ast", "a.js", "--range", "3", "--json"], cwd);
+    const result = await runCli(["ast", "a.js", "--range=3", "--json"], cwd);
     expect(result.exitCode).toBe(0);
     const output = JSON.parse(result.stdout) as {
       range: unknown;
@@ -333,7 +333,7 @@ describe("taskless ast", () => {
   it("parses as --lang when given, and dumps a file starting with -", async () => {
     await writeFile(join(cwd, "list.txt"), "- a\n- b\n");
     const result = await runCli(
-      ["ast", "list.txt", "--lang", "yaml", "--json"],
+      ["ast", "list.txt", "--lang=yaml", "--json"],
       cwd
     );
     expect(result.exitCode).toBe(0);
@@ -348,9 +348,9 @@ describe("taskless ast", () => {
   it.each([
     [["ast", "missing.ts"], /No such file/],
     [["ast", "notes.unknownext"], /does not recognize the extension/],
-    [["ast", "a.ts", "--lang", "C#"], /has no language "C#"/],
-    [["ast", "a.ts", "--range", "5:2"], /--range takes/],
-    [["ast", "a.ts", "--range", "40"], /No node touches --range 40/],
+    [["ast", "a.ts", "--lang=C#"], /has no language "C#"/],
+    [["ast", "a.ts", "--range=5:2"], /--range takes/],
+    [["ast", "a.ts", "--range=40"], /No node touches --range 40/],
     [["ast", "empty.ts"], /is empty/],
     [["ast", "latin1.js"], /is not valid UTF-8/],
   ])("refuses %j with INVALID_INPUT", async (args, message) => {

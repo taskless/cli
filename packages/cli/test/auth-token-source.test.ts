@@ -27,7 +27,7 @@ describe("auth commands with TASKLESS_TOKEN set", () => {
   async function runAuth(args: string[]): Promise<string> {
     const { stdout } = await execFileAsync(
       "node",
-      [binPath, "auth", ...args, "-d", cwd],
+      [binPath, "auth", ...args, `--dir=${cwd}`],
       { env: { ...process.env, TASKLESS_TOKEN: "env-token" } }
     );
     return stdout;
