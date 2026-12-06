@@ -8,7 +8,7 @@ The `taskless ast` subcommand: a read-only dump of one file's named-node syntax 
 
 ### Requirement: The ast command prints a file's named-node AST
 
-The CLI SHALL provide `taskless ast <file>`, which prints the named-node syntax tree of one file as the ast-grep bundled with the CLI parses it. It SHALL print named nodes only, so that every kind it shows is one a rule's `kind:` accepts. Each node SHALL carry its kind, the field it fills in its parent when the grammar names one, and its start and end as a 1-based line and a 0-based byte column. A node with no named children SHALL carry its source text. The command SHALL read the file and write nothing, and SHALL NOT require `.taskless/` to exist. It SHALL accept `--dir`/`-d`, against which a relative file path resolves.
+The CLI SHALL provide `taskless ast <file>`, which prints the named-node syntax tree of one file as the ast-grep bundled with the CLI parses it. It SHALL print named nodes only, so that every kind it shows is one a rule's `kind:` accepts. Each node SHALL carry its kind, the field it fills in its parent when the grammar names one, and its start and end as a 1-based line and a 0-based byte column. A node with no named children SHALL carry its source text. The command SHALL read the file and write nothing, and SHALL NOT require `.taskless/` to exist. It SHALL accept `--dir`, against which a relative file path resolves.
 
 #### Scenario: A file is dumped by its extension
 
@@ -35,16 +35,16 @@ Without `--lang`, the command SHALL parse the file as the language the bundled a
 
 #### Scenario: A language override
 
-- **WHEN** `taskless ast list.txt --lang yaml` is run
+- **WHEN** `taskless ast list.txt --lang=yaml` is run
 - **THEN** the file SHALL be parsed as `Yaml`
 
 ### Requirement: The ast command can cut the tree to a line range
 
-`--range <line>` or `--range <from>:<to>`, 1-based and inclusive, SHALL cut the tree to the nodes whose lines overlap the range, keeping the nodes that enclose them. A node that ends at column 0 of a line SHALL NOT count as on that line. A range that no node touches, and a malformed range, SHALL fail with `INVALID_INPUT`.
+`--range=<line>` or `--range=<from>:<to>`, 1-based and inclusive, SHALL cut the tree to the nodes whose lines overlap the range, keeping the nodes that enclose them. A node that ends at column 0 of a line SHALL NOT count as on that line. A range that no node touches, and a malformed range, SHALL fail with `INVALID_INPUT`.
 
 #### Scenario: One line of a file
 
-- **WHEN** a file's third line is `foo(b);` and `taskless ast <file> --range 3` is run
+- **WHEN** a file's third line is `foo(b);` and `taskless ast <file> --range=3` is run
 - **THEN** the root SHALL keep only the `expression_statement` on line 3 among its children
 
 ### Requirement: The ast command reports what it cannot dump

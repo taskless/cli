@@ -216,7 +216,7 @@ envelope of the snapshot's bytes for that file.
 
 #### Scenario: --rule does not narrow the report
 
-- **WHEN** a user runs `check --rule a` in a project holding rules `a` and `b`
+- **WHEN** a user runs `check --rule=a` in a project holding rules `a` and `b`
 - **THEN** the reconcile request SHALL report both `a` and `b`
 - **AND** only `a` SHALL run
 

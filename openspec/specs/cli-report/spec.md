@@ -8,7 +8,7 @@ Defines `taskless report`: the command that turns a repository's Taskless rules,
 
 ### Requirement: Report subcommand exists with a draft mode, a publish mode, and delete
 
-The CLI SHALL provide a `taskless report` subcommand accepting the standard `--dir`/`-d` working-directory flag. Invoked with no mode flag it SHALL print a draft. Invoked with `--from <path>` it SHALL publish. `taskless report --delete <record>` SHALL delete a previously published report. `--from` and `--delete` SHALL be mutually exclusive; supplying both SHALL exit non-zero with `INVALID_INPUT`. The subcommand SHALL require no authentication in any mode, and SHALL bootstrap `.taskless/` before reading or writing under it.
+The CLI SHALL provide a `taskless report` subcommand accepting the standard `--dir` working-directory flag. Invoked with no mode flag it SHALL print a draft. Invoked with `--from=<path>` it SHALL publish. `taskless report --delete=<record>` SHALL delete a previously published report. `--from` and `--delete` SHALL be mutually exclusive; supplying both SHALL exit non-zero with `INVALID_INPUT`. The subcommand SHALL require no authentication in any mode, and SHALL bootstrap `.taskless/` before reading or writing under it.
 
 The subcommand SHALL NOT migrate `.taskless/`. In every mode, before bootstrapping, it SHALL refuse a scaffold whose schema version is below the latest migration with `SCAFFOLD_MIGRATION_REQUIRED`, and one whose version is above it with `SCAFFOLD_VERSION_MISMATCH`, exiting non-zero and reporting the code as it reports any other error: on stderr, or as the `{ ok: false, code, message }` envelope under `--json`. Migrations move and delete tracked files, and `taskless init` is the command that runs them. A `.taskless/` that is absent SHALL still be created, since creating a fresh directory rewrites nothing.
 
@@ -19,12 +19,12 @@ The subcommand SHALL NOT migrate `.taskless/`. In every mode, before bootstrappi
 
 #### Scenario: Report works logged out
 
-- **WHEN** a user who has never logged in runs `taskless report` or `taskless report --from <path>`
+- **WHEN** a user who has never logged in runs `taskless report` or `taskless report --from=<path>`
 - **THEN** the command SHALL NOT prompt for or require authentication
 
 #### Scenario: Report refuses a scaffold that is behind the CLI
 
-- **WHEN** `.taskless/taskless.json` records a schema version below the latest migration and a user runs `taskless report`, `taskless report --from <path>`, or `taskless report --delete <record>`
+- **WHEN** `.taskless/taskless.json` records a schema version below the latest migration and a user runs `taskless report`, `taskless report --from=<path>`, or `taskless report --delete=<record>`
 - **THEN** the command SHALL exit non-zero with `SCAFFOLD_MIGRATION_REQUIRED`, naming `taskless init`
 - **AND** SHALL NOT print a draft, publish, or delete anything
 - **AND** SHALL leave every file under `.taskless/` as it was
@@ -65,7 +65,7 @@ The draft SHALL NOT perform any network call.
 
 ### Requirement: The agent supplies session facts, not a report
 
-`taskless report --from <path>` SHALL read a facts file, not a ReportV1. The facts file SHALL carry only what the agent knows from its session: the history counts and the window they were mined over, per-rule titles, an `explain` for every rule (the agent's take, in one or two sentences, on why the rule is worth holding in this codebase), and `surfaced` counts (the merged pull requests in the window whose review raised the rule's pattern, and the review comments that asked for it), optionally per-rule `sources` (the kinds of source the rule came from) and `evidence` (a count of explicit call-outs per kind), rules authored into an existing linter (`legacy` tier), runtime-shaped candidates the agent did not author (`cloud` tier) each with `estimatedViolations`, the agent's estimate of how many instances of the candidate's pattern are in the code today, the agent's own redaction counts, and the fixtures it elects to withhold. The facts file SHALL NOT accept any value input: no token, call, price, time, or rate estimate. The CLI SHALL merge the facts with what it establishes itself, and SHALL treat its own values as authoritative for every field it can establish.
+`taskless report --from=<path>` SHALL read a facts file, not a ReportV1. The facts file SHALL carry only what the agent knows from its session: the history counts and the window they were mined over, per-rule titles, an `explain` for every rule (the agent's take, in one or two sentences, on why the rule is worth holding in this codebase), and `surfaced` counts (the merged pull requests in the window whose review raised the rule's pattern, and the review comments that asked for it), optionally per-rule `sources` (the kinds of source the rule came from) and `evidence` (a count of explicit call-outs per kind), rules authored into an existing linter (`legacy` tier), runtime-shaped candidates the agent did not author (`cloud` tier) each with `estimatedViolations`, the agent's estimate of how many instances of the candidate's pattern are in the code today, the agent's own redaction counts, and the fixtures it elects to withhold. The facts file SHALL NOT accept any value input: no token, call, price, time, or rate estimate. The CLI SHALL merge the facts with what it establishes itself, and SHALL treat its own values as authoritative for every field it can establish.
 
 Every published rule SHALL carry a `state`. Rules under `.taskless/rules/` and `legacy` rules SHALL be `written`; `cloud` candidates from the facts file SHALL be `candidate`.
 
@@ -233,7 +233,7 @@ On a 201 response the CLI SHALL write `.taskless/reports/<YYYY-MM-DD_HHMMSS>.jso
 - **WHEN** a publish succeeds and `.taskless/reports/2026-10-13_142200.json` already exists for the same second
 - **THEN** the record SHALL be written as `2026-10-13_142200_2.json`
 - **AND** the existing record SHALL be unchanged
-- **AND** `taskless report --delete 2026-10-13_142200_2.json` SHALL accept it
+- **AND** `taskless report --delete=2026-10-13_142200_2.json` SHALL accept it
 
 #### Scenario: A record that cannot be written keeps the credential
 
@@ -285,11 +285,11 @@ On a 201 response the CLI SHALL write `.taskless/reports/<YYYY-MM-DD_HHMMSS>.jso
 
 ### Requirement: A published report can be deleted from its record
 
-`taskless report --delete <record>` SHALL read the named record under `.taskless/reports/`, delete the report by sending an HTTP `DELETE` to the recorded `deleteUrl`, the URL tskl.es returned for that purpose, and on a 204 remove the record and print a one-line confirmation that says cached copies may be served for up to a day, as the tskl.es delete contract states. A 404 (`not_available`: never issued, already deleted, expired, or not yet propagated) SHALL exit non-zero with `REPORT_NOT_AVAILABLE`, SHALL NOT be retried, and SHALL keep the record. A record named outside `.taskless/reports/`, or not a `.json` file, SHALL exit non-zero with `INVALID_INPUT` without reading or removing it. A record that does not exist SHALL exit non-zero with `REPORT_NOT_FOUND`. A failed delete SHALL leave the record in place.
+`taskless report --delete=<record>` SHALL read the named record under `.taskless/reports/`, delete the report by sending an HTTP `DELETE` to the recorded `deleteUrl`, the URL tskl.es returned for that purpose, and on a 204 remove the record and print a one-line confirmation that says cached copies may be served for up to a day, as the tskl.es delete contract states. A 404 (`not_available`: never issued, already deleted, expired, or not yet propagated) SHALL exit non-zero with `REPORT_NOT_AVAILABLE`, SHALL NOT be retried, and SHALL keep the record. A record named outside `.taskless/reports/`, or not a `.json` file, SHALL exit non-zero with `INVALID_INPUT` without reading or removing it. A record that does not exist SHALL exit non-zero with `REPORT_NOT_FOUND`. A failed delete SHALL leave the record in place.
 
 #### Scenario: Deleting a report
 
-- **WHEN** a user runs `taskless report --delete 2026-10-13_142200.json` and the service confirms the deletion
+- **WHEN** a user runs `taskless report --delete=2026-10-13_142200.json` and the service confirms the deletion
 - **THEN** the record SHALL be removed
 - **AND** the command SHALL print a confirmation and exit 0
 
@@ -302,7 +302,7 @@ On a 201 response the CLI SHALL write `.taskless/reports/<YYYY-MM-DD_HHMMSS>.jso
 
 #### Scenario: A record outside the records directory is refused
 
-- **WHEN** a user runs `taskless report --delete ../notes.json`
+- **WHEN** a user runs `taskless report --delete=../notes.json`
 - **THEN** the command SHALL exit non-zero with `INVALID_INPUT`
 - **AND** SHALL send no request and remove no file
 

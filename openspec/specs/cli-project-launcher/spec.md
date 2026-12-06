@@ -117,7 +117,7 @@ When a project launcher started the CLI, as its environment variable reports wit
 #### Scenario: A hint after a launcher run
 
 - **WHEN** `./.taskless/bin/cli.mjs check` runs in a project with no rules
-- **THEN** the hint SHALL tell the reader to run `./.taskless/bin/cli.mjs rule create --from <file>`
+- **THEN** the hint SHALL tell the reader to run `./.taskless/bin/cli.mjs rule create --from=<file>`
 
 #### Scenario: A hint after an npx run
 

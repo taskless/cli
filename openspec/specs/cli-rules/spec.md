@@ -14,22 +14,22 @@ The previous plural form `taskless rules <subcommand>` SHALL NOT work in v0.7.0 
 
 #### Scenario: Singular subcommand registers correctly
 
-- **WHEN** a user runs `taskless rule create --from req.json`
+- **WHEN** a user runs `taskless rule create --from=req.json`
 - **THEN** the CLI SHALL invoke the rule-create handler
 
 #### Scenario: Plural subcommand is no longer recognized
 
-- **WHEN** a user runs `taskless rules create --from req.json`
+- **WHEN** a user runs `taskless rules create --from=req.json`
 - **THEN** the CLI SHALL exit with an error indicating the subcommand is unknown
 - **AND** the error message SHOULD suggest `taskless rule create`
 
 ### Requirement: Rules create reads request from stdin
 
-The `taskless rule create` command SHALL accept a `--from <file>` flag specifying a JSON file containing the rule request. (Note: previously named `rules create`; renamed to singular.)
+The `taskless rule create` command SHALL accept a `--from=<file>` flag specifying a JSON file containing the rule request. (Note: previously named `rules create`; renamed to singular.)
 
 #### Scenario: rule create with --from file
 
-- **WHEN** a user runs `taskless rule create --from .taskless/.tmp-rule-request.json --json`
+- **WHEN** a user runs `taskless rule create --from=.taskless/.tmp-rule-request.json --json`
 - **THEN** the CLI SHALL read the JSON file and submit it to the API
 
 ### Requirement: Rules create resolves identity from JWT and git remote
@@ -73,12 +73,12 @@ When the git remote cannot yield a GitHub repository URL, the command SHALL fail
 
 #### Scenario: rule create without --anonymous requires auth
 
-- **WHEN** a user runs `taskless rule create --from req.json` without being logged in
+- **WHEN** a user runs `taskless rule create --from=req.json` without being logged in
 - **THEN** the CLI SHALL exit with code 1 and an `AUTH_REQUIRED` error
 
 #### Scenario: rule create --anonymous skips auth
 
-- **WHEN** a user runs `taskless rule create --from req.json --anonymous` without being logged in
+- **WHEN** a user runs `taskless rule create --from=req.json --anonymous` without being logged in
 - **THEN** the CLI SHALL invoke the local-only flow without checking auth
 
 ### Requirement: Rules create submits to API and polls for results
@@ -179,7 +179,7 @@ nothing.
 - **WHEN** polling answers a retryable failure 8 times in a row
 - **THEN** the CLI SHALL fail with `NETWORK_ERROR`
 - **AND** the message SHALL name the request id, say it may still complete, and name
-  `taskless rule <create|improve> --resume <requestId>`
+  `taskless rule <create|improve> --resume=<requestId>`
 
 #### Scenario: An answer in between resets the count
 
@@ -198,7 +198,7 @@ nothing.
 
 ### Requirement: Rules create and improve resume a submitted request
 
-`taskless rule create` and `taskless rule improve` SHALL accept `--resume <requestId>`, the request
+`taskless rule create` and `taskless rule improve` SHALL accept `--resume=<requestId>`, the request
 id a previous run of the same command printed. With it, the CLI SHALL NOT submit anything: it SHALL
 poll that request and fetch, verify, and write what it produced exactly as it would have after
 submitting it, and SHALL report the same output, with `requestId` set to the resumed id.
@@ -210,18 +210,18 @@ invalid response body and SHALL NOT be printed.
 
 #### Scenario: A resumed request is not resubmitted
 
-- **WHEN** a user runs `taskless rule create --resume <requestId>` after a run that gave up on it
+- **WHEN** a user runs `taskless rule create --resume=<requestId>` after a run that gave up on it
 - **THEN** the CLI SHALL poll `GET /cli/api/v2/request/{requestId}` and write the produced rules
 - **AND** SHALL NOT call `POST /cli/api/v2/request`
 
 #### Scenario: Improve resumes without iterating again
 
-- **WHEN** a user runs `taskless rule improve --resume <requestId>`
+- **WHEN** a user runs `taskless rule improve --resume=<requestId>`
 - **THEN** the CLI SHALL NOT call `POST /cli/api/v2/rule/{ruleId}/iterate`
 
 #### Scenario: --resume with --from is refused
 
-- **WHEN** a user runs `taskless rule create --resume <requestId> --from req.json`
+- **WHEN** a user runs `taskless rule create --resume=<requestId> --from=req.json`
 - **THEN** the CLI SHALL fail with `INVALID_INPUT` without calling the service
 
 #### Scenario: A server-authored request id is never put on a command line
@@ -232,18 +232,18 @@ invalid response body and SHALL NOT be printed.
 
 #### Scenario: A rule id is not a request id
 
-- **WHEN** a user runs `taskless rule improve --resume no-eval-3fa9c21b`
+- **WHEN** a user runs `taskless rule improve --resume=no-eval-3fa9c21b`
 - **THEN** the CLI SHALL fail with `INVALID_INPUT` without calling the service
 
 ### Requirement: Rules improve reads request from file
 
-`taskless rule improve` SHALL accept a `--from <file>` flag specifying a JSON file containing the
+`taskless rule improve` SHALL accept a `--from=<file>` flag specifying a JSON file containing the
 iterate request `{ ruleId, guidance, references? }`, where `ruleId` is the rule's directory name
 under `.taskless/rules/<engine>/`, the id v2 addresses a rule by. (Renamed to singular.)
 
 #### Scenario: The request is read from the named file
 
-- **WHEN** a user runs `taskless rule improve --from request.json`
+- **WHEN** a user runs `taskless rule improve --from=request.json`
 - **THEN** the CLI SHALL read the iterate request from that file
 
 #### Scenario: The rule id is the directory name
@@ -422,7 +422,7 @@ When `taskless rule create --anonymous` is invoked, the CLI SHALL execute the lo
 
 #### Scenario: rule create --anonymous skips API
 
-- **WHEN** a user runs `taskless rule create --from req.json --anonymous`
+- **WHEN** a user runs `taskless rule create --from=req.json --anonymous`
 - **THEN** the CLI SHALL NOT make any HTTP request to the Taskless API
 - **AND** SHALL produce a rule file under `.taskless/rules/`
 
@@ -442,7 +442,7 @@ When `taskless rule improve --anonymous` is invoked, the CLI SHALL execute the l
 
 #### Scenario: rule improve --anonymous skips API
 
-- **WHEN** a user runs `taskless rule improve --from iterate.json --anonymous`
+- **WHEN** a user runs `taskless rule improve --from=iterate.json --anonymous`
 - **THEN** the CLI SHALL NOT make any HTTP request to the Taskless API
 - **AND** SHALL update the target rule file
 
@@ -527,7 +527,7 @@ version. The CLI SHALL NOT call any v1 data route.
 
 #### Scenario: Rule create refuses a scaffold that is behind the CLI
 
-- **WHEN** `.taskless/taskless.json` records a schema version below the latest migration and a user runs `taskless rule create --from <path> --json`
+- **WHEN** `.taskless/taskless.json` records a schema version below the latest migration and a user runs `taskless rule create --from=<path> --json`
 - **THEN** stdout SHALL be the envelope `{ ok: false, code: "SCAFFOLD_MIGRATION_REQUIRED", message }`, and the message SHALL name `taskless init`
 - **AND** the command SHALL NOT call the service
 - **AND** SHALL leave every file under `.taskless/` as it was
