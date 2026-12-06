@@ -1,4 +1,4 @@
-# Topic: ci     (CLI v%(CLI_VERSION)s / topic v12)
+# Topic: ci     (CLI v%(CLI_VERSION)s / topic v13)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -48,8 +48,10 @@ which CI they use. If multiple match, ask which should run Taskless.
 
 - **Full scan**: `%(TASKLESS_CLI)s check`. Scans everything. Best for runs
   on the main/default branch.
-- **Diff scan**: `%(TASKLESS_CLI)s check $(git diff --name-only ...)`.
-  Faster for PR builds.
+- **Diff scan**: pipe the pull request's diff into
+  `%(TASKLESS_CLI)s check --diff`. Checks every file the PR changes,
+  whole: a changed file must be clean, including lines the PR did not
+  touch. Faster for PR builds.
 
 **Recommended default:** diff scan on PRs, full scan on pushes to
 main. Read [Scan patterns](#scan-patterns) for each CI's target branch
@@ -120,8 +122,14 @@ Show:
 <!-- on-demand -->
 ## Scan patterns
 
-A diff scan, `%(TASKLESS_CLI)s check $(git diff --name-only ...)`, diffs
-against the pull request's target branch. Per-CI diff target var:
+A diff scan pipes the diff against the pull request's target branch
+into `check --diff`:
+
+```
+git diff --no-ext-diff --no-color --relative "origin/<target>...HEAD" | %(TASKLESS_CLI)s check --diff
+```
+
+Per-CI diff target var:
 
 | CI                  | Target branch variable                        |
 |---------------------|-----------------------------------------------|
@@ -132,10 +140,21 @@ against the pull request's target branch. Per-CI diff target var:
 | Azure Pipelines     | `System.PullRequest.TargetBranch`             |
 | Bitbucket Pipelines | `BITBUCKET_PR_DESTINATION_BRANCH`             |
 
-`%(TASKLESS_CLI)s check` skips paths that don't exist (naming them in a
-notice), so raw `git diff --name-only` output can pipe in directly.
-Run it from the repository root: `git diff` paths are relative to the
-root, and a path outside the project is refused.
+`check --diff` reads the diff's file headers and checks each file the
+diff adds or modifies, in full. Deleted files are skipped. Files under
+`.taskless/` or `.git/` are never checked from a diff, and are named in
+a notice, so a PR that only adds a rule checks no code and passes; the
+rule meets existing code on the next full scan. An empty diff exits 0
+having checked nothing, so the job needs no empty-diff guard. Input
+that is not a unified diff is refused rather than read as "no
+changes", which is why the command carries `--no-ext-diff` and
+`--no-color`: either setting in a user's git config would otherwise
+change what git prints.
+
+Run it from the directory that contains `.taskless/`. `--relative`
+makes git print paths relative to that directory and leaves out files
+outside it, which matters when `.taskless/` belongs to one package of a
+monorepo.
 
 <!-- on-demand -->
 ## Local check outcomes
@@ -224,13 +243,9 @@ jobs:
       - name: Taskless check
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch origin "${{ github.base_ref }}" --depth=1
-            FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
-            if [ -z "$FILES" ]; then
-              echo "No changed files."
-              exit 0
-            fi
-            node .taskless/bin/cli.mjs check $FILES
+            git fetch origin "${{ github.base_ref }}"
+            git diff --no-ext-diff --no-color --relative "origin/${{ github.base_ref }}...HEAD" \
+              | node .taskless/bin/cli.mjs check --diff
           else
             node .taskless/bin/cli.mjs check
           fi
@@ -256,10 +271,10 @@ The six universal steps:
    key built from the runner's operating system and the hash of
    `.taskless/bin/cli.lock.json`.
 3. Fetch the target branch.
-4. Compute changed files with `git diff --name-only "origin/<target>...HEAD"`.
-5. Exit early if the diff is empty.
-6. Call `node .taskless/bin/cli.mjs check $FILES` for PR builds, or
-   `node .taskless/bin/cli.mjs check` for main-branch builds.
+4. For PR builds, pipe `git diff --no-ext-diff --no-color --relative
+   "origin/<target>...HEAD"` into `node .taskless/bin/cli.mjs check --diff`.
+5. For main-branch builds, run `node .taskless/bin/cli.mjs check`.
+6. Let `check`'s exit code fail the job; an empty diff already exits 0.
 
 YAML for GitHub/GitLab/Azure/Bitbucket; Groovy for Jenkins;
 different structure for CircleCI. The six steps stay the same.

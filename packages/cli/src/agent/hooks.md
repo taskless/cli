@@ -1,4 +1,4 @@
-# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v7)
+# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v8)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -74,10 +74,12 @@ without the network.
 
 ### 3. Write the pre-commit command
 
-`check` accepts file paths and skips any that do not exist, so a staged
-list that includes deleted files can go straight in. Called with no
-paths at all it scans the whole project, so a hook that builds the list
-itself has to exit early when the list is empty.
+Where the hook tool passes the staged filenames itself, `check` takes
+them as paths and skips any that do not exist. Where it does not,
+pipe the staged diff into `check --diff`, which checks every file the
+diff adds or modifies and exits 0 when nothing is staged. Either way a
+staged file is checked whole: findings on lines the commit did not
+touch still block it, since the file being committed has to be clean.
 
 Copy the command for the tool from [Hook commands](#hook-commands), which
 also covers paths with spaces and simple-git-hooks' installer. Tell the
@@ -164,23 +166,24 @@ repos:
         pass_filenames: true
 ```
 
-**husky or simple-git-hooks without lint-staged.** Build the list
-with git:
+**husky or simple-git-hooks without lint-staged.** Pipe the staged
+diff into `check --diff`:
 
 ```sh
-FILES=$(git diff --cached --name-only --diff-filter=ACMR)
-[ -z "$FILES" ] && exit 0
-node .taskless/bin/cli.mjs check $FILES
+git diff --staged --no-ext-diff --no-color --relative | node .taskless/bin/cli.mjs check --diff
 ```
 
-`--diff-filter=ACMR` drops deleted files up front. `check` would skip
-them anyway; the filter keeps a commit that only deletes files from
-reaching `check` at all.
+Copy the git flags as they are. `--no-ext-diff` and `--no-color` keep
+a user's git config from changing what git prints, which `check`
+refuses rather than reading as "nothing staged". `--relative` keeps
+paths relative to the directory the hook runs in. Deleted files, an
+empty commit, and files under `.taskless/` or `.git/` are handled by
+`check` itself.
 
-`$FILES` splits on whitespace, so a staged path containing a space
-reaches `check` as two paths that do not exist, and is skipped. The
-`ci` recipe has the same limitation. If the repository has paths
-like that, prefer lint-staged.
+`check` reads the files as they are on disk. A file with both staged
+and unstaged edits is checked with the unstaged ones included, so a
+commit can pass on a fix it does not contain. lint-staged hides
+unstaged edits while it runs; if that matters to the user, prefer it.
 
 For simple-git-hooks, rerun its installer after editing the config
 (`<package-manager> simple-git-hooks`), or the change does not reach

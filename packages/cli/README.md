@@ -51,13 +51,15 @@ pipeline:
 
 ```bash
 ./.taskless/bin/cli.mjs check                                   # scan everything
-./.taskless/bin/cli.mjs check $(git diff --name-only main...HEAD)  # PR-only scan
+git diff --no-ext-diff --no-color main...HEAD \
+  | ./.taskless/bin/cli.mjs check --diff                        # PR-only scan
 ./.taskless/bin/cli.mjs check --json                            # machine-readable
 ./.taskless/bin/cli.mjs check --json --summary                  # per-rule counts only
 ```
 
-Paths that no longer exist are dropped silently, so raw `git diff` output can be
-piped in without pre-filtering. Static rules need no login and make no network
+`--diff` reads a unified diff on stdin (or `--diff=<file>`) and checks every file
+it adds or modifies, whole. Deleted files and files under `.taskless/` are
+skipped, and an empty diff checks nothing. Static rules need no login and make no network
 calls, so CI needs no secrets. Runtime rules (which execute code) only run once
 the server has verified their signature; otherwise they are reported as skipped
 and never change the exit code.

@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v12)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v13)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -24,6 +24,7 @@ in CI (diff-only scan), or after rule create/improve to validate.
   any repository. Use it when the question is "how many", not "where".
 - `--rule <id>`: run only the named rule (its directory name);
   repeatable. Works with `--json` and `--summary`.
+- `--diff[=<file>]`: scope to a diff ([Diff scope](#diff-scope)).
 - `--local`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
 - `--timeout <seconds>`: per-runtime-check wall-clock bound (default 10).
@@ -40,8 +41,7 @@ in CI (diff-only scan), or after rule create/improve to validate.
 ## Steps
 
 1. **Decide scope.** Default is a full project scan. If the user
-   specified files (or you're in a CI context with a known diff),
-   pass them as positional arguments.
+   specified files, pass them as positional arguments.
 
 2. **Invoke the CLI.** Either:
    ```
@@ -323,6 +323,25 @@ rules did not stop matching, they stopped running. Do not edit or
 delete the rules to make `check` pass, and do not suggest
 `--dangerously-run-scripts` as a fix. Show the `upgradeUrl`. An
 `entitlement` with an empty `withheld` does not fail the run.
+
+<!-- on-demand -->
+## Diff scope
+
+`check --diff` reads a unified diff on stdin; `check --diff=<file>`
+reads one from a file. The value only ever comes after `=`, so in
+`check --diff src/a.ts` the path is a path, and the pair is refused.
+
+Every file the diff adds or modifies is checked whole, including lines
+the diff did not change: a changed file has to be clean. Deleted files
+are skipped. Files under `.taskless/` or `.git/` are never checked from
+a diff and are named in `notices`. An empty diff exits 0 having checked
+nothing.
+
+Refused with `INVALID_INPUT`, nothing checked: input with no file
+headers (an external diff tool or colored output; produce the diff
+with `git diff --no-ext-diff --no-color`), `--diff` while stdin is a
+terminal, `--diff` together with paths, and a `--diff=<file>` that
+cannot be read.
 
 <!-- on-demand -->
 ## See Also
