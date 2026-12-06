@@ -12,9 +12,9 @@
 
 ## 3. Recipes
 
-- [ ] 3.1 Update `packages/cli/src/agent/ci.md`: diff scan pipes `git diff --no-ext-diff --no-color --relative origin/<base>...HEAD` into `check --diff`, the GitHub Actions template and scan-patterns section follow, the empty-list guard and its explanation go; bump the topic version; verify recipe tests and the rendered template
-- [ ] 3.2 Update `packages/cli/src/agent/hooks.md`: the husky / simple-git-hooks example pipes the staged diff into `check --diff`, the whitespace caveat is replaced by the working-tree caveat; bump the topic version; verify recipe tests
-- [ ] 3.3 Update `packages/cli/src/agent/check.md` to document `--diff[=<file>]`, the exclusions, and the refusals, keeping the existing one-command-per-call path-list guidance for agents; verify recipe tests
+- [x] 3.1 Update `packages/cli/src/agent/ci.md`: diff scan pipes `git diff --no-ext-diff --no-color --relative origin/<base>...HEAD` into `check --diff`, the GitHub Actions template and scan-patterns section follow, the empty-list guard and its explanation go; bump the topic version; verify recipe tests and the rendered template
+- [x] 3.2 Update `packages/cli/src/agent/hooks.md`: the husky / simple-git-hooks example pipes the staged diff into `check --diff`, the whitespace caveat is replaced by the working-tree caveat; bump the topic version; verify recipe tests
+- [x] 3.3 Update `packages/cli/src/agent/check.md` to document `--diff[=<file>]`, the exclusions, and the refusals, keeping the existing one-command-per-call path-list guidance for agents; verify recipe tests
 
 ## 4. Release and checks
 

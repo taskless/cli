@@ -6,8 +6,8 @@ const check = getRecipe("check");
 if (check === undefined) throw new Error("no recipe for check");
 
 describe("the check recipe", () => {
-  it("is topic v12", () => {
-    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v12\)/m);
+  it("is topic v13", () => {
+    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v13\)/m);
   });
 
   it("lists --rule among its flags", () => {
