@@ -50,7 +50,7 @@ Any one of these turns telemetry off:
 
 Onboarding ends by publishing a report: an unlisted page on [tskl.es](https://tskl.es) at a random URL. Anyone with the link can read it. It holds your rules, their fixtures, and what they found. A page is a lot easier to read than terminal output, and easy to share with your team.
 
-Before publishing, the CLI scans everything in the report for anything that looks like a secret or contact detail (API keys, tokens, private keys, email addresses, host names, IP addresses, phone numbers) and withholds whatever matches. `taskless report --delete <record>` takes the page down, where `<record>` is its file in `.taskless/reports/`.
+Before publishing, the CLI scans everything in the report for anything that looks like a secret or contact detail (API keys, tokens, private keys, email addresses, host names, IP addresses, phone numbers) and withholds whatever matches. `taskless report --delete=<record>` takes the page down, where `<record>` is its file in `.taskless/reports/`.
 
 ### Accounts
 

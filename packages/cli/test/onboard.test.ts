@@ -432,8 +432,8 @@ describe("onboard recipe asks one question and finishes on its own", () => {
       : stdout.slice(start, start + title.length + next);
   }
 
-  it("is topic v16", () => {
-    expect(stdout).toMatch(/^# Topic: onboard {5}\(CLI v.+ \/ topic v16\)/m);
+  it("is topic v17", () => {
+    expect(stdout).toMatch(/^# Topic: onboard {5}\(CLI v.+ \/ topic v17\)/m);
   });
 
   // v10 (#554): a worktree holds only commits, and `init` commits nothing, so

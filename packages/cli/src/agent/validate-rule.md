@@ -1,4 +1,4 @@
-# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v14)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -97,9 +97,9 @@ Both commands answer in the same shape, one entry per rule:
   rule it names the silent traps the rule's shape matches, such as
   `$$$` beside a comma. Read it before `ok`, the same as `status`. The
   traps are described in
-  `%(RECIPE_FETCH)screate-sg-rule --section quirks`,
-  `%(RECIPE_FETCH)screate-sg-rule --section pattern-quirks` and
-  `%(RECIPE_FETCH)screate-sg-rule --section relational-quirks`.
+  `%(RECIPE_FETCH)screate-sg-rule --section=quirks`,
+  `%(RECIPE_FETCH)screate-sg-rule --section=pattern-quirks` and
+  `%(RECIPE_FETCH)screate-sg-rule --section=relational-quirks`.
 - A trap notice repeats on every run until the rule changes. If you
   have checked that a trap cannot bite the rule, list its id under
   `metadata.taskless.acknowledge` in the rule file and it stops; the

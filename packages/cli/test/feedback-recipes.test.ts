@@ -42,7 +42,7 @@ describe("the rule-feedback recipe", () => {
     expect(outline).toContain(
       "Show it first, if the user asked for a `review`"
     );
-    expect(outline).toContain("--section <name>");
+    expect(outline).toContain("--section=<name>");
     expect(outline).toContain("- `input-schema`");
 
     const { stdout } = await execFileAsync("node", [
@@ -71,7 +71,7 @@ describe("the rule-feedback recipe", () => {
   it("names the send and dismiss commands by the rendered invocation", () => {
     const rendered = getRecipe("rule-feedback", { invocation });
     expect(rendered).toContain(
-      `${invocation} feedback send --from .taskless/.tmp-feedback.json --json`
+      `${invocation} feedback send --from=.taskless/.tmp-feedback.json --json`
     );
     expect(rendered).toContain(`${invocation} feedback dismiss`);
   });

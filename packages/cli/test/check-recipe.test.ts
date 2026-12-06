@@ -15,13 +15,13 @@ describe("the check recipe", () => {
       check.indexOf("## Flags"),
       check.indexOf("## Steps")
     );
-    expect(flags).toContain("- `--rule <id>`:");
+    expect(flags).toContain("- `--rule=<id>`:");
     expect(flags).toContain("repeatable");
   });
 
   it("orders a large repository as summary first, then one rule", () => {
     const summary = check.indexOf("run `check --json --summary` first");
-    const rule = check.indexOf("`check --json --rule <id>`");
+    const rule = check.indexOf("`check --json --rule=<id>`");
     expect(summary).toBeGreaterThan(-1);
     expect(rule).toBeGreaterThan(summary);
   });

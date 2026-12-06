@@ -602,7 +602,7 @@ export const checkCommand = defineCommand({
         : [];
       // `--rule` narrows WHAT runs; it does not widen what may run. A runtime
       // rule named here is still subject to the signature gate, so an
-      // unauthenticated `check --rule <runtime-rule>` reports the same skip it
+      // unauthenticated `check --rule=<runtime-rule>` reports the same skip it
       // would have reported inside a whole-project run.
       const runtimeRules =
         selection === undefined
@@ -635,7 +635,7 @@ export const checkCommand = defineCommand({
           );
         } else {
           console.log(
-            `No rules configured. Create one with \`${getCliPrefix()} rule create --from <file>\`.`
+            `No rules configured. Create one with \`${getCliPrefix()} rule create --from=<file>\`.`
           );
         }
         return;

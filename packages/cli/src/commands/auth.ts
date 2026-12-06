@@ -295,7 +295,7 @@ export const authCommand = defineCommand({
   async run({ args, rawArgs }) {
     // citty always calls the parent's run handler, even after a subcommand.
     // Only show status when no subcommand was provided. The shared scanner
-    // skips flag values, so the path in `auth -d <path>` is not read as one.
+    // skips flag values, so the path in `auth --dir=<path>` is not read as one.
     if (splitRawArguments(rawArgs).positionals.length > 0) {
       return;
     }

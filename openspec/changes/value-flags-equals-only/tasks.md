@@ -6,7 +6,7 @@
 
 ## 2. Callers in this repository
 
-- [ ] 2.1 Rewrite every value flag in CLI messages, recipes, `skills/taskless/SKILL.md`, both READMEs and `.github/workflows/reference-corpus.yml` to the `=` spelling; verify a grep for a space-form value flag over `packages/cli/src`, `skills/` and the READMEs returns nothing, and the recipe tests pass
+- [x] 2.1 Rewrite every value flag in CLI messages, recipes, `skills/taskless/SKILL.md`, both READMEs and `.github/workflows/reference-corpus.yml` to the `=` spelling; verify a grep for a space-form value flag over `packages/cli/src`, `skills/` and the READMEs returns nothing, and the recipe tests pass
 - [x] 2.2 Rewrite every test invocation to the `=` spelling, including the fixture helper that reads `-d`; verify the full suite passes
 
 ## 3. Release

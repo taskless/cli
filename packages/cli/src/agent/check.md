@@ -22,12 +22,12 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `--summary`: per-rule counts instead of every finding. With `--json`
   it omits `results` and keeps `summary`, so the output stays small on
   any repository. Use it when the question is "how many", not "where".
-- `--rule <id>`: run only the named rule (its directory name);
+- `--rule=<id>`: run only the named rule (its directory name);
   repeatable. Works with `--json` and `--summary`.
 - `--diff[=<file>]`: scope to a diff ([Diff scope](#diff-scope)).
 - `--local`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
-- `--timeout <seconds>`: per-runtime-check wall-clock bound (default 10).
+- `--timeout=<seconds>`: per-runtime-check wall-clock bound (default 10).
 - `--preserve-logs` / `-l`: keep this run's directory under
   `.taskless/.run/` (the snapshot that ran, the engine configs, and
   `engine.log`, `sg.log`, `vale.log`, `runtime.log`) instead of removing it.
@@ -112,7 +112,7 @@ in CI (diff-only scan), or after rule create/improve to validate.
    `ruleId` as `verify` keys `rules[]`.
 
    **On a large repository, run `check --json --summary` first** to see
-   which rules fired, then `check --json --rule <id>` for one rule's
+   which rules fired, then `check --json --rule=<id>` for one rule's
    findings, since `results` can run to hundreds of kilobytes. Do not
    count `results` yourself, and do not read an absent `results` as
    clean: read `summary.total`.

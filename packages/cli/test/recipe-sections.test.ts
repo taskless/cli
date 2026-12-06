@@ -101,7 +101,7 @@ function bytes(text: string): number {
 }
 
 function fetch(name: string): string {
-  return `cli agent t --section ${name}`;
+  return `cli agent t --section=${name}`;
 }
 
 describe("sections", () => {
@@ -189,7 +189,7 @@ describe("sections", () => {
     );
     expect(outline).not.toContain("detail");
     expect(outline).toContain("- `quirks`\n");
-    expect(outline).toContain("`cli agent t --section <name>`");
+    expect(outline).toContain("`cli agent t --section=<name>`");
     // A link to a section left out becomes its command; one to a section
     // printed here stays a link.
     expect(outline).toContain("Read section `quirks` and");
@@ -293,10 +293,10 @@ describe("every cross-referenced section is reachable by name", () => {
   });
 
   it("names only sections that exist when it cites another topic's", async () => {
-    // `agent <topic> [flags] --section <name>`, as a recipe spells a fetch of
+    // `agent <topic> [flags] --section=<name>`, as a recipe spells a fetch of
     // a section of another topic, or as the outline spells one of its own.
     const citation =
-      /agent ([a-z][a-z-]*)((?: --[a-z]+(?:=[\w-]+)?)*) --section ([a-z\d-]+)/g;
+      /agent ([a-z][a-z-]*)((?: --[a-z]+(?:=[\w-]+)?)*) --section=([a-z\d-]+)/g;
     const dangling: string[] = [];
     let cited = 0;
     for (const { file, topic, options } of await recipeVariants()) {
@@ -387,6 +387,6 @@ describe("taskless agent --section", () => {
   it("still refuses a second positional, and points at --section", async () => {
     const result = await run(["create-sg-rule", "quirks"]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("--section <name>");
+    expect(result.stderr).toContain("--section=<name>");
   });
 });

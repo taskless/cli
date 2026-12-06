@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v19)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v20)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -188,14 +188,14 @@ of a file the rule targets:
 
 ```
 %(TASKLESS_CLI)s ast <file>
-%(TASKLESS_CLI)s ast <file> --range 40:60
+%(TASKLESS_CLI)s ast <file> --range=40:60
 ```
 
 It parses the file with the ast-grep this CLI ships, as the language
 its extension resolves to, which is the parser `check` uses for it.
 It prints named nodes only, so every kind it shows is one `kind:`
-accepts. `--range <line>` or `--range <from>:<to>` keeps the nodes on
-those lines and the ones enclosing them, `--lang <Language>` parses
+accepts. `--range=<line>` or `--range=<from>:<to>` keeps the nodes on
+those lines and the ones enclosing them, `--lang=<Language>` parses
 as another language, and `--json` gives the same tree as data. There
 is no need to locate an ast-grep binary yourself.
 

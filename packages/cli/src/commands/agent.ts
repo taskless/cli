@@ -165,7 +165,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
     },
     async run({ args, rawArgs }) {
       // Extract positional args from rawArgs, skipping flags and their values.
-      // --dir/-d/--tool/--section take a value; --json/--local/--anonymous/--full are
+      // --dir/--tool/--section take a value (as --flag=value); --json/--local/--anonymous/--full are
       // boolean and do not.
       const valueFlagSet = new Set(["--dir", "-d", "--tool", "--section"]);
       const positionals: string[] = [];
@@ -247,7 +247,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
           `\nRun \`${prefix} agent <topic>\` for the recipe (e.g. \`${prefix} agent create-sg-rule\`).`
         );
         console.log(
-          `A long recipe ends with the sections it serves on request; print one with \`${prefix} agent <topic> --section <name>\`.`
+          `A long recipe ends with the sections it serves on request; print one with \`${prefix} agent <topic> --section=<name>\`.`
         );
         return;
       }
@@ -264,7 +264,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
           `A topic is a single token. Run \`${getCliPrefix()} agent\` for the topic index.`
         );
         console.error(
-          `To print one section of a topic, pass it as \`--section <name>\`.`
+          `To print one section of a topic, pass it as \`--section=<name>\`.`
         );
         process.exitCode = 1;
         return;
@@ -276,7 +276,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
         telemetry.capture("cli_agent", { topic: positionals[0] });
         console.error("--section and --full cannot be combined.");
         console.error(
-          "Pass --section <name> for one section, or --full for the whole topic."
+          "Pass --section=<name> for one section, or --full for the whole topic."
         );
         process.exitCode = 1;
         return;

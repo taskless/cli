@@ -1,4 +1,4 @@
-# Topic: report     (CLI v%(CLI_VERSION)s / topic v11)
+# Topic: report     (CLI v%(CLI_VERSION)s / topic v12)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -73,7 +73,7 @@ later and deletes one on request.
 3. **Generate.** Run:
 
    ```
-   %(TASKLESS_CLI)s report --from .taskless/.tmp-report.json
+   %(TASKLESS_CLI)s report --from=.taskless/.tmp-report.json
    ```
 
    On failure it prints `Error (<code>): <message>`. Handle the code
@@ -110,7 +110,7 @@ later and deletes one on request.
 6. **Delete on request.** If the user asks to delete the report, run:
 
    ```
-   %(TASKLESS_CLI)s report --delete <record>
+   %(TASKLESS_CLI)s report --delete=<record>
    ```
 
    `<record>` is the file name the summary named, under
