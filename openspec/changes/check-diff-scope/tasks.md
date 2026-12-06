@@ -4,11 +4,11 @@
 
 ## 2. check --diff[=<file>]
 
-- [ ] 2.0 Teach the shared argv scanner (`util/argv.ts`) a class of optional-value flags that take a value only from `--flag=value` and never consume the next token; verify with unit tests that `--diff x` leaves `x` positional and `--diff=x` yields the value
-- [ ] 2.1 Add `--diff[=<file>]` to `check` (bare reads stdin, `=` form reads the file), read from raw argv through the scanner, and refuse: terminal stdin on the bare form, positional paths alongside either form, unreadable file, non-empty input with no file header; verify each refusal exits 1 with `INVALID_INPUT` in text and `--json`
-- [ ] 2.2 Feed parsed paths through `classifyPaths`, then drop paths under `.taskless/` or `.git/` at any depth using the same directory list the whole-project walk excludes, and name them in one notice; verify a test where a diff adding a rule and its `tests/fail` fixture exits 0 with the notice, and a positional path to the same directory still reports findings
-- [ ] 2.3 Empty input exits 0 with a "diff changed no files" notice and scans nothing; verify by test that no engine is spawned
-- [ ] 2.4 End-to-end test: a temp git repo with a file holding a pre-existing violation far from the edited line, `git diff` piped to the built CLI with `--diff`, asserting the old finding is reported and the exit code is 1
+- [x] 2.0 Teach the shared argv scanner (`util/argv.ts`) a class of optional-value flags that take a value only from `--flag=value` and never consume the next token; verify with unit tests that `--diff x` leaves `x` positional and `--diff=x` yields the value
+- [x] 2.1 Add `--diff[=<file>]` to `check` (bare reads stdin, `=` form reads the file), read from raw argv through the scanner, and refuse: terminal stdin on the bare form, positional paths alongside either form, unreadable file, non-empty input with no file header; verify each refusal exits 1 with `INVALID_INPUT` in text and `--json`
+- [x] 2.2 Feed parsed paths through `classifyPaths`, then drop paths under `.taskless/` or `.git/` at any depth using the same directory list the whole-project walk excludes, and name them in one notice; verify a test where a diff adding a rule and its `tests/fail` fixture exits 0 with the notice, and a positional path to the same directory still reports findings
+- [x] 2.3 Empty input exits 0 with a "diff changed no files" notice and scans nothing; verify by test that no engine is spawned
+- [x] 2.4 End-to-end test: a temp git repo with a file holding a pre-existing violation far from the edited line, `git diff` piped to the built CLI with `--diff`, asserting the old finding is reported and the exit code is 1
 
 ## 3. Recipes
 

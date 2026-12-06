@@ -6,7 +6,7 @@ import {
   relative,
   resolve,
 } from "node:path";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import { defineCommand } from "citty";
 
@@ -14,6 +14,7 @@ import { hasValeRules } from "../rules/dispatch";
 import { splitRawArguments } from "../util/argv";
 import { formatSummaryText, formatText } from "../util/format";
 import { listRuleIds, planEngineDispatch } from "../rules/engines";
+import { EXCLUDED_DIRECTORIES } from "../rules/scan";
 import { getTelemetry } from "../telemetry";
 import { outputSchema as checkOutputSchema } from "../schemas/check";
 import { makeErrorEnvelope, writeJsonError } from "../types/errors";
@@ -26,6 +27,7 @@ import { scanProject } from "../rules/scan-project";
 import { summarizeFindings } from "../rules/summarize-findings";
 import type { CheckResult } from "../types/check";
 import { isCiEnvironment } from "../util/interactive";
+import { parseDiffFiles } from "../util/unified-diff";
 import { markNotice } from "../util/notices";
 import {
   detectLauncherCommand,
@@ -161,7 +163,78 @@ function missingPathsNotice(missing: string[]): string {
  * value-taking flag, so it is named here rather than in the shared set.
  */
 function extractPositionalPaths(rawArguments: string[]): string[] {
-  return splitRawArguments(rawArguments, VALUE_FLAGS).positionals;
+  return splitRawArguments(rawArguments, VALUE_FLAGS, OPTIONAL_VALUE_FLAGS)
+    .positionals;
+}
+
+/**
+ * `check`'s flags whose value is optional, and so is read only from the
+ * `--flag=value` spelling: `--diff` reads stdin, `--diff=<file>` reads a file,
+ * and the token after a bare `--diff` stays a positional path.
+ */
+const OPTIONAL_VALUE_FLAGS = ["--diff"] as const;
+
+/** Where `check --diff` reads its diff from. */
+type DiffSource =
+  | { kind: "stdin" }
+  | { kind: "file"; path: string }
+  | { kind: "invalid"; message: string };
+
+/**
+ * The diff `check` was asked to read, or `undefined` when `--diff` was not
+ * given. Read through the same scanner as the positionals, so `--diff` after
+ * `--` is a path and a `--timeout --diff` value is a timeout.
+ */
+function extractDiffSource(rawArguments: string[]): DiffSource | undefined {
+  const { flags, values } = splitRawArguments(
+    rawArguments,
+    VALUE_FLAGS,
+    OPTIONAL_VALUE_FLAGS
+  );
+  const occurrences = flags.filter(
+    (flag) => flag === "--diff" || flag.startsWith("--diff=")
+  );
+  if (occurrences.length === 0) return undefined;
+  if (occurrences.length > 1) {
+    return { kind: "invalid", message: "`--diff` was given more than once." };
+  }
+  const value = values.find((entry) => entry.flag === "--diff")?.value;
+  if (value === undefined) return { kind: "stdin" };
+  if (value === "") {
+    return {
+      kind: "invalid",
+      message:
+        "`--diff=` names no file. Pipe the diff into `check --diff`, or pass `--diff=<file>`.",
+    };
+  }
+  return { kind: "file", path: value };
+}
+
+/** All of stdin, as UTF-8. */
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin as AsyncIterable<Buffer | string>) {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Whether `path` lies under a directory a diff-scoped check never checks. */
+function isExcludedFromDiff(path: string): boolean {
+  const segments = path.split(/[/\\]/);
+  return segments.some((segment) =>
+    (EXCLUDED_DIRECTORIES as readonly string[]).includes(segment)
+  );
+}
+
+/**
+ * The notice for diff paths left out because they lie under `.taskless/` or
+ * `.git/`. Named, so a diff that only touched rules reads as "the rules were
+ * not checked here" rather than as a clean check of them.
+ */
+function excludedPathsNotice(excluded: string[]): string {
+  const noun = excluded.length === 1 ? "path" : "paths";
+  return `Not checked: ${excluded.length} changed ${noun} under .taskless/ or .git/, which \`check --diff\` never checks: ${excluded.join(", ")}`;
 }
 
 /**
@@ -262,6 +335,12 @@ export const checkCommand = defineCommand({
       type: "string",
       description: "Run only the named rule; repeatable (--rule a --rule b)",
     },
+    diff: {
+      type: "boolean",
+      description:
+        "Check the files a unified diff changes, whole: reads stdin, or --diff=<file>",
+      default: false,
+    },
     summary: {
       type: "boolean",
       description:
@@ -336,9 +415,89 @@ export const checkCommand = defineCommand({
           ruleCount: number;
         }
       | undefined;
+    /** Refuse the command line: nothing is scanned, exit 1. */
+    const refuse = (message: string) => {
+      if (args.json) {
+        writeJsonError("INVALID_INPUT", message);
+      } else {
+        console.error(`Error: ${message}`);
+      }
+      process.exitCode = 1;
+    };
+
     try {
-      const positionalPaths = extractPositionalPaths(rawArgs);
-      const hadExplicitPaths = positionalPaths.length > 0;
+      const namedPaths = extractPositionalPaths(rawArgs);
+      const diffSource = extractDiffSource(rawArgs);
+
+      // Paths from a diff, and the notices that say what the diff named but
+      // this run will not check. `undefined` when no diff was given.
+      let diffScope: { paths: string[]; notices: string[] } | undefined;
+      if (diffSource !== undefined) {
+        if (diffSource.kind === "invalid") {
+          refuse(diffSource.message);
+          return;
+        }
+        // Two sources for one list would check what only one of them said.
+        if (namedPaths.length > 0) {
+          refuse(
+            `\`--diff\` cannot be combined with paths (${namedPaths.join(", ")}). A diff's file is passed as \`--diff=<file>\`, with \`=\`.`
+          );
+          return;
+        }
+        if (diffSource.kind === "stdin" && process.stdin.isTTY === true) {
+          refuse(
+            "`--diff` reads a diff from stdin, and stdin is a terminal. Pipe one in (`git diff --staged | taskless check --diff`), or pass `--diff=<file>`."
+          );
+          return;
+        }
+        let text: string;
+        try {
+          text =
+            diffSource.kind === "stdin"
+              ? await readStdin()
+              : await readFile(resolve(diffSource.path), "utf8");
+        } catch (error) {
+          refuse(
+            `Could not read the diff from ${diffSource.kind === "stdin" ? "stdin" : diffSource.path}: ${error instanceof Error ? error.message : String(error)}`
+          );
+          return;
+        }
+        if (text.trim() === "") {
+          diffScope = {
+            paths: [],
+            notices: ["The diff changes no files; nothing was checked."],
+          };
+        } else {
+          const parsed = parseDiffFiles(text);
+          // Text with no file header is not "no changes": it is output this
+          // command cannot read (an external diff tool, colored output), and
+          // reporting it clean would be a green run that checked nothing.
+          if (!parsed.recognized) {
+            refuse(
+              "The input is not a unified diff: it has no `diff --git`, `---` or `+++` file headers. Produce it with `git diff --no-ext-diff --no-color`."
+            );
+            return;
+          }
+          const excluded = parsed.paths.filter((path) =>
+            isExcludedFromDiff(path)
+          );
+          diffScope = {
+            paths: parsed.paths.filter((path) => !isExcludedFromDiff(path)),
+            notices: excluded.length > 0 ? [excludedPathsNotice(excluded)] : [],
+          };
+          if (parsed.paths.length === 0) {
+            diffScope.notices.push(
+              "The diff only deletes files; nothing was checked."
+            );
+          }
+        }
+      }
+
+      const positionalPaths = diffScope?.paths ?? namedPaths;
+      // A diff is an explicit scope even when it leaves nothing to check:
+      // falling back to a whole-project scan would check what nobody asked.
+      const hadExplicitPaths =
+        diffScope !== undefined || positionalPaths.length > 0;
       const {
         kept: existingPaths,
         missing,
@@ -359,8 +518,10 @@ export const checkCommand = defineCommand({
         return;
       }
 
-      const pathNotices =
-        missing.length > 0 ? [missingPathsNotice(missing)] : [];
+      const pathNotices = [
+        ...(diffScope?.notices ?? []),
+        ...(missing.length > 0 ? [missingPathsNotice(missing)] : []),
+      ];
 
       // If the user passed paths but none exist (e.g. all-deleted diff),
       // exit cleanly with empty results rather than falling back to a full

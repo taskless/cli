@@ -55,10 +55,18 @@ export interface FlagValue {
  * Split raw argv into positionals and flags, skipping flag values and honoring
  * `--`. `valueFlags` names flags beyond `-d`/`--dir` that consume the next
  * token (e.g. `check`'s `--timeout`).
+ *
+ * `optionalValueFlags` names flags whose value is optional and therefore comes
+ * only from the `--flag=value` spelling, the way git spells them
+ * (`--color[=<when>]`). Such a flag never consumes the next token: in
+ * `check --diff src/a.ts`, `src/a.ts` is a positional, because reading it as
+ * the flag's value would make the same tokens mean two different things
+ * depending on what the caller intended.
  */
 export function splitRawArguments(
   rawArguments: string[],
-  valueFlags: readonly string[] = []
+  valueFlags: readonly string[] = [],
+  optionalValueFlags: readonly string[] = []
 ): SplitArguments {
   const consumesValue =
     valueFlags.length > 0 ? new Set([...DIR_FLAGS, ...valueFlags]) : DIR_FLAGS;
@@ -79,7 +87,7 @@ export function splitRawArguments(
       const equals = argument.indexOf("=");
       if (equals > 0) {
         const flag = argument.slice(0, equals);
-        if (consumesValue.has(flag))
+        if (consumesValue.has(flag) || optionalValueFlags.includes(flag))
           values.push({ flag, value: argument.slice(equals + 1) });
         continue;
       }
