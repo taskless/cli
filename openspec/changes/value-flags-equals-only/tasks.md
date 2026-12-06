@@ -11,4 +11,4 @@
 
 ## 3. Release
 
-- [ ] 3.1 Grow the stack's changeset to `minor`, stating what callers must change; run `pnpm typecheck`, `pnpm lint` and the full suite, all passing
+- [x] 3.1 Grow the stack's changeset to `minor`, stating what callers must change; run `pnpm typecheck`, `pnpm lint` and the full suite, all passing
