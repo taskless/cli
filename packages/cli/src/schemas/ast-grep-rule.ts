@@ -145,6 +145,18 @@ function compileJsonSchema(schema: z.ZodType): JsonObject {
 }
 
 /**
+ * ast-grep's rule JSON Schema with none of the Taskless constraints, compiled
+ * from the same zod schema. For a consumer whose schema tooling cannot take
+ * `if`/`then`; pair it with {@link findRegexWithoutKind} to keep the
+ * constraint the schema no longer states.
+ *
+ * Compiled once: this module loads with every CLI command, and
+ * {@link astGrepRuleJsonSchema} is derived from this object rather than from
+ * a second compile (`withTasklessConstraints` clones before it edits).
+ */
+export const upstreamAstGrepRuleJsonSchema = compileJsonSchema(astGrepRule);
+
+/**
  * ast-grep's rule JSON Schema, plus the Taskless regex/kind pairing.
  *
  * This is the schema to hand anything schema-aware: an editor, or an agent
@@ -152,16 +164,8 @@ function compileJsonSchema(schema: z.ZodType): JsonObject {
  * a kind at exactly the paths `validate` refuses.
  */
 export const astGrepRuleJsonSchema = withTasklessConstraints(
-  compileJsonSchema(astGrepRule)
+  upstreamAstGrepRuleJsonSchema
 );
-
-/**
- * ast-grep's rule JSON Schema with none of the Taskless constraints, compiled
- * from the same zod schema. For a consumer whose schema tooling cannot take
- * `if`/`then`; pair it with {@link findRegexWithoutKind} to keep the
- * constraint the schema no longer states.
- */
-export const upstreamAstGrepRuleJsonSchema = compileJsonSchema(astGrepRule);
 
 /**
  * Whether a rule object fixes the kind of the node it matches, by the

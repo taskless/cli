@@ -77,7 +77,18 @@ export async function formatSourceArtifact(
   source: string
 ): Promise<string> {
   const options = await resolveConfig(path);
-  return format(source, { ...options, filepath: path });
+  // Prettier is not idempotent on long method chains: formatting the
+  // generator's raw output once breaks some chains differently than
+  // formatting the result again does, and lint-staged formats the committed
+  // file again. So format until the text stops changing, which is the form
+  // lint-staged leaves on disk.
+  let current = source;
+  for (let pass = 0; pass < 5; pass += 1) {
+    const next = await format(current, { ...options, filepath: path });
+    if (next === current) return next;
+    current = next;
+  }
+  throw new Error(`${path}: prettier output did not settle after 5 passes`);
 }
 
 /** Write a generated source file in its committed form. */
