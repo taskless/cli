@@ -1,5 +1,6 @@
 // Declaration emit for the public subpath exports — `@taskless/cli/prompts`,
-// `@taskless/cli/layout`, and `@taskless/cli/node/runtimes` — and nothing else.
+// `@taskless/cli/layout`, `@taskless/cli/schemas`,
+// `@taskless/cli/ast-grep-rule-schema`, and `@taskless/cli/node/runtimes` — and nothing else.
 //
 // Vite's lib build emits JavaScript and no types, so `tsc` supplies the `.d.ts`
 // for the entries that are public importable API. The include list is
@@ -37,6 +38,7 @@
     "src/prompts/index.ts",
     "src/layout/index.ts",
     "src/schemas/index.ts",
+    "src/ast-grep-rule-schema/index.ts",
     "src/node/runtimes/index.ts"
   ]
 }

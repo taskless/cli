@@ -42,6 +42,10 @@
       "types": "./dist/schemas/index.d.ts",
       "import": "./dist/schemas.js"
     },
+    "./ast-grep-rule-schema": {
+      "types": "./dist/ast-grep-rule-schema/index.d.ts",
+      "import": "./dist/ast-grep-rule-schema.js"
+    },
     "./node/runtimes": {
       "types": "./dist/node/runtimes/index.d.ts",
       "import": "./dist/node/runtimes.js"
