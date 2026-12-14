@@ -181,6 +181,29 @@ describe("prompt slots", () => {
     expect(text).toContain("go to step 8");
   });
 
+  it("removes a section's heading with its whole body", () => {
+    for (const topic of TOPICS) {
+      if (!SLOTS[topic]?.includes("preconditions")) continue;
+      const text = getPrompt(topic, {
+        header: false,
+        slots: { preconditions: "" },
+      });
+      expect(text, topic).not.toContain("## Preconditions");
+      expect(text, topic).not.toMatch(/\n\n\n/);
+      expect(text, topic).toMatch(/\n\n## Steps\n/);
+    }
+  });
+
+  it("keeps a section's heading when its body is replaced", () => {
+    const text = getPrompt("route", {
+      header: false,
+      slots: { preconditions: "- The request carries the evidence." },
+    });
+    expect(text).toContain(
+      "## Preconditions\n- The request carries the evidence.\n\n## Steps"
+    );
+  });
+
   it("indents a slot inside an indented block to the block", () => {
     const text = getPrompt("create-vale-rule", {
       header: false,

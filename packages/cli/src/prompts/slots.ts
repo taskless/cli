@@ -208,11 +208,28 @@ export function applySlots(
       const shape = shapeOf(body, indent);
       const replacement =
         typeof content === "function" ? content(unshape(body, shape)) : content;
-      if (replacement.trim() !== "")
+      if (replacement.trim() === "") {
+        let next = close + 1;
+        while (next < lines.length && lines[next]?.trim() === "") next += 1;
+        const nextLine = lines[next];
+        if (
+          output.at(-1)?.startsWith("## ") === true &&
+          (nextLine === undefined || nextLine.startsWith("## "))
+        ) {
+          // The passage was a section's whole body. A heading with nothing
+          // under it is not a section, so it goes too, along with the blank
+          // lines that followed the passage; the blank line before the
+          // heading now separates the sections either side.
+          output.pop();
+          cursor = next;
+          continue;
+        }
+        if (output.at(-1) === "" && lines[close + 1] === "") {
+          // A removed passage between two blank lines would leave both; keep one.
+          output.pop();
+        }
+      } else {
         output.push(...reshape(replacement, shape));
-      else if (output.at(-1) === "" && lines[close + 1] === "") {
-        // A removed passage between two blank lines would leave both; keep one.
-        output.pop();
       }
     }
     cursor = close + 1;
