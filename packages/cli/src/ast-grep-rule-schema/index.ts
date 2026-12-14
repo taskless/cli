@@ -1,39 +1,49 @@
 /**
  * Public entry for `@taskless/cli/ast-grep-rule-schema`.
  *
- * The ast-grep rule JSON Schema this CLI validates rules against, as data. A
- * host that generates ast-grep rules (the Taskless cloud generator hands this
- * schema to a model as its tool input schema) reads the schema `validate`
- * applies, rather than a copy fetched from some other ast-grep release.
+ * The ast-grep rule schema this CLI validates rules against. A host that
+ * generates ast-grep rules (the Taskless cloud generator hands it to a model
+ * as its tool input schema) works from the schema `validate` applies, rather
+ * than a copy fetched from some other ast-grep release.
  *
- * Two forms, because not every consumer can take the second keyword pair:
+ * ## One source: zod
  *
- * - {@link astGrepRuleJsonSchema}: upstream's schema with the Taskless
- *   constraints folded in. Today that is `sg-regex-needs-kind`, stated as
- *   `if: { required: [regex] }, then: { $ref: "#/$defs/TasklessPinsKind" }`
- *   on `$defs.SerializableRule` and `$defs.Relation`. This is what `taskless
- *   validate` and `verify` enforce, and what an editor should be given.
- * - {@link upstreamAstGrepRuleJsonSchema}: the vendored upstream schema,
- *   verbatim. For tooling that cannot read `if`/`then` (JSON-Schema-to-Zod
- *   converters, strict tool-input schemas). The constraint it drops is still
- *   checkable with {@link findRegexWithoutKind}, the same function `validate`
- *   uses, so a host need not re-implement it.
+ * The rule shape is a zod schema generated from ast-grep's own `rule.json`
+ * (`src/generated/ast-grep-rule-zod.ts`, regenerated with every ast-grep
+ * upgrade). Every other form here is derived from it:
  *
- * {@link withTasklessConstraints} is the function that turns the second into
- * the first, for a host that has transformed the upstream schema first.
+ * - {@link upstreamAstGrepRuleSchema}: that zod schema, ast-grep's shape
+ *   alone. Its inferred type is {@link AstGrepRule}.
+ * - {@link astGrepRuleSchema}: the same plus the Taskless constraints, as
+ *   `validate` parses with it. Today that is `sg-regex-needs-kind`.
+ * - {@link upstreamAstGrepRuleJsonSchema}: the first, compiled with
+ *   `z.toJSONSchema`. It keeps ast-grep's definition names
+ *   (`$defs.SerializableRule`, `$defs.Relation`, …) and carries no
+ *   `if`/`then`, for tooling that cannot read them (JSON-Schema-to-Zod
+ *   converters, strict tool-input schemas).
+ * - {@link astGrepRuleJsonSchema}: the same with the constraints written in
+ *   as `if: { required: [regex] }, then: { $ref: "#/$defs/TasklessPinsKind" }`
+ *   on `$defs.SerializableRule` and `$defs.Relation`. What an editor, or a
+ *   model, should be given.
  *
- * Both schemas are from ast-grep {@link AST_GREP_VERSION}, the release this
- * CLI pins and runs. `$comment` on each names the source URL as well.
+ * A host using the upstream forms keeps the dropped constraint with
+ * {@link findRegexWithoutKind}, the function `validate` uses for it.
+ * {@link withTasklessConstraints} turns the upstream JSON Schema into the
+ * constrained one.
  *
- * The schema objects are deeply frozen: they are the very objects the CLI
- * validates with, and a tool that rewrites a schema in place (adding
+ * Both schemas come from ast-grep {@link AST_GREP_VERSION}, the release this
+ * CLI pins and runs.
+ *
+ * The JSON Schema objects are deeply frozen, because they are the objects the
+ * CLI itself uses. A tool that rewrites a schema in place (adding
  * `additionalProperties: false` for a strict tool schema, say) must work on a
- * `structuredClone` rather than change what every other import sees.
+ * `structuredClone`.
  *
  * Nothing here reaches the filesystem, a process, the network or the command
  * tree, so a Worker can import it; the build fails rather than emitting an
- * entry whose graph reaches a host capability. Unlike `@taskless/cli/schemas`
- * it bundles no zod either: it is JSON and the one walker above.
+ * entry whose graph reaches a host capability. It bundles its own zod, as
+ * `@taskless/cli/schemas` does, so a parse means the same thing wherever it
+ * runs.
  */
 
 // The `.js` extensions are deliberate, for the reason they are on the prompts
@@ -43,16 +53,25 @@
 import {
   astGrepRuleJsonSchema as constrained,
   upstreamAstGrepRuleJsonSchema as upstream,
-} from "../schemas/ast-grep-rule-json.js";
+} from "../schemas/ast-grep-rule.js";
 
 export {
+  astGrepRuleSchema,
   findRegexWithoutKind,
   REGEX_NEEDS_KIND,
   REGEX_NEEDS_KIND_HINT,
   withTasklessConstraints,
   type JsonObject,
   type RegexWithoutKind,
-} from "../schemas/ast-grep-rule-json.js";
+} from "../schemas/ast-grep-rule.js";
+
+export {
+  /** ast-grep's rule shape as zod, without the Taskless constraints. */
+  astGrepRule as upstreamAstGrepRuleSchema,
+  type AstGrepRule,
+  type Relation,
+  type SerializableRule,
+} from "../generated/ast-grep-rule-zod.js";
 
 export {
   /**
@@ -79,8 +98,8 @@ export const astGrepRuleJsonSchema: Readonly<Record<string, unknown>> =
   deepFreeze(constrained);
 
 /**
- * ast-grep's rule JSON Schema verbatim, without the Taskless constraints.
- * Check the dropped `sg-regex-needs-kind` with {@link findRegexWithoutKind}.
+ * ast-grep's rule JSON Schema without the Taskless constraints. Check the
+ * dropped `sg-regex-needs-kind` with {@link findRegexWithoutKind}.
  */
 export const upstreamAstGrepRuleJsonSchema: Readonly<Record<string, unknown>> =
   deepFreeze(upstream);

@@ -4,9 +4,11 @@ import { pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import upstreamSchema from "../src/generated/ast-grep-rule-schema.json";
 import { AST_GREP_VERSION } from "../src/rules/capabilities";
-import { astGrepRuleJsonSchema } from "../src/schemas/ast-grep-rule";
+import {
+  astGrepRuleJsonSchema,
+  upstreamAstGrepRuleJsonSchema,
+} from "../src/schemas/ast-grep-rule";
 import { builtDirectory } from "./support/built-cli";
 
 const distributionDirectory = builtDirectory();
@@ -31,8 +33,10 @@ const PUBLIC_EXPORTS = [
   "REGEX_NEEDS_KIND",
   "REGEX_NEEDS_KIND_HINT",
   "astGrepRuleJsonSchema",
+  "astGrepRuleSchema",
   "findRegexWithoutKind",
   "upstreamAstGrepRuleJsonSchema",
+  "upstreamAstGrepRuleSchema",
   "withTasklessConstraints",
 ] as const;
 
@@ -61,9 +65,11 @@ describe("the published ast-grep rule schema entry", () => {
     }
   });
 
-  it("publishes the upstream schema verbatim, without if/then", async () => {
+  it("publishes the upstream schema compiled from zod, without if/then", async () => {
     const built = await importBuilt();
-    expect(built.upstreamAstGrepRuleJsonSchema).toEqual(upstreamSchema);
+    expect(built.upstreamAstGrepRuleJsonSchema).toEqual(
+      upstreamAstGrepRuleJsonSchema
+    );
     expect(JSON.stringify(built.upstreamAstGrepRuleJsonSchema)).not.toMatch(
       /"(if|then)":|TasklessPinsKind/
     );
@@ -106,6 +112,27 @@ describe("the published ast-grep rule schema entry", () => {
     expect(copy.additionalProperties).toBe(false);
   });
 
+  it("publishes the zod schemas the JSON Schemas are compiled from", async () => {
+    const built = await importBuilt();
+    type Parser = { safeParse: (value: unknown) => { success: boolean } };
+    const upstream = built.upstreamAstGrepRuleSchema as Parser;
+    const constrained = built.astGrepRuleSchema as Parser;
+    const unanchored = {
+      id: "x",
+      language: "TypeScript",
+      rule: { regex: "^foo" },
+    };
+    // ast-grep accepts a bare regex; Taskless does not.
+    expect(upstream.safeParse(unanchored).success).toBe(true);
+    expect(constrained.safeParse(unanchored).success).toBe(false);
+    expect(
+      constrained.safeParse({
+        ...unanchored,
+        rule: { kind: "string", regex: "^foo" },
+      }).success
+    ).toBe(true);
+  });
+
   it("reports a regex without a kind where validate does", async () => {
     const built = await importBuilt();
     const find = built.findRegexWithoutKind as (
@@ -131,6 +158,7 @@ describe("the published ast-grep rule schema entry", () => {
     );
     expect(types).toContain("upstreamAstGrepRuleJsonSchema");
     expect(types).toContain("findRegexWithoutKind");
+    expect(types).toContain("AstGrepRule");
   });
 
   it("is a library module, not an executable script", async () => {

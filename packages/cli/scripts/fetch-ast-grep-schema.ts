@@ -1,6 +1,11 @@
 import { readFileSync, existsSync } from "node:fs";
 
-import { packageFile, writeJsonArtifact } from "./artifacts";
+import { generateAstGrepZodModule } from "./ast-grep-zod-codegen";
+import {
+  packageFile,
+  writeJsonArtifact,
+  writeSourceArtifact,
+} from "./artifacts";
 
 const CLI_PACKAGE_JSON = packageFile("package.json");
 const OUTPUT_PATH = packageFile(
@@ -8,6 +13,10 @@ const OUTPUT_PATH = packageFile(
   "generated",
   "ast-grep-rule-schema.json"
 );
+// The zod module generated from it: the authority for the rule shape. The
+// JSON above is upstream's file verbatim, kept as this generator's input and
+// as what the fidelity test compares the compiled schema against.
+const ZOD_OUTPUT_PATH = packageFile("src", "generated", "ast-grep-rule-zod.ts");
 
 // Read @ast-grep/cli version from package.json. It is a devDependency: the
 // shipped CLI depends only on the per-platform binary packages, and this
@@ -61,3 +70,9 @@ schema["$comment"] =
 
 await writeJsonArtifact(OUTPUT_PATH, schema);
 console.log(`  Written to: ${OUTPUT_PATH}`);
+
+await writeSourceArtifact(
+  ZOD_OUTPUT_PATH,
+  generateAstGrepZodModule(schema, schema["$comment"] as string)
+);
+console.log(`  Written to: ${ZOD_OUTPUT_PATH}`);

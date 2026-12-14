@@ -43,7 +43,8 @@
 # hand and test/engine-version-consistency.test.ts holds it to the pins
 # (deliberately — read that test's docblock before deriving the constant from
 # package.json), and src/generated/ast-grep-rule-schema.json is fetched from
-# upstream by tag. A commit that moved only the pins failed Validate BY
+# upstream by tag, with src/generated/ast-grep-rule-zod.ts generated from it
+# (the zod schema the CLI validates with and compiles its JSON Schema from). A commit that moved only the pins failed Validate BY
 # CONSTRUCTION; vale-upgrade.yml measured it on #368/#372, and this workflow
 # had the same shape. So `--write` moves the constant with the pins, the rule
 # schema is refetched for the new tag, and the consistency check runs here,
@@ -237,7 +238,8 @@ jobs:
           enumerate and refuses if the count does not match, so it cannot add a
           dependency or reformat the file. It also moves \`AST_GREP_VERSION\` in
           \`capabilities.ts\` and refetches \`src/generated/ast-grep-rule-schema.json\`
-          for the ${SG_VERSION} tag, and the workflow ran
+          for the ${SG_VERSION} tag, regenerating the zod schema
+          \`src/generated/ast-grep-rule-zod.ts\` from it, and the workflow ran
           \`engine-version-consistency\` against the result before pushing. What
           this does **not** carry is judgment: if \`ast-grep-vendor-contract\`
           is red on this pull request, ast-grep ${SG_VERSION} added a language
@@ -268,7 +270,8 @@ jobs:
             --body-file "$body" \
             -- packages/cli/package.json pnpm-lock.yaml "$changeset" \
                packages/cli/src/rules/capabilities.ts \
-               packages/cli/src/generated/ast-grep-rule-schema.json
+               packages/cli/src/generated/ast-grep-rule-schema.json \
+               packages/cli/src/generated/ast-grep-rule-zod.ts
 
           # Label the PR as a bot's, so pending upgrades show at a glance and
           # nobody mistakes it for a person's work. On every run rather than
