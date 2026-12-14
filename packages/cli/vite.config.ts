@@ -156,6 +156,7 @@ const PROMPTS_ENTRY = "prompts";
 const LAYOUT_ENTRY = "layout";
 const NODE_RUNTIMES_ENTRY = "node/runtimes";
 const SCHEMAS_ENTRY = "schemas";
+const AST_GREP_RULE_SCHEMA_ENTRY = "ast-grep-rule-schema";
 
 /** Every entry this build emits, and the module each one is rooted at. */
 const ENTRY_SOURCES: Record<string, string> = {
@@ -164,6 +165,10 @@ const ENTRY_SOURCES: Record<string, string> = {
   [PROMPTS_ENTRY]: resolve(import.meta.dirname, "src/prompts/index.ts"),
   [LAYOUT_ENTRY]: resolve(import.meta.dirname, "src/layout/index.ts"),
   [SCHEMAS_ENTRY]: resolve(import.meta.dirname, "src/schemas/index.ts"),
+  [AST_GREP_RULE_SCHEMA_ENTRY]: resolve(
+    import.meta.dirname,
+    "src/ast-grep-rule-schema/index.ts"
+  ),
   [NODE_RUNTIMES_ENTRY]: resolve(
     import.meta.dirname,
     "src/node/runtimes/index.ts"
@@ -180,7 +185,12 @@ const ENTRY_SOURCES: Record<string, string> = {
  * {@link assertExportsClassified} closes that: absence is now only meaningful
  * when the entry appears in {@link HOST_BOUND_ENTRIES} instead.
  */
-const LIBRARY_ENTRIES = [PROMPTS_ENTRY, LAYOUT_ENTRY, SCHEMAS_ENTRY];
+const LIBRARY_ENTRIES = [
+  PROMPTS_ENTRY,
+  LAYOUT_ENTRY,
+  SCHEMAS_ENTRY,
+  AST_GREP_RULE_SCHEMA_ENTRY,
+];
 
 /**
  * Library entries that require Node, declared rather than merely unlisted.
