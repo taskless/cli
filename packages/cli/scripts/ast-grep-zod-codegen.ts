@@ -61,6 +61,19 @@ function literal(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/**
+ * The node, once every keyword in it is one this generator handles. Called on
+ * every path into a node (its zod expression, its type, a definition's
+ * declaration), so no path can generate past a keyword it would drop.
+ */
+function checked(node: unknown): Json {
+  if (!isObject(node)) throw new Error(`unsupported schema ${literal(node)}`);
+  for (const name of Object.keys(node)) {
+    if (!HANDLED.has(name)) throw new Error(`unsupported keyword "${name}"`);
+  }
+  return node;
+}
+
 /** A property key as an object-literal key. */
 function key(name: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(name) ? name : literal(name);
@@ -138,11 +151,8 @@ class Generator {
   /** The zod expression for one schema node, annotations included. */
   expression(node: unknown, extra: Json = {}): string {
     if (node === true) return "z.unknown()";
-    if (!isObject(node)) throw new Error(`unsupported schema ${literal(node)}`);
-    for (const name of Object.keys(node)) {
-      if (!HANDLED.has(name)) throw new Error(`unsupported keyword "${name}"`);
-    }
-    return this.base(node) + this.register(node, extra);
+    const schema = checked(node);
+    return this.base(schema) + this.register(schema, extra);
   }
 
   private base(node: Json): string {
@@ -248,9 +258,9 @@ class Generator {
    * schemas on its own. The annotation is also a check: `tsc` refuses a
    * schema whose output does not match its type, so the two cannot disagree.
    */
-  typeOf(node: unknown): string {
-    if (node === true) return "unknown";
-    if (!isObject(node)) throw new Error(`unsupported schema ${literal(node)}`);
+  typeOf(value: unknown): string {
+    if (value === true) return "unknown";
+    const node = checked(value);
     if (typeof node.$ref === "string") {
       return node.$ref.slice(DEFINITION_PREFIX.length);
     }
@@ -322,6 +332,7 @@ class Generator {
     node: unknown
   ): { source: string; direct: Set<string>; meta: string } {
     if (!isObject(node)) throw new Error(`$defs.${name} is not a schema`);
+    checked(node);
     this.direct = new Set();
     // The definition's own id and annotations are registered in a statement
     // of their own, after every declaration. Chaining `.register()` onto an
