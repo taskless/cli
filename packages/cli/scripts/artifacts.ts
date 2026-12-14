@@ -66,3 +66,24 @@ export async function writeJsonArtifact(
   });
   writeFileSync(path, formatted, "utf8");
 }
+
+/**
+ * The committed form of a generated source file: formatted the way prettier
+ * would format it, so lint-staged never rewrites a regenerated file and the
+ * freshness test compares like with like.
+ */
+export async function formatSourceArtifact(
+  path: string,
+  source: string
+): Promise<string> {
+  const options = await resolveConfig(path);
+  return format(source, { ...options, filepath: path });
+}
+
+/** Write a generated source file in its committed form. */
+export async function writeSourceArtifact(
+  path: string,
+  source: string
+): Promise<void> {
+  writeFileSync(path, await formatSourceArtifact(path, source), "utf8");
+}

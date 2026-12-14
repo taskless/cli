@@ -1,11 +1,19 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
+import { formatSourceArtifact } from "../scripts/artifacts";
+import { generateAstGrepZodModule } from "../scripts/ast-grep-zod-codegen";
 import upstreamSchema from "../src/generated/ast-grep-rule-schema.json";
+import { astGrepRule } from "../src/generated/ast-grep-rule-zod";
 import {
   astGrepRuleJsonSchema,
   astGrepRuleSchema,
   findRegexWithoutKind,
+  upstreamAstGrepRuleJsonSchema,
 } from "../src/schemas/ast-grep-rule";
 
 /**
@@ -310,6 +318,103 @@ describe("astGrepRuleJsonSchema", () => {
       delete stripped.$defs[name]?.if;
       delete stripped.$defs[name]?.then;
     }
-    expect(stripped).toEqual(upstreamSchema);
+    expect(stripped).toEqual(upstreamAstGrepRuleJsonSchema);
+  });
+});
+
+type Node = Record<string, unknown>;
+
+/** Annotations zod writes beside a nullable union rather than inside it. */
+const OUTER = new Set(["description", "default", "example", "format", "title"]);
+const SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Rewrite a JSON Schema into one spelling of what it says, so upstream's file
+ * and the schema compiled from zod can be compared for meaning:
+ *
+ * - `type: [T, "null"]` becomes `anyOf: [{ type: T, … }, { type: "null" }]`,
+ *   zod's spelling, with annotations kept outside the union as zod keeps them;
+ * - `propertyNames: { type: "string" }`, `additionalProperties: true` and
+ *   `properties: {}` go, since every object key is a string and both admit
+ *   unknown keys already;
+ * - the safe-integer bounds `z.int()` adds go, since no rule file reaches
+ *   them.
+ */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => canonical(item));
+  if (typeof value !== "object" || value === null) return value;
+  const node: Node = {};
+  for (const [key, child] of Object.entries(value as Node)) {
+    node[key] = canonical(child);
+  }
+  if (Array.isArray(node.type) && node.type.includes("null")) {
+    const type = (node.type as string[]).find((t) => t !== "null");
+    const outer: Node = {};
+    const inner: Node = { type };
+    for (const [key, child] of Object.entries(node)) {
+      if (key === "type") continue;
+      (OUTER.has(key) ? outer : inner)[key] = child;
+    }
+    return { ...outer, anyOf: [inner, { type: "null" }] };
+  }
+  if (
+    typeof node.propertyNames === "object" &&
+    (node.propertyNames as Node).type === "string"
+  ) {
+    delete node.propertyNames;
+  }
+  if (node.additionalProperties === true) delete node.additionalProperties;
+  if (
+    typeof node.properties === "object" &&
+    Object.keys(node.properties as Node).length === 0
+  ) {
+    delete node.properties;
+  }
+  if (node.maximum === SAFE_INTEGER) delete node.maximum;
+  if (node.minimum === -SAFE_INTEGER) delete node.minimum;
+  return node;
+}
+
+describe("the generated zod schema", () => {
+  const packageRoot = resolve(import.meta.dirname, "..");
+
+  it("is what the generator makes of the vendored upstream schema", async () => {
+    // The zod module is committed, and generated from the JSON beside it.
+    // Regenerate with `pnpm --filter @taskless/cli generate:ast-grep-zod`.
+    const path = join(packageRoot, "src/generated/ast-grep-rule-zod.ts");
+    const expected = await formatSourceArtifact(
+      path,
+      generateAstGrepZodModule(upstreamSchema, upstreamSchema.$comment)
+    );
+    expect(readFileSync(path, "utf8")).toBe(expected);
+  });
+
+  it("compiles to a JSON Schema that says what upstream's says", () => {
+    // Same definitions under the same names, same properties, same
+    // constraints and annotations; only spelling differs (see `canonical`).
+    expect(Object.keys(upstreamAstGrepRuleJsonSchema.$defs as Node)).toEqual(
+      Object.keys(upstreamSchema.$defs)
+    );
+    expect(canonical(upstreamAstGrepRuleJsonSchema)).toEqual(
+      canonical(upstreamSchema)
+    );
+  });
+
+  it("parses every rule in this repository as upstream's schema does", () => {
+    const fromUpstream = z
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+      .fromJSONSchema(upstreamSchema as any);
+    const rules = join(packageRoot, "../../.taskless/rules/sg");
+    const ids = readdirSync(rules);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) {
+      const rule: unknown = parseYaml(
+        readFileSync(join(rules, id, `${id}.yml`), "utf8")
+      );
+      expect(astGrepRule.safeParse(rule).success, id).toBe(
+        fromUpstream.safeParse(rule).success
+      );
+      expect(astGrepRule.safeParse(rule).success, id).toBe(true);
+    }
   });
 });
