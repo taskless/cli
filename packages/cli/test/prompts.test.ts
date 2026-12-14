@@ -895,8 +895,14 @@ describe("prompts entry carries no CLI runtime", () => {
     "../detect/custom-rule-threshold",
     "./recipes.js",
     // The table-of-contents helpers the `agent` command serves a long topic
-    // with. String work only, and it imports nothing.
+    // with. String work only, and it imports only `./slots`.
     "./sections",
+    // The host extension points. String work only, and it imports nothing.
+    // Both are also named with `.js` by `index.ts`, which re-exports their
+    // types for the published declarations.
+    "./slots",
+    "./sections.js",
+    "./slots.js",
   ]);
 
   it("imports nothing outside the allowlist at source level", async () => {

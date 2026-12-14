@@ -1,6 +1,8 @@
 # Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v25)
 
+<!-- slot: command-rule -->
 %(ONE_COMMAND_PER_CALL)s
+<!-- /slot -->
 
 ## You are here
 This is `create-vale-rule`. It helps you write a Vale rule: a check over
@@ -13,9 +15,11 @@ Produce a Vale rule that fires on the prose it should flag and stays
 quiet on the prose it should not, scoped to the files it is about.
 
 ## Preconditions
+<!-- slot: preconditions -->
 - `.taskless/` directory exists.
 - The agent can read/write files and run shell commands.
 - No auth required.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## One rule, one directory
@@ -68,6 +72,7 @@ it.
    [More worked rules](#more-worked-rules). Most mistakes shown there
    fail silently.
 
+<!-- slot: write-style -->
 2. **Write the style file** to `.taskless/rules/vale/<id>/<id>.yml`.
    The id is kebab-case (word characters only for `consistency`), the
    extension `.yml`, and the id must agree in all four places
@@ -76,6 +81,7 @@ it.
    [Scope quirks](#scope-quirks) before setting `scope` (a wrong one
    fails silently), and [Messages](#messages) before writing `message`.
    To exempt a passage, read [Exception zones](#exception-zones).
+<!-- /slot -->
 
 3. **Know what you are writing: `tokens` and `swap` keys are patterns,
    not literals.** Read [Patterns](#patterns) and
@@ -83,6 +89,7 @@ it.
    `capitalization`, `occurrence` or `metric` rule has neither, skip to
    step 4.
 
+<!-- slot: write-config -->
 4. **Scope the rule** by writing `.taskless/rules/vale/<id>/.vale.ini`.
    A rule with no config is enabled nowhere: it parses, it runs, and it
    reports nothing. The whole file, for a rule that applies to markdown:
@@ -98,12 +105,16 @@ it.
    [Vale config](#vale-config) to exclude files,
    [Config schema](#config-schema) for what `validate` rejects, and
    [File reach](#file-reach) before widening a glob.
+<!-- /slot -->
 
+<!-- slot: write-tests -->
 5. **Write the fixtures** under `.taskless/rules/vale/<id>/tests/`, one
    directory per case, at a path the rule's matchers admit. Read
    [Fixtures](#fixtures) and [Near-misses](#near-misses), and for a
    voice or tone rule [Voice rules](#voice-rules).
+<!-- /slot -->
 
+<!-- slot: run-checks -->
 6. **Validate, then verify**, from the project root:
 
    ```
@@ -116,13 +127,16 @@ it.
    never a bare `vale`. Read [Validate and verify](#validate-and-verify),
    [Empty results](#empty-results) before trusting a `results: []`, and
    [Troubleshooting](#troubleshooting) when a case misbehaves.
+<!-- /slot -->
 
+<!-- slot: report -->
 7. **Report.** Show the rule directory you created and what is in it, a
    one-line summary of what the rule flags, and the glob it is scoped
    to. The scope is a decision the user should see rather than one
    buried in a config. Note that a whole-project `%(TASKLESS_CLI)s check` skips
    your fixtures: `.taskless/` is excluded from the project walk, by
    design. `verify` is what exercises them.
+<!-- /slot -->
 
 ## Important Notes
 
@@ -967,7 +981,9 @@ author's, not Vale's.
    `[docs/**/*.md]` reads `tests/fail/<case>/docs/guide.md`; a `.txt`
    fixture under a `[*.md]` matcher is never linted.
 
+   <!-- slot: case-sources -->
    %(FIXTURE_SOURCES)s
+   <!-- /slot -->
 
 <!-- on-demand -->
 ## Near-misses
