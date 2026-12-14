@@ -1,6 +1,8 @@
 # Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v20)
 
+<!-- slot: command-rule -->
 %(ONE_COMMAND_PER_CALL)s
+<!-- /slot -->
 
 ## You are here
 This is `create-sg-rule`. It helps you write an ast-grep rule: a check
@@ -16,9 +18,11 @@ in the canonical on-disk shape, and check it with `validate` and
 so every command treats them the same.
 
 ## Preconditions
+<!-- slot: preconditions -->
 - `.taskless/` directory exists.
 - The agent can read/write files and run shell commands.
 - No auth required.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## One rule, one directory
@@ -41,21 +45,28 @@ whole rule.
 
 ## Steps
 
+<!-- slot: learn-format -->
 1. **Learn the ast-grep rule format** from the upstream reference,
    https://ast-grep.github.io/guide/rule-config.html: fields, operators
    (`pattern`, `kind`, `regex`, `any`/`all`/`has`/`inside`/`not`) and
    meta-variables. Do not write a rule from memory.
+<!-- /slot -->
 
+<!-- slot: gather-cases -->
 2. **Gather and confirm the pattern**: code that should pass, code that
    should be flagged, the target language, and any exceptions. Search the
    codebase for real instances and confirm exclusions with the user.
+<!-- /slot -->
 
+<!-- slot: existing-rules -->
 3. **Check for an existing rule that already covers this.** Scan
    `.taskless/rules/sg/` and read each rule's `message`, `note`, and
    `rule` fields. If one overlaps, show the user and ask whether they
    would rather improve it, `%(RECIPE_FETCH)simprove-rule --local`
    iterates a rule locally.
+<!-- /slot -->
 
+<!-- slot: write-rule -->
 4. **Author the rule in the canonical shape.** Write the rule to
    `.taskless/rules/sg/<id>/<id>.yml`, where `<id>` is kebab-case and
    names both the directory and the file
@@ -74,6 +85,7 @@ whole rule.
 
    A `language` spelling that only looks right can take every other sg
    rule down with it, so copy it rather than typing it.
+<!-- /slot -->
 
 5. **Check the rule against the quirks.** Read [Quirks](#quirks),
    [Pattern quirks](#pattern-quirks) and
@@ -81,6 +93,7 @@ whole rule.
    writing any tests. Most get past `validate` and then fail the whole
    scan or match less than they should.
 
+<!-- slot: write-tests -->
 6. **Write the tests.** Write at least two cases in each bucket under
    `.taskless/rules/sg/<id>/tests/`. These paths are the same ones the
    service writes; do not invent a different layout. Read
@@ -90,7 +103,9 @@ whole rule.
    **Both buckets must hold a case, and `verify` fails the rule if either
    one is empty.** An empty `fail/` is the only thing that demonstrates
    the rule can fire.
+<!-- /slot -->
 
+<!-- slot: run-checks -->
 7. **Run the feedback loop.** Both commands take the rule's
    directory as their argument:
    ```
@@ -103,11 +118,15 @@ whole rule.
    - `ok: true` → go to step 8.
    - `ok: false` → read `errors` and fix, using
      [Feedback loop](#feedback-loop) to read them. Repeat up to 3 times.
+<!-- /slot -->
 
+<!-- slot: report -->
 8. **On success, report.** Show the rule directory and what is in it,
    plus a one-line summary of what the rule detects. Suggest
    `%(RECIPE_FETCH)scheck` to validate against the broader codebase.
+<!-- /slot -->
 
+<!-- slot: escalate -->
 9. **On failure, escalate, with confirmation.** If after the feedback
    loop the rule still cannot capture the user's cases:
    - Delete the candidate `.taskless/rules/sg/<id>/` directory, rule
@@ -118,6 +137,7 @@ whole rule.
    - Only after the user confirms, fetch
      `%(RECIPE_FETCH)screate-remote-rule` and follow it. Do not call the
      service silently.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Fixtures
@@ -127,7 +147,9 @@ from, then what is particular to ast-grep's.
 
    %(FIXTURE_LAYOUT)s
 
+   <!-- slot: case-sources -->
    %(FIXTURE_SOURCES)s
+   <!-- /slot -->
 
 Each case file takes the extension ast-grep parses as the rule's
 `language:` (`.ts` for `TypeScript`, `.tsx` for `Tsx`, `.yml` for

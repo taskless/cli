@@ -1,6 +1,8 @@
 # Topic: route     (CLI v%(CLI_VERSION)s / topic v13)
 
+<!-- slot: command-rule -->
 %(ONE_COMMAND_PER_CALL)s
+<!-- /slot -->
 
 ## Goal
 Turn "write me a rule that…" into one command to run. This is the front
@@ -13,20 +15,25 @@ express it. They are answered from the same signals, so they are
 answered together.
 
 ## Preconditions
+<!-- slot: preconditions -->
 - A working repository the agent can read.
 - No auth required to route. Login state is an *input* to the decision,
   not a requirement of making it.
 - **Sent here by another recipe?** Its limits on asking win; see
   [Limits on asking](#limits-on-asking).
+<!-- /slot -->
 
 ## Steps
 
+<!-- slot: read-repository -->
 1. **Read the repository.** %(DETECT_EVIDENCE)s the configured linters, languages, and the repo's own
    rule styles. It is deterministic and offline. Use it as ground truth
    instead of guessing the repo's tooling. The scan is monorepo-aware, so
    evidence may carry a sub-package path. [Detect output](#detect-output)
    shows the output shape.
+<!-- /slot -->
 
+<!-- slot: read-login -->
 2. **Read the login state and the repository context.** %(LOGIN_EVIDENCE)s `loggedIn` and `ghOwner`. Do this now, not later: they change
    which destinations exist, so classifying first means classifying
    against a set that may be wrong.
@@ -42,6 +49,7 @@ answered together.
 
    Do **not** open by offering service generation: nobody knows yet
    whether local authoring can express the rule.
+<!-- /slot -->
 
 3. **State the evidence before you name a destination.** Write one
    sentence: *"to decide this, you must look at ___."* Then a short
@@ -121,6 +129,7 @@ answered together.
    Everything else still works: local authoring, `validate`, `verify` and
    `check` need no remote of any kind.
 
+<!-- slot: offer-service -->
 7. **Offer the service only where it is a genuine choice.** When the
    rule is expressible locally, the user is logged in, **and** `ghOwner`
    is not `[unknown]`, present both and let them pick: a local rule you
@@ -132,8 +141,11 @@ answered together.
    choices. Do not pose them as one. If a local rule you committed to
    then fails, follow the
    [failure fallback](#failure-fallback-try-verify-escalate).
+<!-- /slot -->
 
+<!-- slot: name-destination -->
 8. %(NAME_DESTINATION)s
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Login state

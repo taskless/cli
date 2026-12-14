@@ -28,9 +28,12 @@ import {
   parseRecipeSource,
   renderOutline,
   renderSection,
+  selectSections,
   splitSections,
   type RecipeSource,
+  type SectionFilter,
 } from "./sections";
+import { applySlots, slotTexts, type SlotContent } from "./slots";
 
 // Agent recipe files embedded at build time via Vite import.meta.glob.
 // Filename convention: <topic>.md for the canonical recipe and
@@ -353,6 +356,20 @@ export interface RecipeOptions {
    * since nothing was measured; an empty array is a measured "none".
    */
   linters?: string[];
+  /**
+   * Passages a host supplies in place of the recipe's own, by slot name. See
+   * `./slots.ts`. A name the recipe does not carry throws. Omitting it, or
+   * passing `{}`, renders the recipe's own text.
+   *
+   * Applied after the recipe is rendered, so the host's text is printed as
+   * written and is never read as a template.
+   */
+  slots?: Readonly<Record<string, SlotContent>>;
+  /**
+   * Which `## ` sections to print. See `selectSections` in `./sections.ts`.
+   * Omitting it prints every section.
+   */
+  sections?: SectionFilter;
 }
 
 /**
@@ -1237,11 +1254,20 @@ function renderTemplate(
   topic: string,
   options: RecipeOptions = {}
 ): string {
-  const rendered = sprintf(template, buildVariables(template, topic, options));
-  if (options.header === false) return stripHeader(rendered);
-  return options.directive === true
-    ? addDirective(rendered, resolveInvocation(options))
-    : rendered;
+  const rendered = applySlots(
+    sprintf(template, buildVariables(template, topic, options)),
+    options.slots,
+    topic
+  );
+  const headed =
+    options.header === false
+      ? stripHeader(rendered)
+      : options.directive === true
+        ? addDirective(rendered, resolveInvocation(options))
+        : rendered;
+  return options.sections === undefined
+    ? headed
+    : selectSections(headed, options.sections, topic);
 }
 
 /** Every recipe opens with this marker on its first line. */
@@ -1346,7 +1372,14 @@ export function getRawRecipe(
 ): RawRecipeText | undefined {
   const source = lookupRecipe(topic, options);
   if (source === undefined) return undefined;
-  const template = applyCliInvocation(source.content);
+  // Slot markers are removed and never filled here: a host's text would have
+  // to be escaped for sprintf, and the function form would receive template
+  // text rather than prose. The rendered accessors take `slots`.
+  const template = applySlots(
+    applyCliInvocation(source.content),
+    undefined,
+    topic
+  );
   // `variables` describes the string we hand back, so it is collected from the
   // post-strip text — not the full template. Every header line carries
   // %(CLI_VERSION)s, so collecting before the strip would report a variable
@@ -1383,6 +1416,56 @@ export function getRenderedRecipe(
     text: renderTemplate(template, topic, options),
     variables: collectVariables(variableSource),
   };
+}
+
+/** One slot a topic carries, and the text the function form receives. */
+export interface RecipeSlot {
+  name: string;
+  /** The recipe's own text for the slot, rendered with the same options. */
+  text: string;
+}
+
+/**
+ * The slots a topic carries, in order, with each one's own text rendered
+ * from `options`. `undefined` for an unknown topic.
+ */
+export function getRecipeSlots(
+  topic: string,
+  options: RecipeOptions = {}
+): RecipeSlot[] | undefined {
+  const source = lookupRecipe(topic, options);
+  if (source === undefined) return undefined;
+  const template = applyCliInvocation(source.content);
+  return slotTexts(
+    sprintf(template, buildVariables(template, topic, options)),
+    topic
+  );
+}
+
+/** One `## ` section of a topic. */
+export interface RecipeSectionInfo {
+  /** The name a section filter takes: the slug of its heading. */
+  name: string;
+  /** The heading's text. */
+  title: string;
+  /** Whether `taskless agent` serves it on request rather than by default. */
+  onDemand: boolean;
+}
+
+/** A topic's sections, in order. `undefined` for an unknown topic. */
+export function getRecipeSections(
+  topic: string,
+  options: RecipeOptions = {}
+): RecipeSectionInfo[] | undefined {
+  const source = lookupRecipe(topic, options);
+  if (source === undefined) return undefined;
+  const { slots: _slots, sections: _sections, ...rest } = options;
+  const rendered = renderRecipe(source.content, topic, rest);
+  return splitSections(rendered).sections.map(({ name, title }) => ({
+    name,
+    title,
+    onDemand: source.onDemand.has(name),
+  }));
 }
 
 /**

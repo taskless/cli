@@ -8,9 +8,13 @@
 import {
   getRawRecipe,
   getRecipe,
+  getRecipeSections,
+  getRecipeSlots,
   getRenderedRecipe,
   TASKLESS_CLI_MARKER,
   type RecipeOptions,
+  type RecipeSectionInfo,
+  type RecipeSlot,
   type RawRecipeText,
   type RecipeText,
 } from "./recipes.js";
@@ -117,8 +121,43 @@ export const INTERNAL_TOPICS = [
 /** A topic name the package exports. Unknown names fail to type-check. */
 export type PromptTopic = (typeof TOPICS)[number];
 
-/** Options accepted by every prompt render function. */
+/**
+ * Options accepted by every prompt render function.
+ *
+ * Two of them let a host assemble a recipe from parts rather than restate
+ * what it must ignore:
+ *
+ * - `slots` replaces a named passage (an extension point) with the host's
+ *   own text, or transforms it with a function. {@link listPromptSlots}
+ *   names a topic's slots and shows each one's text.
+ * - `sections` prints only some `## ` sections. {@link listPromptSections}
+ *   names them.
+ *
+ * Both are applied after the recipe renders, so a host's text is printed
+ * verbatim. Neither changes anything when omitted: the text stays
+ * byte-identical to the same options without them.
+ */
 export type PromptOptions = RecipeOptions;
+
+/** {@link PromptOptions} for {@link getRawInstructions}, which fills no slots. */
+export type RawPromptOptions = Omit<PromptOptions, "slots" | "sections">;
+
+/**
+ * What a host supplies for one slot: the passage to print in its place, or a
+ * function from the recipe's own passage to the one to print. An empty
+ * result removes the passage. A slot over a numbered step keeps the step's
+ * number, so the text is the step without it.
+ */
+export type { SlotContent as PromptSlot } from "./slots.js";
+
+/** Which sections {@link PromptOptions.sections} prints. */
+export type { SectionFilter as PromptSectionFilter } from "./sections.js";
+
+/** One slot of a topic, from {@link listPromptSlots}. */
+export type PromptSlotInfo = RecipeSlot;
+
+/** One section of a topic, from {@link listPromptSections}. */
+export type PromptSectionInfo = RecipeSectionInfo;
 
 /**
  * One command-line tool the CALLER measured on its host, for
@@ -198,9 +237,43 @@ export type RawInstructions = RawRecipeText;
  */
 export function getRawInstructions(
   topic: PromptTopic,
-  options?: PromptOptions
+  options?: RawPromptOptions
 ): RawInstructions {
   return required(getRawRecipe(topic, forHost(options)), topic);
+}
+
+/**
+ * The extension points a topic carries, in recipe order, each with the text
+ * the recipe prints there for these options: what a `slots` function
+ * receives, and what a string replaces.
+ *
+ * Slot names are stable across releases the way exported topic names are. A
+ * renamed or removed slot is a breaking change, and a host passing a name the
+ * recipe no longer carries gets a throw rather than silently ignored text.
+ *
+ * @throws when the topic has no canonical recipe in the build.
+ */
+export function listPromptSlots(
+  topic: PromptTopic,
+  options?: RawPromptOptions
+): PromptSlotInfo[] {
+  return required(getRecipeSlots(topic, forHost(options)), topic);
+}
+
+/**
+ * The `## ` sections a topic carries, in recipe order, by the names
+ * {@link PromptOptions.sections} takes.
+ *
+ * Section names are the slugs of their headings, so a reworded heading
+ * renames its section. Pin the ones a host depends on in its own tests.
+ *
+ * @throws when the topic has no canonical recipe in the build.
+ */
+export function listPromptSections(
+  topic: PromptTopic,
+  options?: RawPromptOptions
+): PromptSectionInfo[] {
+  return required(getRecipeSections(topic, forHost(options)), topic);
 }
 
 /**
