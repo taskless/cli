@@ -22,7 +22,7 @@
     "from the releases API by the detect phase; it is reviewed in the same pull",
     "request as the binary digests and verified the same way before unpacking."
   ],
-  "valeVersion": "3.30.0",
+  "valeVersion": "3.31.0",
   "upstream": {
     "repository": "errata-ai/vale",
     "tag": "v{version}",
@@ -37,7 +37,7 @@
       "cpu": "arm64",
       "asset": "vale_{version}_macOS_arm64.tar.gz",
       "archiveMember": "vale",
-      "sha256": "c8680746aef073cbb35d84b4e56de5c0d62d03e6d8b7eb6335410c145731cfdc"
+      "sha256": "4571cb8807e5fd5e008f1ac2c57ef390c699dd73936024328383952e8fc37e20"
     },
     {
       "package": "@taskless/vale-darwin-x64",
@@ -46,7 +46,7 @@
       "cpu": "x64",
       "asset": "vale_{version}_macOS_64-bit.tar.gz",
       "archiveMember": "vale",
-      "sha256": "8e2f00a4b64a211b47ec97303c15cea6ded191d83baf3d548782194fbc4523fa"
+      "sha256": "a8bd4e7a1fd1c812d07b77f96c45939b9df1d2b5230ff8ec7bf9cbafe579593e"
     },
     {
       "package": "@taskless/vale-linux-arm64",
@@ -55,7 +55,7 @@
       "cpu": "arm64",
       "asset": "vale_{version}_Linux_arm64.tar.gz",
       "archiveMember": "vale",
-      "sha256": "0ca729cfa7bf51f92033c7524a1c8ec9dfe8f6636935de0dc87d8a77ff5b0584"
+      "sha256": "629043e627a97d05001d1a81bf5dde2b8aa338428d126b233c070273a4f61be0"
     },
     {
       "package": "@taskless/vale-linux-x64",
@@ -64,7 +64,7 @@
       "cpu": "x64",
       "asset": "vale_{version}_Linux_64-bit.tar.gz",
       "archiveMember": "vale",
-      "sha256": "7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819"
+      "sha256": "78a1eb4c3ba135e90867cad31d4c3833aa14fb996a1ac1c8c15b1bdadf95c407"
     },
     {
       "package": "@taskless/vale-win32-arm64",
@@ -73,7 +73,7 @@
       "cpu": "arm64",
       "asset": "vale_{version}_Windows_arm64.zip",
       "archiveMember": "vale.exe",
-      "sha256": "17fe9b6aadbabb75146a380591e593886b18a8eb80a68aaf548af27bfa833516"
+      "sha256": "521bcc94fd626ab885331c3a4ff5f2bcd219b2c5fa6b2ed7f782bdf6204f1277"
     },
     {
       "package": "@taskless/vale-win32-x64",
@@ -82,7 +82,7 @@
       "cpu": "x64",
       "asset": "vale_{version}_Windows_64-bit.zip",
       "archiveMember": "vale.exe",
-      "sha256": "83d386e01822990132e40cdaa7290f72dd06622b3198b49ebfcfc6ef915dcf6d"
+      "sha256": "414c2baf39a70fa38c326bc39bc9b34c5aa78aa2a0e1bb28750ea5ff0bbe4aba"
     }
   ],
   "grammars": {
@@ -93,91 +93,91 @@
     "modules": [
       {
         "name": "bash",
-        "sha256": "d3c25cc8d68458f9289b6ed02d619ad53738a15a069f79f92b9203f6d52ceef1"
+        "sha256": "33c0bba143c94a3c744746ae4ee9e9c24c3d0247e08bf6d9a23a1f63e5f160af"
       },
       {
         "name": "c",
-        "sha256": "b0782139c8f3953794fbc51f6ef7d689d7a931aa7d648660bc8df8a4fbe7c039"
+        "sha256": "ec061ac295b6378135db0b9bcbd0c7684478f14411f6f2fc91eab5954ec8bb54"
       },
       {
         "name": "cpp",
-        "sha256": "8036ea1d94d7654e51586c44141e5d37e2fef48a3b27bc87b70cd312f24044a6"
+        "sha256": "693153c9dd30422cbbd51b897290da2850a2c771e13be0f8e36f8dc0a283dd86"
       },
       {
         "name": "csharp",
-        "sha256": "066e499710176cca07c847a41a89edf9639a3c03ca7527e931a24d3243cd5a09"
+        "sha256": "eb373c75dffc32e1d910cbbec4a97e89b23805e8eff5e984e9cb2680885e0943"
       },
       {
         "name": "css",
-        "sha256": "91ae1958819c37fc8b416928785c280bcaefb6b5f3e83f1543b19b8a20613f0f"
+        "sha256": "63748f96ea6ad212d74f3eac7333e32577bd8cc7ba958f4df4516c8a18eef5ab"
       },
       {
         "name": "elixir",
-        "sha256": "004eb226b54bef867d90b35de866327502c134f04ee18e17c168c4b43e863de4"
+        "sha256": "acbb25cce1f80e6b3a73a5a0c3a9a539ddb952c65ae658de5455196cb867d68c"
       },
       {
         "name": "elm",
-        "sha256": "8e82b7c79136252a4c6444f33981a916e3e10ebd73998684f50bae5fb0c52345"
+        "sha256": "9251d64ad72576e0d3d1bd5bc2b676ec8faf387b49dbbfe2dd1a796836413185"
       },
       {
         "name": "go",
-        "sha256": "efc3f7149adf37b5ed8c3fe9f3ef00916a8d476827537bb5a3cc00b473d206cb"
+        "sha256": "62068cfc35e2754854cf9af35b50880cd9ea3c2e2b7db0ba911fe4a71fdafe94"
       },
       {
         "name": "java",
-        "sha256": "7d849967343b688b24ba75b5dbac967b3372c2fd797a9ad6da14d0c5badbc383"
+        "sha256": "f83146203187d69c9614a18600c4b62ce9774555ebd8cfcdc1a3d4cc4eec96fc"
       },
       {
         "name": "javascript",
-        "sha256": "6e06f0f6a654f8ed79c3e600ec092c8996cfa2050b5efdc63617a4a3363e0e0b"
+        "sha256": "263a04386a0a977f09b56e74277a66ff5e93efdcd4b0014669b9e3b8423b994a"
       },
       {
         "name": "julia",
-        "sha256": "1a3f26070a5a8310a5af2ec7f280f6519200e189753e38cc7198f8cf43b4995e"
+        "sha256": "315b9fc828d593ac7ad38d5fe5f67f1e74fefeb9d739236fc02e9ee897e68375"
       },
       {
         "name": "kotlin",
-        "sha256": "755d879bd2ceb14433f73a8edf7a2874896e82aa73940010c09e3fae54e9bde0"
+        "sha256": "023e709541074450d347cfe005d944f478f68e1e2c0df996299677ed65beeb0b"
       },
       {
         "name": "lua",
-        "sha256": "3072319ae25f53eb08a987487696b34ac44ead40e7aa95bf1ed0c94d4f541ea2"
+        "sha256": "97312805e27d88750bda10b60a808b60c7a22ebbc12bdb76f471fd1494c247fe"
       },
       {
         "name": "php",
-        "sha256": "912cfb94f43c5eb42d6f34527a9dc67b3c11513e282ebee605e89457249bdfe8"
+        "sha256": "76af8a47823b984a96cd28bb59ee2388147f8726ea3dda2a12b06b8e96af90a2"
       },
       {
         "name": "proto",
-        "sha256": "724a3936c659acb42a02281a9cf03ecffb9e7e6856f62fb545111b108bf2e907"
+        "sha256": "63c56aad85d4510e1b1aef036df14606260f8d5c670c02e4a7b827edaff706a5"
       },
       {
         "name": "python",
-        "sha256": "f06d2f91ac8ac3c9a47d5f33ea602c143ea11170e6efd9161fb329243bb72c09"
+        "sha256": "f7475ae65ad96a2a27288ba74a94abe92959a8e005fd6b589189ae246eb52c13"
       },
       {
         "name": "ruby",
-        "sha256": "659d411a4063108bcf9fe820ee61ba73fa8de9ec167333c529468dc23ec5ed0a"
+        "sha256": "fde9aba79892a77b91083448509b612a2f9c6c781596843c9307cb3efc03285c"
       },
       {
         "name": "rust",
-        "sha256": "07a8d327b65d7c69f35f9760da3f075bb335a48ca7ad7e68c5e4e6f317edbfaf"
+        "sha256": "a70bbacaf0bc3ec2e9af4c93dda0d0b86113145ce246e7f25fb8440323a66ee9"
       },
       {
         "name": "toml",
-        "sha256": "2ac3df2baf7f61ea428f1dc97768451f57d0d7a819d0ad7759988978c472451f"
+        "sha256": "29cafcc21181cf2aa2eb8491ff2c9723c7617aabf66276a1dc51ad7d6e509a5c"
       },
       {
         "name": "tsx",
-        "sha256": "dc5fdb9cb0c07824dbb756d6d2afc6be2592a968535cb4ca5e073bf478e6e967"
+        "sha256": "4f6d355df7d3b533067fff629a9db5aa6e6c648b6f1ff6dd57fe6de894a43ee8"
       },
       {
         "name": "typescript",
-        "sha256": "9249835371eea4bb3b7f341f1be699152ec649fbf728120139a87247dae503b5"
+        "sha256": "40bd73affb9152449c44fbe0fbce55472d0c6f7fa5c286d31b19378728647d15"
       },
       {
         "name": "yaml",
-        "sha256": "36f24f42d4b28befef472b6ed8613c3d617fcf920fe39e3f3aca8425ab092044"
+        "sha256": "a9efb136c254d9451d1b3c2bba3b4099e5443a213e0b1fe684f2966d7eaf2b18"
       }
     ]
   }
