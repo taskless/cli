@@ -100,30 +100,37 @@ describe("the published engine versions agree with their pins", () => {
     expect(pinned[0]).toBe(AST_GREP_VERSION);
   });
 
-  it("vale's constant is the version its platform packages pin, before our build stamp", () => {
-    // The grammar package is read by the binary, so it is held to the same
-    // exact pin: the family check below would pass vacuously without it.
-    expect(
-      allPins["@taskless/vale-grammars"],
-      "@taskless/vale-grammars is not pinned"
-    ).toBeDefined();
-    const pinned = pinnedVersions("@taskless/vale");
+  it("vale's constant is the version its upstream platform packages pin", () => {
+    const pinned = pinnedVersions("@vale-cli/vale");
     expect(
       pinned.length,
-      "the platform packages and the grammar package disagree on a version"
+      "the Vale platform packages disagree on a version"
     ).toBe(1);
+    // Upstream's own packages, so the pin is the version verbatim.
+    expect(pinned[0]).toBe(VALE_VERSION);
+  });
 
-    // Ours to repackage, so the pin carries a build stamp the upstream version
-    // does not: `3.20.0` is what Vale reports, `3.20.0-<stamp>` is the npm
-    // version that ships it. Asserting the RELATIONSHIP rather than equality,
-    // because asserting equality would fail on every republish of an unchanged
-    // Vale and asserting a prefix alone would accept `3.20.0` matching a pin of
-    // `3.20.01`.
-    const [pin] = pinned;
-    expect(
-      pin === VALE_VERSION || pin?.startsWith(`${VALE_VERSION}-`),
-      `pin ${String(pin)} is neither ${VALE_VERSION} nor a build stamp of it`
-    ).toBe(true);
+  it("the vale grammars are a build of the same Vale release", () => {
+    // Ours to package, so the pin carries a build stamp: `3.29.0` is what Vale
+    // reports, `3.29.0-<stamp>` is the npm version of its grammars. The whole
+    // shape is matched, because a bare prefix would accept `3.20.01` for
+    // `3.20.0`, and the published version always carries a stamp.
+    const pin = allPins["@taskless/vale-grammars"] ?? "";
+    const [release, stamp] = pin.split("-");
+    expect(release, `@taskless/vale-grammars is pinned at "${pin}"`).toBe(
+      VALE_VERSION
+    );
+    expect(stamp, `@taskless/vale-grammars is pinned at "${pin}"`).toMatch(
+      /^\d{14}$/
+    );
+  });
+
+  it("no vale binary is pinned from the packages this repository retired", () => {
+    const retired = Object.keys(allPins).filter(
+      (name) =>
+        name.startsWith("@taskless/vale-") && name !== "@taskless/vale-grammars"
+    );
+    expect(retired).toEqual([]);
   });
 
   it("does not publish the constants from the runtimes entry", async () => {

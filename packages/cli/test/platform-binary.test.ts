@@ -85,19 +85,19 @@ function onPlatform<T>(platform: string, arch: string, body: () => T): T {
 
 describe("platform package naming", () => {
   it("gives Vale no libc suffix on linux", () => {
-    // The trap: `@taskless/vale-linux-x64-gnu` does not exist and never will.
+    // The trap: `@vale-cli/vale-linux-x64-gnu` does not exist and never will.
     expect(
       onPlatform("linux", "x64", () => platformPackageName(VALE_BINARY))
-    ).toBe("@taskless/vale-linux-x64");
+    ).toBe("@vale-cli/vale-linux-x64");
     expect(
       onPlatform("linux", "arm64", () => platformPackageName(VALE_BINARY))
-    ).toBe("@taskless/vale-linux-arm64");
+    ).toBe("@vale-cli/vale-linux-arm64");
   });
 
   it("gives Vale no toolchain suffix on win32", () => {
     expect(
       onPlatform("win32", "x64", () => platformPackageName(VALE_BINARY))
-    ).toBe("@taskless/vale-win32-x64");
+    ).toBe("@vale-cli/vale-win32-x64");
   });
 
   it("still appends ast-grep's gnu/msvc suffixes", () => {
@@ -115,7 +115,7 @@ describe("platform package naming", () => {
     ).toBe("@ast-grep/cli-darwin-arm64");
     expect(
       onPlatform("darwin", "arm64", () => platformPackageName(VALE_BINARY))
-    ).toBe("@taskless/vale-darwin-arm64");
+    ).toBe("@vale-cli/vale-darwin-arm64");
   });
 
   it("names a package the CLI actually declares, for every Vale platform", () => {
@@ -125,7 +125,7 @@ describe("platform package naming", () => {
       readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")
     ) as { optionalDependencies: Record<string, string> };
     const declared = Object.keys(manifest.optionalDependencies).filter((name) =>
-      name.startsWith("@taskless/vale-")
+      name.startsWith("@vale-cli/vale-")
     );
 
     const generated = (

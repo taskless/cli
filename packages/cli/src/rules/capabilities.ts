@@ -197,17 +197,17 @@ export const AST_GREP_TSX_SPLIT: Readonly<
 };
 
 /**
- * The Vale release carried by the `@taskless/vale-<platform>` packages pinned
- * in `packages/cli/package.json`. Their npm versions append a build stamp,
- * `<valeVersion>-<yyyymmddhhmmss>`, minted per publish by
- * `.github/workflows/release-vale.yml`; this is the version Vale itself
- * reports.
+ * The Vale release pinned in `packages/cli/package.json`. The binaries are
+ * upstream's `@vale-cli/vale-<platform>` packages, pinned at exactly this
+ * version. The grammars are `@taskless/vale-grammars`, whose npm version
+ * appends a build stamp, `<valeVersion>-<yyyymmddhhmmss>`, minted per publish
+ * by `.github/workflows/release-vale.yml`.
  *
  * The SHAPE rather than an example, deliberately. A literal stamp here has to
  * be hand-carried on every bump, and it has gone one release out of date twice
  * now, which is worse than no example: it reads as the current pin and is not
  * one. The real value lives in `packages/cli/package.json`, where a reader can
- * see all six at once and cannot be told a stale one.
+ * see every pin at once and cannot be told a stale one.
  *
  * Pinned against the binary by `test/vale-vendor-contract.test.ts`
  * ("engine capabilities" → "reports the pinned version").
@@ -229,7 +229,7 @@ export type ValeFormatTier =
   | "comment"
   /** No parser: the whole file is linted as one block of prose. */
   | "plaintext"
-  /** Vale shells out to a program the `@taskless/vale-*` packages do not ship. */
+  /** Vale shells out to a program the `@vale-cli/vale-*` packages do not ship. */
   | `converter:${string}`;
 
 /** The `ValeFormatTier` prefix that marks a converter-dependent format. */

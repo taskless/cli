@@ -8,9 +8,13 @@ import {
 /**
  * Vale's per-platform packaging.
  *
+ * The packages are Vale's own, `@vale-cli/vale-<os>-<cpu>`, published with every
+ * release since 3.29.0. They are declared directly rather than through the
+ * `@vale-cli/vale` wrapper, because a package only the wrapper depends on cannot
+ * be resolved from here under pnpm's isolated `node_modules`.
+ *
  * `toolchainSuffix: false` is the whole reason this spec exists separately from
- * ast-grep's. `add-vale-binary-packages` publishes `@taskless/vale-<os>-<cpu>`
- * — `@taskless/vale-linux-x64`, not `-linux-x64-gnu`. ast-grep's resolver
+ * ast-grep's: it is `@vale-cli/vale-linux-x64`, not `-linux-x64-gnu`. ast-grep's resolver
  * appends `-gnu` on every Linux, so reusing its naming here would resolve
  * nothing on Linux while reporting the ordinary "Vale is unavailable" message,
  * making a naming bug indistinguishable from a host without the binary.
@@ -21,7 +25,7 @@ import {
  */
 export const VALE_BINARY: PlatformBinarySpec = {
   label: "vale",
-  packagePrefix: "@taskless/vale",
+  packagePrefix: "@vale-cli/vale",
   toolchainSuffix: false,
   binaryNames: ["vale"],
   identity: /vale/i,

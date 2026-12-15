@@ -12,15 +12,15 @@ import { fileURLToPath } from "node:url";
  * second engine that needs the same treatment. Both depend on per-platform
  * packages directly and exec by path, because neither can rely on an
  * install-time step: `@ast-grep/cli`'s postinstall hardlink fails under pnpm
- * dlx's strict isolation, and the `@taskless/vale-*` packages deliberately ship
+ * dlx's strict isolation, and the `@vale-cli/vale-*` platform packages ship
  * no `bin` and no scripts at all.
  *
  * WHAT IS PARAMETERIZED, and why each field exists rather than being derived:
  *
  * - `toolchainSuffix` is the one that bites. ast-grep publishes
  *   `@ast-grep/cli-linux-x64-gnu` and `-win32-x64-msvc`; the Vale packages are
- *   `@taskless/vale-linux-x64` with **no libc suffix at all**. Reusing
- *   ast-grep's naming for Vale would look up `@taskless/vale-linux-x64-gnu` and
+ *   `@vale-cli/vale-linux-x64` with **no libc suffix at all**. Reusing
+ *   ast-grep's naming for Vale would look up `@vale-cli/vale-linux-x64-gnu` and
  *   miss on every Linux host — a resolution failure that reads as "Vale is not
  *   installed" rather than as a naming bug.
  * - `identity` exists because existence is not proof. A file can sit exactly
