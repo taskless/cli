@@ -16,9 +16,7 @@ const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 
-const { baseVersion, collectPins, main } = require("./vale-upgrade-detect.cjs");
-
-const MANIFEST = { upstream: { repository: "errata-ai/vale" } };
+const { collectPins, main } = require("./vale-upgrade-detect.cjs");
 
 const PLATFORMS = [
   "@vale-cli/vale-darwin-arm64",
@@ -116,7 +114,6 @@ async function run({
       packageJsonPath,
       packageJson,
       capabilitiesPath,
-      manifest: MANIFEST,
     });
     const outputs = Object.fromEntries(
       readFileSync(outputPath, "utf8")
@@ -357,7 +354,6 @@ test("a refused constant rewrite leaves package.json untouched", async () => {
         packageJsonPath,
         packageJson: pinnedAt("3.20.0-20260907164938"),
         capabilitiesPath,
-        manifest: MANIFEST,
       }),
       /found 0/
     );
@@ -374,21 +370,16 @@ test("the changelog is upstream's, fetched by the BASE version's tag", async () 
     release: {
       tag: "v3.21.0",
       notes: "## `doc(...)` selections",
-      url: "https://github.com/errata-ai/vale/releases/tag/v3.21.0",
+      url: "https://github.com/vale-cli/vale/releases/tag/v3.21.0",
     },
     wantNotes: true,
   });
 
   // Not the stamped version, which upstream has never heard of, and not a bare
   // `3.21.0`, which is not how Vale tags.
-  assert.deepEqual(tagsFetched, ["errata-ai/vale@v3.21.0"]);
+  assert.deepEqual(tagsFetched, ["vale-cli/vale@v3.21.0"]);
   assert.match(notesWritten, /^## Upstream release notes — 3\.21\.0$/m);
   assert.match(notesWritten, /> ## `doc\(\.\.\.\)` selections/);
-});
-
-test("base version strips the stamp", () => {
-  assert.equal(baseVersion("3.21.0-20260914010203"), "3.21.0");
-  assert.throws(() => baseVersion("3.21.0"), /not a stamped version/);
 });
 
 /** A repackaging fix moves the grammar stamp alone; the binaries stay put. */

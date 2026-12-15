@@ -8,22 +8,17 @@
  * Answers one question: is the `@ast-grep/cli*` version pinned in
  * packages/cli/package.json behind the version npm serves as `latest`?
  *
- * WHY THIS EXISTS AT ALL. Vale has had `vale-detect.cjs` since the platform
- * packages were built, so a Vale release is noticed by a machine. ast-grep had
- * nothing: the eight `@ast-grep/cli*` pins sat wherever someone last put them
+ * WHY THIS EXISTS AT ALL. Vale releases have long been noticed by a machine.
+ * ast-grep had nothing: the eight `@ast-grep/cli*` pins sat wherever someone last put them
  * and nobody compared them to upstream.
  *
- * WHERE IT DIVERGES FROM vale-detect.cjs, and why the divergence is not
+ * WHERE IT DIVERGES FROM vale-upgrade-detect.cjs, and why the divergence is not
  * carelessness:
  *
- *   - Upstream is an npm DIST-TAG, not a GitHub release. ast-grep ships to npm,
- *     and what a consumer would get from `@ast-grep/cli@latest` is the honest
- *     definition of "what we are behind by". Reading GitHub releases instead
- *     would compare our pin against a tag that may not be on npm yet.
- *
- *   - The pinned version is read from packages/cli/package.json, not from a
- *     manifest. There is no manifest to read: nothing here repackages ast-grep,
- *     so the dependency pins ARE the record of what we ship.
+ *   - One family of packages answers the question. A Vale release is upstream's
+ *     binaries plus our build of its grammars, so that script waits for both.
+ *     Nothing here packages any part of ast-grep, so its `latest` dist-tag is
+ *     the whole answer.
  *
  *   - The version comparison is local rather than imported from
  *     vale-release.cjs. Its `parseValeVersion` would do the arithmetic

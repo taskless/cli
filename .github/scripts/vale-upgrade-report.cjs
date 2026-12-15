@@ -49,7 +49,7 @@
 
 const { readFileSync, writeFileSync } = require("node:fs");
 
-const { baseVersion } = require("./vale-upgrade-detect.cjs");
+const { baseVersion } = require("./vale-release.cjs");
 
 /** Where upstream maps an extension to the reader that handles it. */
 const ROUTING_FILE = "internal/core/format.go";

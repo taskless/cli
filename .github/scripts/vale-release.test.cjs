@@ -3,99 +3,45 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
 
 const {
   PLACEHOLDER_VERSION,
   applyStamp,
   assertChecksum,
-  assertManifest,
+  assertGrammarModules,
   assertStampedVersion,
   assertWasmModule,
+  baseVersion,
   compareStampedVersions,
   compareValeVersions,
   formatStampTimestamp,
-  isUpstreamAhead,
-  manifestPackages,
-  parseChecksumsFile,
+  grammarDownloadUrl,
+  grammarMember,
+  needsPublishing,
   parseReleaseTag,
   parseValeVersion,
   planGrammarModules,
-  planManifestUpdate,
-  planStamp,
   rangeMatches,
-  resolveAssetName,
-  resolveChecksumsUrl,
-  resolveDownloadUrl,
-  resolveGrammarAsset,
-  resolveGrammarDownloadUrl,
-  resolveGrammarMember,
   stampVersion,
 } = require("./vale-release.cjs");
-
-/** The manifest as committed, so these tests fail if it drifts out of shape. */
-const COMMITTED_MANIFEST = JSON.parse(
-  readFileSync(join(__dirname, "vale-manifest.json"), "utf8")
-);
 
 const DIGEST_A = "a".repeat(64);
 const DIGEST_B = "b".repeat(64);
 
-function fixtureManifest() {
-  return {
-    valeVersion: "3.17.1",
-    upstream: {
-      repository: "errata-ai/vale",
-      tag: "v{version}",
-      downloadUrl:
-        "https://github.com/errata-ai/vale/releases/download/v{version}/{asset}",
-      checksumsAsset: "vale_{version}_checksums.txt",
-    },
-    platforms: [
-      {
-        package: "@taskless/vale-linux-x64",
-        directory: "packages/vale-linux-x64",
-        os: "linux",
-        cpu: "x64",
-        asset: "vale_{version}_Linux_64-bit.tar.gz",
-        archiveMember: "vale",
-        sha256: DIGEST_A,
-      },
-      {
-        package: "@taskless/vale-win32-x64",
-        directory: "packages/vale-win32-x64",
-        os: "win32",
-        cpu: "x64",
-        asset: "vale_{version}_Windows_64-bit.zip",
-        archiveMember: "vale.exe",
-        sha256: DIGEST_B,
-      },
-    ],
-    grammars: {
-      package: "@taskless/vale-grammars",
-      directory: "packages/vale-grammars",
-      asset: "grammar-{name}.zip",
-      archiveMember: "grammar-{name}/styles/config/grammars/{name}.wasm",
-      modules: [
-        { name: "go", sha256: DIGEST_A },
-        { name: "python", sha256: DIGEST_B },
-      ],
-    },
-  };
-}
-
 /** Release assets as the GitHub releases API lists them for a new upstream. */
 function releaseAssets(version) {
   return [
-    { name: `vale_${version}_Linux_64-bit.tar.gz`, digest: `sha256:${DIGEST_B}` },
+    {
+      name: `vale_${version}_Linux_64-bit.tar.gz`,
+      digest: `sha256:${DIGEST_B}`,
+    },
     { name: "grammar-rust.zip", digest: `sha256:${DIGEST_A}` },
     { name: "grammar-go.zip", digest: `sha256:${DIGEST_B}` },
   ];
 }
 
 // ---------------------------------------------------------------------------
-// Version parsing and stamping (tasks 4.1, 4.2)
+// Version parsing and stamping
 // ---------------------------------------------------------------------------
 
 test("parseValeVersion: accepts a plain version, rejects a stamped one", () => {
@@ -208,17 +154,34 @@ test("compareStampedVersions: a newer Vale version outranks any timestamp", () =
   );
 });
 
-test("compareValeVersions and isUpstreamAhead", () => {
+test("compareValeVersions orders numerically", () => {
   assert.equal(compareValeVersions("3.17.1", "3.17.2"), -1);
   assert.equal(compareValeVersions("3.18.0", "3.17.9"), 1);
+  assert.equal(compareValeVersions("3.17.10", "3.17.9"), 1);
   assert.equal(compareValeVersions("3.17.1", "3.17.1"), 0);
-  assert.equal(isUpstreamAhead("3.17.1", "3.17.2"), true);
-  assert.equal(isUpstreamAhead("3.17.1", "3.17.1"), false);
-  assert.equal(isUpstreamAhead("3.17.1", "3.17.0"), false);
+});
+
+test("baseVersion strips the stamp and refuses a bare version", () => {
+  assert.equal(baseVersion("3.21.0-20260914010203"), "3.21.0");
+  assert.throws(() => baseVersion("3.21.0"), /not a stamped version/);
+});
+
+test("needsPublishing: only a release newer than everything published", () => {
+  const published = [
+    "0.0.0-stage",
+    "3.28.1-20261130081000",
+    "3.29.0-20261202070856",
+  ];
+  assert.equal(needsPublishing("3.30.0", published), true);
+  assert.equal(needsPublishing("3.29.0", published), false);
+  // Upstream withdrew 3.29.0 and `latest` fell back to a release we skipped:
+  // publishing it would move npm's `latest` tag backwards.
+  assert.equal(needsPublishing("3.28.2", published), false);
+  assert.equal(needsPublishing("3.29.0", []), true);
 });
 
 // ---------------------------------------------------------------------------
-// Range resolution (task 4.3 — D4 property 3)
+// Range resolution
 // ---------------------------------------------------------------------------
 
 test("rangeMatches: a caret or tilde range over the Vale version matches nothing", () => {
@@ -255,45 +218,9 @@ test("rangeMatches: caret below 1.0.0 narrows the way semver narrows it", () => 
   assert.equal(rangeMatches("^0.0.1", "0.1.0"), false);
 });
 
-// ---------------------------------------------------------------------------
-// Stamping the set (task 4.1, 4.3)
-// ---------------------------------------------------------------------------
-
-test("planStamp: the whole set shares one version", () => {
-  const plan = planStamp({
-    manifest: COMMITTED_MANIFEST,
-    date: new Date("2026-08-06T12:00:00Z"),
-  });
-  assert.equal(
-    plan.version,
-    `${COMMITTED_MANIFEST.valeVersion}-20260806120000`
-  );
-  assert.equal(plan.packages.length, 7);
-  assert.equal(new Set(plan.packages.map((p) => p.version)).size, 1);
-  for (const entry of plan.packages) {
-    assert.equal(entry.version, plan.version);
-  }
-});
-
-test("planStamp: covers every committed platform package and the grammar package", () => {
-  const plan = planStamp({
-    manifest: COMMITTED_MANIFEST,
-    date: new Date("2026-08-06T12:00:00Z"),
-  });
-  assert.deepEqual(plan.packages.map((p) => p.package).sort(), [
-    "@taskless/vale-darwin-arm64",
-    "@taskless/vale-darwin-x64",
-    "@taskless/vale-grammars",
-    "@taskless/vale-linux-arm64",
-    "@taskless/vale-linux-x64",
-    "@taskless/vale-win32-arm64",
-    "@taskless/vale-win32-x64",
-  ]);
-});
-
 test("applyStamp: replaces the placeholder and re-stamps a stamped package", () => {
   const stamped = applyStamp(
-    { name: "@taskless/vale-linux-x64", version: PLACEHOLDER_VERSION },
+    { name: "@taskless/vale-grammars", version: PLACEHOLDER_VERSION },
     "3.17.1-20260806120000"
   );
   assert.equal(stamped.version, "3.17.1-20260806120000");
@@ -311,91 +238,8 @@ test("applyStamp: refuses a package.json carrying an unexpected version", () => 
 });
 
 // ---------------------------------------------------------------------------
-// Manifest validation and templating
+// Digests and grammars
 // ---------------------------------------------------------------------------
-
-test("assertManifest: the committed manifest is well formed", () => {
-  assert.doesNotThrow(() => assertManifest(COMMITTED_MANIFEST));
-  assert.equal(COMMITTED_MANIFEST.platforms.length, 6);
-});
-
-test("assertManifest: every committed platform has a package directory entry", () => {
-  for (const platform of COMMITTED_MANIFEST.platforms) {
-    assert.equal(
-      platform.directory,
-      `packages/${platform.package.replace("@taskless/", "")}`
-    );
-  }
-});
-
-test("assertManifest: rejects a missing field, a bad digest, and a duplicate", () => {
-  const missing = fixtureManifest();
-  delete missing.platforms[0].archiveMember;
-  assert.throws(() => assertManifest(missing), /missing archiveMember/);
-
-  const badDigest = fixtureManifest();
-  badDigest.platforms[0].sha256 = "not-a-digest";
-  assert.throws(() => assertManifest(badDigest), /64 lowercase hex/);
-
-  const duplicate = fixtureManifest();
-  duplicate.platforms[1].package = duplicate.platforms[0].package;
-  assert.throws(() => assertManifest(duplicate), /more than once/);
-
-  const noUpstream = fixtureManifest();
-  delete noUpstream.upstream.downloadUrl;
-  assert.throws(() => assertManifest(noUpstream), /upstream\.downloadUrl/);
-});
-
-test("assertManifest: an archiveMember must be a flat filename", () => {
-  // unpackMember's containment checks run after extraction and only cover the
-  // leaf entry, so a nested member would let a symlinked intermediate
-  // directory be followed by tar before there is a path to inspect. Keeping
-  // members flat is what removes that case, so it is asserted, not assumed.
-  for (const member of ["bin/vale", "../vale", "..", "a\\vale.exe"]) {
-    const nested = fixtureManifest();
-    nested.platforms[0].archiveMember = member;
-    assert.throws(() => assertManifest(nested), /not a flat filename/);
-  }
-
-  const flat = fixtureManifest();
-  flat.platforms[0].archiveMember = "vale.exe";
-  assert.equal(assertManifest(flat), flat);
-});
-
-test("resolve*: templates expand against the pinned version", () => {
-  const manifest = fixtureManifest();
-  const [linux] = manifest.platforms;
-  assert.equal(
-    resolveAssetName(manifest, linux),
-    "vale_3.17.1_Linux_64-bit.tar.gz"
-  );
-  assert.equal(
-    resolveDownloadUrl(manifest, linux),
-    "https://github.com/errata-ai/vale/releases/download/v3.17.1/vale_3.17.1_Linux_64-bit.tar.gz"
-  );
-  assert.equal(
-    resolveChecksumsUrl(manifest),
-    "https://github.com/errata-ai/vale/releases/download/v3.17.1/vale_3.17.1_checksums.txt"
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Digest verification (task 3.4)
-// ---------------------------------------------------------------------------
-
-test("parseChecksumsFile: parses the upstream sha256sum format", () => {
-  const digests = parseChecksumsFile(
-    [
-      `${DIGEST_A}  vale_3.17.1_Linux_64-bit.tar.gz`,
-      `${DIGEST_B} *vale_3.17.1_Windows_64-bit.zip`,
-      "",
-      "garbage line that is not a digest",
-    ].join("\n")
-  );
-  assert.equal(digests.size, 2);
-  assert.equal(digests.get("vale_3.17.1_Linux_64-bit.tar.gz"), DIGEST_A);
-  assert.equal(digests.get("vale_3.17.1_Windows_64-bit.zip"), DIGEST_B);
-});
 
 test("assertChecksum: a matching digest succeeds", () => {
   assert.equal(
@@ -425,161 +269,40 @@ test("assertChecksum: a mismatched digest aborts", () => {
   );
 });
 
-test("assertChecksum: an absent committed digest aborts", () => {
+test("assertChecksum: an absent recorded digest aborts", () => {
   assert.throws(
     () => assertChecksum({ asset: "a.tar.gz", actual: DIGEST_A }),
-    /no committed sha256/
+    /no recorded sha256/
   );
 });
 
-// ---------------------------------------------------------------------------
-// Detect phase (tasks 5.2, 5.4)
-// ---------------------------------------------------------------------------
-
-test("planManifestUpdate: upstream unchanged plans nothing", () => {
-  const result = planManifestUpdate({
-    manifest: fixtureManifest(),
-    upstreamTag: "v3.17.1",
-    checksumsText: "",
-  });
-  assert.equal(result.update, false);
-  assert.equal(result.upstreamVersion, "3.17.1");
-});
-
-test("planManifestUpdate: an older upstream tag plans nothing", () => {
-  const result = planManifestUpdate({
-    manifest: fixtureManifest(),
-    upstreamTag: "v3.17.0",
-    checksumsText: "",
-  });
-  assert.equal(result.update, false);
-});
-
-test("planManifestUpdate: a newer upstream rewrites version and digests only", () => {
-  const manifest = fixtureManifest();
-  const result = planManifestUpdate({
-    manifest,
-    upstreamTag: "v3.18.0",
-    checksumsText: [
-      `${DIGEST_B}  vale_3.18.0_Linux_64-bit.tar.gz`,
-      `${DIGEST_A}  vale_3.18.0_Windows_64-bit.zip`,
-    ].join("\n"),
-    releaseAssets: releaseAssets("3.18.0"),
-  });
-  assert.equal(result.update, true);
-  assert.equal(result.pinnedVersion, "3.17.1");
-  assert.equal(result.manifest.valeVersion, "3.18.0");
-  assert.equal(result.manifest.platforms[0].sha256, DIGEST_B);
-  assert.equal(result.manifest.platforms[1].sha256, DIGEST_A);
-  // Asset templates are untouched, so they still carry {version}.
-  assert.equal(
-    result.manifest.platforms[0].asset,
-    "vale_{version}_Linux_64-bit.tar.gz"
-  );
-  assert.equal(result.manifest.platforms[0].archiveMember, "vale");
-  // And the input manifest is not mutated.
-  assert.equal(manifest.valeVersion, "3.17.1");
-  assert.equal(manifest.platforms[0].sha256, DIGEST_A);
-  assert.doesNotThrow(() => assertManifest(result.manifest));
-});
-
-test("planManifestUpdate: a platform missing from upstream's checksums aborts", () => {
-  assert.throws(
-    () =>
-      planManifestUpdate({
-        manifest: fixtureManifest(),
-        upstreamTag: "v3.18.0",
-        checksumsText: `${DIGEST_B}  vale_3.18.0_Linux_64-bit.tar.gz`,
-      }),
-    /publishes no asset named vale_3\.18\.0_Windows_64-bit\.zip/
-  );
-});
-
-test("planManifestUpdate: an unparseable checksums file aborts", () => {
-  assert.throws(
-    () =>
-      planManifestUpdate({
-        manifest: fixtureManifest(),
-        upstreamTag: "v3.18.0",
-        checksumsText: "404: Not Found",
-      }),
-    /parsed to no entries/
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Grammars (openspec/changes/vale-grammars-package)
-// ---------------------------------------------------------------------------
-
-test("assertManifest: the committed manifest pins every grammar with a digest", () => {
-  const { grammars } = COMMITTED_MANIFEST;
-  assert.equal(grammars.package, "@taskless/vale-grammars");
-  assert.equal(grammars.directory, "packages/vale-grammars");
-  assert.ok(grammars.modules.length > 0);
-  // Sorted, so a detect rewrite produces a minimal, reviewable diff.
-  const names = grammars.modules.map((module_) => module_.name);
-  assert.deepEqual(names, names.toSorted());
-});
-
-test("assertManifest: rejects a malformed grammars section", () => {
-  const missing = fixtureManifest();
-  delete missing.grammars;
-  assert.throws(() => assertManifest(missing), /manifest\.grammars is missing/);
-
-  const noAsset = fixtureManifest();
-  delete noAsset.grammars.asset;
-  assert.throws(() => assertManifest(noAsset), /grammars is missing asset/);
-
-  const empty = fixtureManifest();
-  empty.grammars.modules = [];
-  assert.throws(() => assertManifest(empty), /non-empty array/);
-
-  const badDigest = fixtureManifest();
-  badDigest.grammars.modules[0].sha256 = "nope";
-  assert.throws(() => assertManifest(badDigest), /64 lowercase hex/);
-
-  const duplicate = fixtureManifest();
-  duplicate.grammars.modules[1].name = "go";
-  assert.throws(() => assertManifest(duplicate), /grammar go more than once/);
-
-  const sharedPackage = fixtureManifest();
-  sharedPackage.grammars.package = sharedPackage.platforms[0].package;
-  assert.throws(() => assertManifest(sharedPackage), /more than once/);
-});
-
-test("assertManifest: a grammar name and member cannot leave the archive", () => {
-  // The name is substituted into the member path, so it is held to one safe
-  // segment; the member template is held to relative, `..`-free segments.
-  for (const name of ["../go", "go/x", "", "Go"]) {
-    const bad = fixtureManifest();
-    bad.grammars.modules[0].name = name;
-    assert.throws(() => assertManifest(bad), /not a valid grammar name/);
+test("assertGrammarModules: refuses a list that could leave the package", () => {
+  const good = [{ name: "go", sha256: DIGEST_A }];
+  assert.equal(assertGrammarModules(good), good);
+  assert.throws(() => assertGrammarModules([]), /non-empty/);
+  for (const name of ["../go", "a/b", "", ".hidden", "Go"]) {
+    assert.throws(
+      () => assertGrammarModules([{ name, sha256: DIGEST_A }]),
+      /not a valid grammar name/
+    );
   }
-  for (const member of ["/abs/{name}.wasm", "../{name}.wasm", "a//{name}.wasm"]) {
-    const bad = fixtureManifest();
-    bad.grammars.archiveMember = member;
-    assert.throws(() => assertManifest(bad), /not a relative path/);
-  }
+  assert.throws(
+    () => assertGrammarModules([{ name: "go", sha256: "abc" }]),
+    /not 64 lowercase hex/
+  );
+  assert.throws(
+    () => assertGrammarModules([...good, ...good]),
+    /more than once/
+  );
 });
 
-test("manifestPackages: the platform packages, then the grammar package", () => {
-  assert.deepEqual(manifestPackages(fixtureManifest()), [
-    { package: "@taskless/vale-linux-x64", directory: "packages/vale-linux-x64" },
-    { package: "@taskless/vale-win32-x64", directory: "packages/vale-win32-x64" },
-    { package: "@taskless/vale-grammars", directory: "packages/vale-grammars" },
-  ]);
-});
-
-test("resolveGrammar*: templates expand per grammar", () => {
-  const manifest = fixtureManifest();
-  const [go] = manifest.grammars.modules;
-  assert.equal(resolveGrammarAsset(manifest, go), "grammar-go.zip");
+test("grammar locations are built from the release and the name", () => {
   assert.equal(
-    resolveGrammarDownloadUrl(manifest, go),
-    "https://github.com/errata-ai/vale/releases/download/v3.17.1/grammar-go.zip"
+    grammarDownloadUrl("3.29.0", "go"),
+    "https://github.com/vale-cli/vale/releases/download/v3.29.0/grammar-go.zip"
   );
   assert.equal(
-    resolveGrammarMember(manifest, go),
+    grammarMember("go"),
     "grammar-go/styles/config/grammars/go.wasm"
   );
 });
@@ -606,43 +329,6 @@ test("planGrammarModules: a release with no grammar assets aborts", () => {
   );
 });
 
-test("planManifestUpdate: a newer upstream re-reads the grammar list", () => {
-  // python is dropped and rust added, exactly as upstream's assets say.
-  const result = planManifestUpdate({
-    manifest: fixtureManifest(),
-    upstreamTag: "v3.18.0",
-    checksumsText: [
-      `${DIGEST_B}  vale_3.18.0_Linux_64-bit.tar.gz`,
-      `${DIGEST_A}  vale_3.18.0_Windows_64-bit.zip`,
-    ].join("\n"),
-    releaseAssets: releaseAssets("3.18.0"),
-  });
-  assert.deepEqual(
-    result.manifest.grammars.modules.map((module_) => module_.name),
-    ["go", "rust"]
-  );
-  assert.equal(result.manifest.grammars.asset, "grammar-{name}.zip");
-  assert.doesNotThrow(() => assertManifest(result.manifest));
-});
-
-test("planStamp: an explicit stamp must name the manifest's Vale release", () => {
-  const plan = planStamp({
-    manifest: fixtureManifest(),
-    version: "3.17.1-20261117230017",
-  });
-  assert.equal(plan.version, "3.17.1-20261117230017");
-  assert.ok(plan.packages.every((entry) => entry.version === plan.version));
-  assert.throws(
-    () =>
-      planStamp({ manifest: fixtureManifest(), version: "3.18.0-20261117230017" }),
-    /does not name the manifest's Vale 3\.17\.1/
-  );
-  assert.throws(
-    () => planStamp({ manifest: fixtureManifest(), version: "3.17.1" }),
-    /stamped/
-  );
-});
-
 test("assertWasmModule: accepts the wasm magic, rejects anything else", () => {
   assert.equal(
     assertWasmModule(Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0]), "go"),
@@ -652,5 +338,8 @@ test("assertWasmModule: accepts the wasm magic, rejects anything else", () => {
     () => assertWasmModule(Buffer.from("../../etc/passwd"), "go"),
     /go is not a WebAssembly module/
   );
-  assert.throws(() => assertWasmModule(Buffer.alloc(0), "go"), /not a WebAssembly/);
+  assert.throws(
+    () => assertWasmModule(Buffer.alloc(0), "go"),
+    /not a WebAssembly/
+  );
 });

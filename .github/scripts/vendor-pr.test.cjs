@@ -32,7 +32,7 @@ const ARGV = [
   "--message",
   "chore(vale): pin Vale 3.21.0",
   "--",
-  ".github/scripts/vale-manifest.json",
+  "packages/cli/package.json",
 ];
 
 /**
@@ -75,7 +75,7 @@ const ran = (calls, command, ...prefix) =>
 test("args: paths come after `--` and flags before it", () => {
   const options = parseArgs(ARGV);
   assert.equal(options.branch, "vendor/vale");
-  assert.deepEqual(options.paths, [".github/scripts/vale-manifest.json"]);
+  assert.deepEqual(options.paths, ["packages/cli/package.json"]);
   assert.equal(options.label, undefined);
 });
 
@@ -256,7 +256,7 @@ test("the unchanged check looks only at the paths being proposed", async () => {
       name === "git" && args[0] === "diff" && args[2] === "FETCH_HEAD"
   );
   assert.ok(compare.includes("--"), "compared whole trees, not the proposal");
-  assert.ok(compare.includes(".github/scripts/vale-manifest.json"));
+  assert.ok(compare.includes("packages/cli/package.json"));
 });
 
 /**

@@ -55,8 +55,10 @@ const {
   writeNotesFile,
 } = require("./release-notes.cjs");
 const {
-  assertManifest,
+  GRAMMARS_PACKAGE,
+  UPSTREAM_REPOSITORY,
   assertStampedVersion,
+  baseVersion,
   compareStampedVersions,
 } = require("./vale-release.cjs");
 
@@ -68,8 +70,6 @@ const PACKAGE_JSON_PATH = join(
   "cli",
   "package.json"
 );
-
-const MANIFEST_PATH = join(__dirname, "vale-manifest.json");
 
 /**
  * Where `VALE_VERSION` is declared by hand. `--write` moves it with the pins,
@@ -89,8 +89,6 @@ const CAPABILITIES_PATH = join(
 );
 
 const VERSION_CONSTANT = "VALE_VERSION";
-
-const GRAMMARS_PACKAGE = "@taskless/vale-grammars";
 
 /**
  * What counts as a pin of each kind. Each is used BOTH to enumerate the pins
@@ -198,11 +196,6 @@ async function assertBinariesPublished(names, version, packument) {
   }
 }
 
-/** `3.21.0-20260914012345` -> `3.21.0`, the release upstream actually tagged. */
-function baseVersion(stamped) {
-  return assertStampedVersion(stamped).split("-")[0];
-}
-
 async function main({
   argv = process.argv.slice(2),
   packument = fetchPackument,
@@ -210,7 +203,6 @@ async function main({
   packageJsonPath = PACKAGE_JSON_PATH,
   packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8")),
   capabilitiesPath = CAPABILITIES_PATH,
-  manifest = assertManifest(JSON.parse(readFileSync(MANIFEST_PATH, "utf8"))),
 } = {}) {
   const json = argv.includes("--json");
   const write = argv.includes("--write");
@@ -290,11 +282,11 @@ async function main({
   // the grammars were packaged; `v<base>` is the release whose behaviour
   // changes.
   if (notesOut && ahead) {
-    const release = await releaseFor(manifest.upstream.repository, `v${base}`);
+    const release = await releaseFor(UPSTREAM_REPOSITORY, `v${base}`);
     writeNotesFile(
       notesOut,
       formatReleaseNotes({
-        repository: manifest.upstream.repository,
+        repository: UPSTREAM_REPOSITORY,
         version: base,
         release,
       })
@@ -309,7 +301,7 @@ async function main({
   return comparison;
 }
 
-module.exports = { baseVersion, collectPins, main };
+module.exports = { collectPins, main };
 
 if (require.main === module) {
   main().catch((error) => {

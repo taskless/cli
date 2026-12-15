@@ -185,19 +185,7 @@ importers:
         specifier: 3.29.0
         version: 3.29.0
 
-  packages/vale-darwin-arm64: {}
-
-  packages/vale-darwin-x64: {}
-
   packages/vale-grammars: {}
-
-  packages/vale-linux-arm64: {}
-
-  packages/vale-linux-x64: {}
-
-  packages/vale-win32-arm64: {}
-
-  packages/vale-win32-x64: {}
 
 packages:
 

@@ -36,10 +36,10 @@ function committedVersion(): string {
 /**
  * What the pending changesets propose for the CLI, or `undefined`.
  *
- * Selected BY NAME rather than by `releases[0]`. The six `@taskless/vale-*`
- * packages already sit in the same changesets workspace, so index 0 is the CLI
- * only for as long as nothing else is released alongside it, and being wrong
- * would stamp a self build with a Vale binary's version.
+ * Selected BY NAME rather than by `releases[0]`. `@taskless/vale-grammars`
+ * already sits in the same changesets workspace, so index 0 is the CLI only for
+ * as long as nothing else is released alongside it, and being wrong would stamp
+ * a self build with the grammars' version.
  */
 function proposedVersion(): string | undefined {
   try {
