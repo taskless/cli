@@ -354,7 +354,8 @@ this list.
 except the addresses. Two limits, both silent in Vale and both refused
 by `validate`: `url`, `html`, `math`, `info`, `label`, `delimiter` and
 `footnote` match nothing without `raw` beside them, and
-`raw & ~delimiter` and `raw & ~footnote` match nothing at all.
+`raw & ~delimiter`, `raw & ~footnote` and `raw & ~frontmatter` match
+nothing at all.
 
 **`doc(<selector>)` picks part of a document by CSS selector**, the
 same way in every markup format, and a heading with everything under
@@ -401,8 +402,8 @@ front-matter line too, so dropping `scope: raw` on its own fixes
 nothing. `paragraph` and `sentence` skip it, and `frontmatter.<key>`
 matches only that key and never leaks into body prose; `~frontmatter`
 also left the key alone and fired on the body, but chained onto `raw`
-(`raw & ~frontmatter`) it matched nothing at all, so the negation
-does not rescue a `raw` rule. Three fixes, then: `scope: paragraph`
+(`raw & ~frontmatter`) it matched nothing at all, and `validate`
+refuses that chain, so the negation does not rescue a `raw` rule. Three fixes, then: `scope: paragraph`
 or `sentence` when the rule is about prose, `frontmatter.<key>` when
 it is about a field, and in either case a `pass/` fixture that
 carries the machine key, so the rule cannot regress onto it without

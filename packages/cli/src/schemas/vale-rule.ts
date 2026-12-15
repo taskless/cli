@@ -385,6 +385,18 @@ function scopeMessages(scope: string): string[] {
       messages.push(`scope: empty operand in "${scope}".`);
       continue;
     }
+    if (
+      negated &&
+      namesRaw(terms) &&
+      NOT_EXCLUDABLE_FROM_RAW.has(scopeBase(operand))
+    ) {
+      messages.push(
+        `scope: "raw & ~${operand}" matches nothing. Vale ` +
+          `${PINNED_VALE_VERSION} can read ${operand} beside raw but cannot ` +
+          `leave it out, so the rule would load, run, and never fire.`
+      );
+      continue;
+    }
     if (isScopeOperand(operand)) continue;
     if (RAW_SCOPE_OPERANDS.has(operand)) {
       if (!namesRaw(terms)) {
@@ -393,12 +405,6 @@ function scopeMessages(scope: string): string[] {
             `${PINNED_VALE_VERSION} reads it only beside raw. Write ` +
             `"raw & ${negated ? "~" : ""}${operand}". Without raw it selects ` +
             `nothing, and Vale does not report that.`
-        );
-      } else if (negated && NOT_EXCLUDABLE_FROM_RAW.has(scopeBase(operand))) {
-        messages.push(
-          `scope: "raw & ~${operand}" matches nothing. Vale ` +
-            `${PINNED_VALE_VERSION} can read ${operand} beside raw but cannot ` +
-            `leave it out, so the rule would load, run, and never fire.`
         );
       }
       continue;
