@@ -107,7 +107,7 @@ function formatStampTimestamp(date) {
  * under `releases`, not an array at the root. Selection is BY NAME, never by
  * index: `releases` lists every package the pending changesets release, and
  * `[0]` is the CLI only for as long as the CLI is the sole changesets-managed
- * package. The six @taskless/vale-* packages already sit in the changesets
+ * package. The @taskless/vale-* packages already sit in the changesets
  * `ignore` list precisely because a second managed package is a thing that
  * happens; the day one is added, `[0]` would stamp the nightly with another
  * package's version — a wrong version that publishes successfully and looks

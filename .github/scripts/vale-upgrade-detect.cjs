@@ -5,41 +5,31 @@
 /**
  * Vale — the CONSUMER half of the vendoring pipeline.
  *
- * THE TWO STAGES, and why this one was missing. `vale-detect.cjs` watches
- * upstream Vale and proposes a new manifest; merging that republishes the six
- * `@taskless/vale-*` platform packages at `<valeVersion>-<stamp>`. That is the
- * PRODUCER stage, and release-vale.yml says plainly what it does not do:
- * "publishing a platform package changes no consumer, because the CLI pins each
- * one exactly and a new version reaches a user only when someone reviews a bump
- * to that pin."
+ * TWO PUBLISHERS, ONE RELEASE. A Vale release reaches the CLI as two kinds of
+ * package: upstream's binaries, `@vale-cli/vale-<platform>` at the plain
+ * version (`3.29.0`), and our build of its grammars, `@taskless/vale-grammars`
+ * at `<valeVersion>-<stamp>`. This script asks whether both exist on npm for a
+ * newer release and, with `--write`, moves every pin to it, and `VALE_VERSION`
+ * in packages/cli/src/rules/capabilities.ts with them.
  *
- * That review has happened — by hand, every time. `git log` on the pins shows
- * 3.18.0, 3.19.0 and 3.20.0 each moved in a separate manual commit. So the
- * stage is not missing so much as unautomated, and what it costs is not a stale
- * pin but a dependency on somebody remembering: nothing detects that a publish
- * has landed and the pins are now behind, and nothing puts upstream's changelog
- * in front of whoever bumps them.
+ * WHY THE GRAMMARS DECIDE THE CANDIDATE. They can only be built once upstream's
+ * release exists, so they are the later of the two. Starting from upstream's
+ * `latest` would find releases whose grammars are not out yet, and those must
+ * not be proposed: the CLI would run a binary with another release's grammars.
  *
- * This script is that detection. It asks whether a newer platform set exists on
- * npm and, with `--write`, moves every pin to it and `VALE_VERSION` in
- * packages/cli/src/rules/capabilities.ts to the base version inside the stamp.
+ * WHY npm IS THE SOURCE. A pin bumped to a version npm does not serve is a
+ * broken install rather than a stale one, so the question is "what can be
+ * installed", not "what has been released on GitHub".
  *
- * WHY npm AND NOT THE MANIFEST. The manifest records what we intend to publish;
- * npm records what was actually published. Between the two sits a publish job
- * that can fail, and a pin bumped to a version npm does not serve is a broken
- * install rather than a stale one. The honest question for a consumer-side
- * upgrade is "what can be installed", so the registry is the source.
- *
- * WHY ALL SIX ARE READ, not one as a representative. The publish loop attempts
- * every package and reports failures at the end precisely because a partial set
- * is the one state the CLI's exact pins cannot tolerate — some platforms
- * resolvable, others not. Reading one package would upgrade the pins into that
- * state without noticing. Reading six costs six cheap requests and turns it
- * into a failed run.
+ * WHY EVERY PLATFORM IS CHECKED, not one as a representative. A partial set is
+ * the one state exact pins cannot tolerate: some platforms resolvable, others
+ * not. It fails the run, so the gap is visible. The check is that the version
+ * EXISTS, not that it is `latest`, because upstream may already be a release
+ * past the grammars.
  *
  * WHY THE COMPARISON IS vale-release.cjs's. Unlike sg-detect.cjs — which keeps
  * its own comparator so an ast-grep oddity cannot surface as an error message
- * about Vale — these versions really are Vale stamped versions, so
+ * about Vale — the grammar versions really are stamped Vale versions, so
  * `compareStampedVersions` is both correct and the one place that already knows
  * a stamp's ordering rules.
  *
@@ -47,10 +37,11 @@
  *   node .github/scripts/vale-upgrade-detect.cjs [--json] [--write] [--notes-out <path>]
  *
  * Outputs (appended to $GITHUB_OUTPUT when set):
- *   update            "true" when a newer published set exists
- *   vale_version      the newer stamped version
- *   pinned_version    the stamped version currently pinned
- *   base_version      the plain Vale version inside the newer stamp
+ *   update            "true" when a newer release is published in full
+ *   grammars_version  the grammar package's newest stamped version
+ *   pinned_version    the stamped grammar version currently pinned
+ *   base_version      the Vale release inside the newest stamp, which is also
+ *                     the version of every upstream binary package
  */
 
 const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
@@ -99,21 +90,16 @@ const CAPABILITIES_PATH = join(
 
 const VERSION_CONSTANT = "VALE_VERSION";
 
-const PIN_PREFIX = "@taskless/vale-";
+const GRAMMARS_PACKAGE = "@taskless/vale-grammars";
 
 /**
- * What counts as a platform pin. Used BOTH to enumerate the pins and to rewrite
- * them, so the two cannot drift apart — the trailing hyphen is the boundary
- * here, since there is no bare `@taskless/vale` package.
- *
- * `@taskless/vale-grammars` matches too, deliberately. Vale's grammars ship as
- * their own package since 3.27.0 and are released with the binaries at one
- * stamp, so the one-version rule below holds the grammar pin to the platform
- * pins, and an upgrade waits until the grammars are published with them. It is
- * a regular dependency rather than an optional one, which is why every
- * dependency field is read.
+ * What counts as a pin of each kind. Each is used BOTH to enumerate the pins
+ * and to rewrite them, so the two cannot drift apart. The trailing hyphen
+ * excludes `@vale-cli/vale`, upstream's JavaScript wrapper, which the CLI does
+ * not use.
  */
-const PIN_PATTERN = /^@taskless\/vale-/;
+const BINARY_PATTERN = /^@vale-cli\/vale-/;
+const GRAMMARS_PATTERN = /^@taskless\/vale-grammars$/;
 
 const REGISTRY = "https://registry.npmjs.org";
 
@@ -125,7 +111,7 @@ function setOutput(key, value) {
 }
 
 /**
- * The one stamped version every `@taskless/vale-*` pin holds.
+ * The binary pins, the grammar pin, and the one Vale release they all name.
  *
  * Disagreement is an error for the same reason it is in sg-detect.cjs: the
  * platform packages are selected by optional dependency, so pins that disagree
@@ -134,40 +120,46 @@ function setOutput(key, value) {
  * would paper over exactly the drift worth surfacing.
  */
 function collectPins(packageJson) {
-  const pins = new Map();
+  const binaries = new Map();
+  let grammars;
   for (const field of [
     "dependencies",
     "devDependencies",
     "optionalDependencies",
   ]) {
     for (const [name, range] of Object.entries(packageJson[field] ?? {})) {
-      if (PIN_PATTERN.test(name)) {
-        pins.set(name, range);
+      if (BINARY_PATTERN.test(name)) {
+        binaries.set(name, range);
+      } else if (GRAMMARS_PATTERN.test(name)) {
+        grammars = range;
       }
     }
   }
-  if (pins.size === 0) {
+  if (binaries.size === 0) {
     throw new Error(
-      `packages/cli/package.json declares no ${PIN_PREFIX}* dependency`
+      "packages/cli/package.json declares no @vale-cli/vale-* dependency"
     );
   }
-  const versions = new Set(pins.values());
-  if (versions.size > 1) {
-    const detail = [...pins]
+  if (grammars === undefined) {
+    throw new Error(
+      `packages/cli/package.json declares no ${GRAMMARS_PACKAGE} dependency`
+    );
+  }
+  const base = baseVersion(grammars);
+  if ([...binaries.values()].some((version) => version !== base)) {
+    const detail = [...binaries, [GRAMMARS_PACKAGE, grammars]]
       .map(([name, range]) => `${name}@${range}`)
       .sort()
       .join(", ");
     throw new Error(
-      `${PIN_PREFIX}* pins disagree, so there is no single version to upgrade from: ${detail}`
+      `the Vale pins disagree, so there is no single version to upgrade from: ${detail}`
     );
   }
-  const [version] = versions;
-  assertStampedVersion(version);
-  return { pins, version };
+  return { binaries, grammars, base };
 }
 
-/** What `npm install <name>` would resolve to today. */
-async function fetchLatestVersion(packageName) {
+/** A package's npm document: every published version, and the dist-tags. */
+async function fetchPackument(packageName) {
   const url = `${REGISTRY}/${packageName.replace("/", "%2F")}`;
   const response = await fetch(url, {
     headers: {
@@ -178,41 +170,32 @@ async function fetchLatestVersion(packageName) {
   if (!response.ok) {
     throw new Error(`GET ${url} responded ${response.status}`);
   }
-  const packument = await response.json();
-  const latest = packument["dist-tags"]?.latest;
-  if (typeof latest !== "string") {
-    throw new TypeError(`${url} returned no dist-tags.latest`);
-  }
-  return latest;
+  return response.json();
 }
 
-/**
- * The version the whole set is published at.
- *
- * A set that does not agree is a half-finished publish, and upgrading into it
- * would pin some platforms to a version npm cannot serve. release-vale.yml's
- * publish loop is built to make this rare and re-runnable; this refuses to
- * build on it while it is true.
- */
-async function resolvePublishedVersion(names, latestVersion) {
-  const published = new Map(
-    await Promise.all(
-      names.map(async (name) => [name, await latestVersion(name)])
+/** What `npm install @taskless/vale-grammars` would resolve to today. */
+async function resolveGrammars(packument) {
+  const document = await packument(GRAMMARS_PACKAGE);
+  const latest = document["dist-tags"]?.latest;
+  if (typeof latest !== "string") {
+    throw new TypeError(`${GRAMMARS_PACKAGE} has no dist-tags.latest on npm`);
+  }
+  return assertStampedVersion(latest);
+}
+
+/** Refuse a release that upstream has not published for every platform. */
+async function assertBinariesPublished(names, version, packument) {
+  const published = await Promise.all(
+    names.map(async (name) =>
+      Object.hasOwn((await packument(name)).versions ?? {}, version)
     )
   );
-  const versions = new Set(published.values());
-  if (versions.size > 1) {
-    const detail = [...published]
-      .map(([name, version]) => `${name}@${version}`)
-      .sort()
-      .join(", ");
+  const missing = names.filter((_, index) => !published[index]);
+  if (missing.length > 0) {
     throw new Error(
-      `the published ${PIN_PREFIX}* set is not at one version, so it is mid-publish or partially failed: ${detail}`
+      `the grammars for Vale ${version} are published, but upstream has not published these binaries at ${version}: ${missing.join(", ")}`
     );
   }
-  const [version] = versions;
-  assertStampedVersion(version);
-  return version;
 }
 
 /** `3.21.0-20260914012345` -> `3.21.0`, the release upstream actually tagged. */
@@ -222,7 +205,7 @@ function baseVersion(stamped) {
 
 async function main({
   argv = process.argv.slice(2),
-  latestVersion = fetchLatestVersion,
+  packument = fetchPackument,
   releaseFor = fetchReleaseByTag,
   packageJsonPath = PACKAGE_JSON_PATH,
   packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8")),
@@ -239,20 +222,20 @@ async function main({
   }
   const log = json ? () => {} : (line) => console.log(line);
 
-  const { pins, version: pinned } = collectPins(packageJson);
-  const upstream = await resolvePublishedVersion(
-    [...pins.keys()].sort(),
-    latestVersion
-  );
+  const { binaries, grammars: pinned, base: from } = collectPins(packageJson);
+  const upstream = await resolveGrammars(packument);
   const ahead = compareStampedVersions(upstream, pinned) > 0;
-  // The release upstream actually tagged: what the constant records, what the
-  // changelog is fetched by, and what the workflow names the pull request.
+  // The release upstream actually tagged: the version of every binary package,
+  // what the constant records, and what the changelog is fetched by.
   const base = baseVersion(upstream);
+  if (ahead) {
+    await assertBinariesPublished([...binaries.keys()].sort(), base, packument);
+  }
 
-  log(`pinned: ${pinned}   published latest: ${upstream}`);
+  log(`pinned grammars: ${pinned}   published latest: ${upstream}`);
   log(
     ahead
-      ? `A newer platform set is published. Move all ${pins.size} pins together.`
+      ? `Vale ${base} is published in full. Move every Vale pin together.`
       : "The pins are current with what is published. Nothing to do."
   );
 
@@ -268,36 +251,44 @@ async function main({
   // package.json that moved without its constant.
   if (write && ahead) {
     const source = readFileSync(packageJsonPath, "utf8");
-    const { source: bumped, count } = bumpPins(source, {
-      pattern: PIN_PATTERN,
+    const grammarBump = bumpPins(source, {
+      pattern: GRAMMARS_PATTERN,
       from: pinned,
       to: upstream,
     });
-    if (count !== pins.size) {
+    const binaryBump = bumpPins(grammarBump.source, {
+      pattern: BINARY_PATTERN,
+      from,
+      to: base,
+    });
+    if (grammarBump.count !== 1 || binaryBump.count !== binaries.size) {
       throw new Error(
-        `expected to rewrite ${pins.size} ${PIN_PREFIX}* pins, rewrote ${count}`
+        `expected to rewrite ${binaries.size} binary pins and 1 grammar pin, rewrote ${binaryBump.count} and ${grammarBump.count}`
       );
     }
 
-    // The constant carries the version the BINARY reports, which is the base
-    // version, not the stamped one npm serves. Rewritten in the same run as the
-    // pins so the bot commit is self-consistent: a missing declaration throws
-    // here, before anything is written, rather than failing Validate later.
-    const { source: constants, from } = bumpVersionConstant(
+    // The constant carries the version the BINARY reports. Rewritten in the
+    // same run as the pins so the bot commit is self-consistent: a missing
+    // declaration throws here, before anything is written, rather than failing
+    // Validate later.
+    const { source: constants, from: oldConstant } = bumpVersionConstant(
       readFileSync(capabilitiesPath, "utf8"),
       { name: VERSION_CONSTANT, to: base }
     );
 
-    writeFileSync(packageJsonPath, bumped);
+    writeFileSync(packageJsonPath, binaryBump.source);
     writeFileSync(capabilitiesPath, constants);
-    log(`Rewrote ${count} pins in ${packageJsonPath} to ${upstream}.`);
     log(
-      `Rewrote ${VERSION_CONSTANT} in ${capabilitiesPath}: ${from} -> ${base}.`
+      `Rewrote ${binaryBump.count} binary pins to ${base} and the grammar pin to ${upstream} in ${packageJsonPath}.`
+    );
+    log(
+      `Rewrote ${VERSION_CONSTANT} in ${capabilitiesPath}: ${oldConstant} -> ${base}.`
     );
   }
 
   // The changelog a reviewer wants is UPSTREAM's, not ours. Our stamp says when
-  // the package was built; `v<base>` is the release whose behaviour changes.
+  // the grammars were packaged; `v<base>` is the release whose behaviour
+  // changes.
   if (notesOut && ahead) {
     const release = await releaseFor(manifest.upstream.repository, `v${base}`);
     writeNotesFile(
@@ -312,13 +303,13 @@ async function main({
   }
 
   setOutput("update", String(ahead));
-  setOutput("vale_version", upstream);
+  setOutput("grammars_version", upstream);
   setOutput("pinned_version", pinned);
   setOutput("base_version", base);
   return comparison;
 }
 
-module.exports = { baseVersion, collectPins, main, resolvePublishedVersion };
+module.exports = { baseVersion, collectPins, main };
 
 if (require.main === module) {
   main().catch((error) => {

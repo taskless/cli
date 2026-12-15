@@ -5,9 +5,9 @@
  * Tests for vale-upgrade-detect.cjs — the consumer half of the Vale pipeline.
  *
  * The state worth guarding against here is not "we missed a release". It is
- * "we upgraded into a half-published set", which produces pins that resolve on
- * some platforms and 404 on others, and which no amount of local testing on one
- * machine would reveal.
+ * "we upgraded into a release that is not all there": a platform upstream has
+ * not published, whose pin 404s on machines other than this one, or a binary
+ * whose grammars belong to another release.
  */
 
 const test = require("node:test");
@@ -21,26 +21,47 @@ const { baseVersion, collectPins, main } = require("./vale-upgrade-detect.cjs");
 const MANIFEST = { upstream: { repository: "errata-ai/vale" } };
 
 const PLATFORMS = [
-  "@taskless/vale-darwin-arm64",
-  "@taskless/vale-darwin-x64",
-  "@taskless/vale-linux-arm64",
-  "@taskless/vale-linux-x64",
-  "@taskless/vale-win32-arm64",
-  "@taskless/vale-win32-x64",
+  "@vale-cli/vale-darwin-arm64",
+  "@vale-cli/vale-darwin-x64",
+  "@vale-cli/vale-linux-arm64",
+  "@vale-cli/vale-linux-x64",
+  "@vale-cli/vale-win32-arm64",
+  "@vale-cli/vale-win32-x64",
 ];
 
-const pinnedAt = (version) => ({
+const GRAMMARS = "@taskless/vale-grammars";
+
+/** A consistent manifest: grammars at `stamped`, binaries at its release. */
+const pinnedAt = (stamped) => ({
+  dependencies: { [GRAMMARS]: stamped, zod: "^4" },
   optionalDependencies: Object.fromEntries(
-    PLATFORMS.map((name) => [name, version])
+    PLATFORMS.map((name) => [name, stamped.split("-")[0]])
   ),
 });
+
+/**
+ * An npm whose newest grammars are `stamped`, and where upstream has published
+ * `binaries` (that release by default) for every platform not in `missing`.
+ */
+const npm =
+  (stamped, { binaries = [stamped.split("-")[0]], missing = [] } = {}) =>
+  async (name) => {
+    if (name === GRAMMARS) {
+      return { "dist-tags": { latest: stamped }, versions: { [stamped]: {} } };
+    }
+    assert.ok(PLATFORMS.includes(name), `unexpected lookup of ${name}`);
+    const versions = missing.includes(name) ? [] : binaries;
+    return {
+      "dist-tags": { latest: versions.at(-1) },
+      versions: Object.fromEntries(versions.map((version) => [version, {}])),
+    };
+  };
 
 const sourcePinnedAt = (version) =>
   `${JSON.stringify(
     {
       name: "@taskless/cli",
       ...pinnedAt(version),
-      dependencies: { zod: "^4" },
     },
     undefined,
     2
@@ -87,8 +108,7 @@ async function run({
   try {
     const comparison = await main({
       argv: wantNotes ? [...argv, "--notes-out", notesPath] : argv,
-      latestVersion: async (name) =>
-        typeof published === "string" ? published : published[name],
+      packument: typeof published === "string" ? npm(published) : published,
       releaseFor: async (repository, tag) => {
         tagsFetched.push(`${repository}@${tag}`);
         return release;
@@ -145,7 +165,7 @@ test("a newer published set is an upgrade", async () => {
   });
 
   assert.equal(outputs.update, "true");
-  assert.equal(outputs.vale_version, "3.21.0-20260914010203");
+  assert.equal(outputs.grammars_version, "3.21.0-20260914010203");
   assert.equal(outputs.pinned_version, "3.20.0-20260907164938");
   // The plain version is what the changelog and the release note talk about.
   assert.equal(outputs.base_version, "3.21.0");
@@ -175,46 +195,77 @@ test("a newer stamp of the same Vale version is still an upgrade", async () => {
 });
 
 /**
- * The failure this script exists to refuse. release-vale.yml publishes six
- * packages in a loop and can leave the set split across two versions if a
- * publish fails partway; upgrading into that pins some platforms to something
- * npm does not serve.
+ * The failure this script exists to refuse: the grammars are out, and upstream
+ * has not published the release for one platform. Pinning it breaks installs
+ * there and nowhere else.
  */
-test("a half-published set aborts rather than upgrading into it", async () => {
+test("a platform upstream has not published aborts the upgrade", async () => {
+  const source = sourcePinnedAt("3.20.0-20260907164938");
   await assert.rejects(
     run({
-      packageJson: pinnedAt("3.20.0-20260907164938"),
-      published: Object.fromEntries(
-        PLATFORMS.map((name, index) => [
-          name,
-          index === 0 ? "3.21.0-20260914010203" : "3.20.0-20260907164938",
-        ])
-      ),
+      packageJson: JSON.parse(source),
+      packageJsonSource: source,
+      published: npm("3.21.0-20260914010203", {
+        missing: ["@vale-cli/vale-win32-arm64"],
+      }),
+      argv: ["--write"],
     }),
-    /not at one version, so it is mid-publish or partially failed/
+    /has not published these binaries at 3\.21\.0: @vale-cli\/vale-win32-arm64$/
   );
 });
 
-test("pins that disagree with each other abort", () => {
-  assert.throws(
-    () =>
-      collectPins({
-        optionalDependencies: {
-          "@taskless/vale-darwin-arm64": "3.20.0-20260907164938",
-          "@taskless/vale-linux-x64": "3.19.0-20260901000817",
-        },
-      }),
-    /pins disagree/
-  );
+test("upstream ahead of the grammars proposes nothing", async () => {
+  const { outputs } = await run({
+    packageJson: pinnedAt("3.20.0-20260907164938"),
+    published: npm("3.20.0-20260907164938", { binaries: ["3.20.0", "3.21.0"] }),
+  });
+  assert.equal(outputs.update, "false");
 });
 
-test("an unstamped pin aborts, because it could never have been published", () => {
+/** Upstream is two releases ahead, the grammars one: upgrade to the pair. */
+test("the upgrade goes to the grammars' release, not upstream's latest", async () => {
+  const source = sourcePinnedAt("3.20.0-20260907164938");
+  const { outputs, written } = await run({
+    packageJson: JSON.parse(source),
+    packageJsonSource: source,
+    published: npm("3.21.0-20260914010203", {
+      binaries: ["3.20.0", "3.21.0", "3.22.0"],
+    }),
+    argv: ["--write"],
+  });
+  assert.equal(outputs.base_version, "3.21.0");
+  assert.deepEqual(JSON.parse(written), {
+    name: "@taskless/cli",
+    ...pinnedAt("3.21.0-20260914010203"),
+  });
+});
+
+test("binary pins that disagree with each other abort", () => {
+  const manifest = pinnedAt("3.20.0-20260907164938");
+  manifest.optionalDependencies["@vale-cli/vale-linux-x64"] = "3.19.0";
+  assert.throws(() => collectPins(manifest), /pins disagree/);
+});
+
+test("a grammar pin for another Vale release aborts", () => {
+  const manifest = pinnedAt("3.20.0-20260907164938");
+  manifest.dependencies[GRAMMARS] = "3.19.0-20260901000817";
+  assert.throws(() => collectPins(manifest), /pins disagree/);
+});
+
+test("an unstamped grammar pin aborts, because it could never have been published", () => {
+  const manifest = pinnedAt("3.20.0-20260907164938");
+  manifest.dependencies[GRAMMARS] = "3.20.0";
+  assert.throws(() => collectPins(manifest), /not a stamped version/);
+});
+
+test("a manifest missing either kind of pin aborts", () => {
+  const { dependencies, optionalDependencies } = pinnedAt(
+    "3.20.0-20260907164938"
+  );
+  assert.throws(() => collectPins({ dependencies }), /no @vale-cli\/vale-\*/);
   assert.throws(
-    () =>
-      collectPins({
-        optionalDependencies: { "@taskless/vale-linux-x64": "3.20.0" },
-      }),
-    /not a stamped version/
+    () => collectPins({ optionalDependencies }),
+    /no @taskless\/vale-grammars/
   );
 });
 
@@ -226,9 +277,10 @@ test("--write moves every pin and nothing else", async () => {
     argv: ["--write"],
   });
 
-  assert.equal(written.match(/3\.21\.0-20260914010203/g).length, 6);
-  assert.doesNotMatch(written, /3\.20\.0-20260907164938/);
-  assert.match(written, /"zod": "\^4"/);
+  assert.deepEqual(JSON.parse(written), {
+    name: "@taskless/cli",
+    ...pinnedAt("3.21.0-20260914010203"),
+  });
 });
 
 /**
@@ -301,7 +353,7 @@ test("a refused constant rewrite leaves package.json untouched", async () => {
     await assert.rejects(
       main({
         argv: ["--write"],
-        latestVersion: async () => "3.21.0-20260914010203",
+        packument: npm("3.21.0-20260914010203"),
         packageJsonPath,
         packageJson: pinnedAt("3.20.0-20260907164938"),
         capabilitiesPath,
@@ -339,66 +391,18 @@ test("base version strips the stamp", () => {
   assert.throws(() => baseVersion("3.21.0"), /not a stamped version/);
 });
 
-// ---------------------------------------------------------------------------
-// The grammar package (openspec/changes/vale-grammars-package)
-//
-// @taskless/vale-grammars matches the same @taskless/vale-* prefix, so once
-// the CLI pins it, it is a seventh member of the set with no change here. It
-// is a regular dependency rather than an optional one, since every host needs
-// it, which is the case these tests pin.
-// ---------------------------------------------------------------------------
-
-const GRAMMARS = "@taskless/vale-grammars";
-
-const sourceWithGrammarsAt = (version) =>
-  `${JSON.stringify(
-    {
-      name: "@taskless/cli",
-      dependencies: { [GRAMMARS]: version, zod: "^4" },
-      ...pinnedAt(version),
-    },
-    undefined,
-    2
-  )}\n`;
-
-test("--write moves the grammar pin with the six platform pins", async () => {
-  const source = sourceWithGrammarsAt("3.27.0-20261117230017");
-  const { written } = await run({
+/** A repackaging fix moves the grammar stamp alone; the binaries stay put. */
+test("--write for a newer stamp of the same release moves only the grammar pin", async () => {
+  const source = sourcePinnedAt("3.20.0-20260907164938");
+  const { written, capabilitiesWritten } = await run({
     packageJson: JSON.parse(source),
     packageJsonSource: source,
-    published: "3.28.0-20261201000000",
+    published: "3.20.0-20260908000000",
     argv: ["--write"],
   });
-  const pins = JSON.parse(written);
-  assert.equal(pins.dependencies[GRAMMARS], "3.28.0-20261201000000");
-  assert.equal(written.match(/3\.28\.0-20261201000000/g).length, 7);
-  assert.doesNotMatch(written, /3\.27\.0-20261117230017/);
-  assert.equal(pins.dependencies.zod, "^4");
-});
-
-test("grammars published at a different version block the upgrade", async () => {
-  // Binaries out at the new stamp, grammars still at the old one: upgrading
-  // would pin a grammar package npm does not serve at that version.
-  const source = sourceWithGrammarsAt("3.27.0-20261117230017");
-  await assert.rejects(
-    run({
-      packageJson: JSON.parse(source),
-      published: Object.fromEntries([
-        ...PLATFORMS.map((name) => [name, "3.28.0-20261201000000"]),
-        [GRAMMARS, "3.27.0-20261117230017"],
-      ]),
-    }),
-    /not at one version, so it is mid-publish or partially failed/
+  assert.equal(
+    written,
+    source.replace("3.20.0-20260907164938", "3.20.0-20260908000000")
   );
-});
-
-test("a grammar pin that disagrees with the platform pins aborts", () => {
-  assert.throws(
-    () =>
-      collectPins({
-        dependencies: { [GRAMMARS]: "3.26.0-20261102164455" },
-        ...pinnedAt("3.27.0-20261117230017"),
-      }),
-    /pins disagree/
-  );
+  assert.equal(capabilitiesWritten, CAPABILITIES_AT("3.20.0"));
 });
