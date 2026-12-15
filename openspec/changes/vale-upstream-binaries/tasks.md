@@ -2,8 +2,8 @@
 
 ## 1. Confirm upstream 3.29.0 is a drop-in
 
-- [ ] 1.1 For each of the six platforms, `npm pack` `@vale-cli/vale-<platform>@3.29.0` and `@taskless/vale-<platform>@3.29.0-20261202070856`, and compare the executable SHA256. Record the six results in design.md Context. Verified when all six match, or when any mismatch is written up as a finding before going on.
-- [ ] 1.2 Confirm every upstream platform package declares `os`/`cpu`, no `bin`, no `scripts`, and ships `vale` (`vale.exe` on win32). Verified with `npm view <pkg>@3.29.0 os cpu bin scripts` for each.
+- [x] 1.1 For each of the six platforms, `npm pack` `@vale-cli/vale-<platform>@3.29.0` and `@taskless/vale-<platform>@3.29.0-20261202070856`, and compare the executable SHA256. Record the six results in design.md Context. Verified when all six match, or when any mismatch is written up as a finding before going on.
+- [x] 1.2 Confirm every upstream platform package declares `os`/`cpu`, no `bin`, no `scripts`, and ships `vale` (`vale.exe` on win32). Verified with `npm view <pkg>@3.29.0 os cpu bin scripts` for each.
 
 ## 2. Switch the CLI's pins and resolver (layer 1)
 
@@ -27,7 +27,7 @@
 
 ## 5. Layer 1 end-to-end and changeset
 
-- [ ] 5.1 Write the changeset on this bottom branch: `patch` for `@taskless/cli`, saying the Vale binary now comes from `@vale-cli/vale-<platform>` and that the Vale release is unchanged.
+- [x] 5.1 Write the changeset on this bottom branch: `patch` for `@taskless/cli`, saying the Vale binary now comes from `@vale-cli/vale-<platform>` and that the Vale release is unchanged.
 - [ ] 5.2 `pnpm build:next`, `npm pack` the CLI, install the tarball into a scratch directory with `pnpm` (isolated, `--ignore-scripts`), and run `taskless check` against a fixture with a Vale rule over a `.ts` file. Verified when findings match `main`'s and no grammar-missing notice appears.
 - [ ] 5.3 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`, all passing. Push layer 1 and open its PR.
 
