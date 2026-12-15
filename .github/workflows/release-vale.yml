@@ -1,306 +1,88 @@
 # SPDX-License-Identifier: MIT
-# Vale platform packages — detect upstream releases, then publish @taskless/vale-*.
+# Vale's grammars — notice an upstream release, package its grammars, publish.
 #
-# Standalone by design. This workflow does not touch the CLI release workflows
-# and they do not touch these packages: the platform packages are in the
-# changesets `ignore` list, their versions are stamped here rather than bumped
-# by a changeset, and release-cli.yml's "is main's version on npm yet?" check
-# reads packages/cli/package.json only.
+# WHAT THIS PUBLISHES. One package, `@taskless/vale-grammars`: the tree-sitter
+# grammars Vale uses to find comments in source code, which upstream ships apart
+# from the binary and does not publish to npm. The binary is upstream's own
+# `@vale-cli/vale-<platform>`. No Vale executable is ever packaged here.
 #
-# TWO PHASES, because the trust boundary is code review (design D6):
+# Standalone by design. The CLI release workflows do not touch this package and
+# this does not touch them: it is in the changesets `ignore` list, and its
+# version is stamped here rather than bumped by a changeset.
 #
-#   detect   Runs on a schedule with NO npm credential and NO OIDC identity. It
-#            compares the latest upstream Vale release against the version
-#            pinned in .github/scripts/vale-manifest.json. When upstream is
-#            ahead it opens a pull request that updates the pinned version, the
-#            six binary SHA256 digests taken from upstream's own checksums file,
-#            and one digest per grammar archive taken from GitHub's record of
-#            each release asset (upstream's checksums file does not cover
-#            those). It carries upstream's release notes so a reviewer can see
-#            what the digests are for. It publishes nothing.
+# NOBODY APPROVES A RELEASE, on purpose. This used to open a pull request with
+# SHA256 digests for a person to review. A reviewer has no independent way to
+# judge a digest GitHub recorded for an upstream asset, so the review decided
+# nothing, and 3.30.0 was accepted and never published. Two checks replace it:
 #
-#            That pull request lives on ONE ROLLING BRANCH,
-#            `vendor/vale/republish`, rebuilt and retitled as upstream moves
-#            rather than accumulating a branch per release. `vendor-pr.cjs` owns
-#            that lifecycle and its two force-push guards, and every vendor
-#            workflow uses it, so they behave identically.
+#   integrity  every archive must match the digest GitHub recorded when upstream
+#              uploaded it, checked before the archive is opened.
+#   fitness    upstream's own Vale for that release must read comments in every
+#              source language the CLI lints, using the packed grammars.
 #
-#            THIS IS THE PRODUCER HALF ONLY. Publishing a platform package
-#            changes nothing for a consumer (see APPROVAL POLICY below); moving
-#            the CLI's pins onto the published set is `vale-upgrade.yml`, on
-#            `vendor/vale/upgrade`. Do not add that here — it needs no npm
-#            credential and belongs nowhere near one.
+# A person still reviews every new Vale, where it decides something: publishing
+# here changes no consumer, because the CLI pins the grammars and the binaries
+# exactly, and `vale-upgrade.yml` proposes moving those pins as a pull request
+# that runs the full suite.
 #
-#   publish  Runs on the push to main that merges that pull request — i.e. once
-#            a human has reviewed the digests. Split further into `gate`,
-#            `prepare`, and `publish` below, where `gate` decides whether the
-#            pinned version still needs publishing at all.
+# FOUR JOBS, split by what each may hold:
 #
-# A single job that discovered a digest and then verified downloads against the
-# digest it had just discovered would verify nothing. Splitting the phases is
-# what makes the automation trustworthy: nothing is published on bytes nobody
-# signed off on, and nobody has to notice a Vale release for the process to run.
+#   resolve  reads GitHub and npm, and decides whether there is anything to do.
+#   prepare  downloads third-party bytes, verifies them, and packs the tarball.
+#            Runs nothing it downloaded.
+#   test     runs upstream's downloaded Vale executable against that tarball.
+#            A job of its own, because the executable is code nobody has looked
+#            at. It passes nothing on: `publish` takes the tarball `prepare`
+#            uploaded, so this job can stop a release but not alter one.
+#   publish  holds the OIDC identity. It checks out nothing, downloads nothing
+#            from upstream, and handles only the sealed tarball.
 #
-# WHAT BOUNDS A RUN is the upstream-version comparison plus the `gate` job, and
-# the distinction between them is worth stating precisely because half of it is
-# a trap (design D5).
+# The first three have `contents: read`, no environment, and no id-token, so
+# none of them can publish or mint a token whatever they download or run.
 #
-# A check against the STAMPED version — the thing release-cli.yml uses — cannot work
-# here: every publish stamps <valeVersion>-<yyyymmddhhmmss>, a version npm has
-# never seen, so it would answer "not published" every time and could never
-# suppress anything.
-#
-# A check against the BASE version is a different question and does work. "Has
-# anything been published for Vale 3.17.1?" is satisfied by a published 3.17.1
-# or any 3.17.1-* stamp, which is exactly the set this workflow can mint for it.
-# `gate` runs that check, because the push trigger below fires on ANY edit to
-# vale-manifest.json and a `paths:` filter cannot see why the file changed — a
-# reworded comment would otherwise publish seven packages. An explicit dispatch
-# passes --force and is never suppressed.
-#
-# WHY prepare AND publish ARE SEPARATE JOBS: `prepare` downloads third-party
-# bytes off the internet. It holds `contents: read`, no environment, and no
-# id-token, so it cannot publish or mint a token no matter what it downloads. It
-# verifies every archive against the committed digest, aborts the run on a
-# mismatch before anything is unpacked, and hands over `npm pack` tarballs. The
-# credentialed `publish` job therefore only ever handles bytes that already
-# matched a reviewed digest and are already sealed into a tarball. It does not
-# even check out the repository.
-#
-# WHY PACK BEFORE UPLOADING: actions/upload-artifact does not preserve file
-# modes, and the Vale executable has to reach npm with its executable bit set.
-# `npm pack` records modes inside the .tgz, so packing first and shipping the
-# tarball through the artifact keeps 0755 intact end to end.
-#
-# PUBLISHING IDENTITY is inherited, not reinvented: npm trusted publishing, a
-# short-lived OIDC-minted token, with no stored NPM_TOKEN anywhere. That binding
-# is registered PER PACKAGE on npmjs.com, and it names this workflow's FILENAME
-# and its environment — so renaming this file or changing `environment:` below
-# breaks every publish until the seven bindings are re-registered to match.
-# There is nothing to bind until the package name exists, so the FIRST publish
-# of each of the seven names (the six platform packages and
-# @taskless/vale-grammars) is a deliberate one-time manual step by a maintainer,
-# who then registers the trusted publisher. For a name added to an existing set,
-# that publish takes the set's current stamp (vale-prepare.cjs --version), so
-# every @taskless/vale-* pin can stay at one version. This workflow assumes that has already
-# happened for every name in the manifest, and there is no fallback token path
-# here on purpose.
-#
-# APPROVAL POLICY: the environment is `npm-autopublish`, which has NO required
-# reviewer — unlike `npm-production`, where @taskless/cli still waits for a
-# click. That is not a relaxation, because the review already happened
-# somewhere better: the manifest-update pull request IS the gate. A human reads
-# the upstream Vale version and every SHA256 digest there, and only merging
-# it can start a publish at all. An environment approval would be a second copy
-# of that same gate, asked at a point where nothing is left to decide — the
-# bytes were fixed when the digests were reviewed, and a reviewer standing at
-# the publish step has no new information to act on. Approvals that decide
-# nothing get clicked without being read, which weakens the one that matters.
-#
-# What still bounds an unattended publish: the deployment branch policy on
-# `npm-autopublish` restricts it to `main`, so no branch can reach the credential
-# by adding a job that names the environment; and publishing a platform package
-# changes no consumer, because the CLI pins each one exactly and a new version
-# reaches a user only when someone reviews a bump to that pin. Do not "simplify"
-# this back onto `npm-production` to make the two release workflows match — they
-# differ on purpose, and the reason is the pin, not the package.
-#
-# BOOTSTRAPPING A NEW PACKAGE NAME, once:
-#
-#     node .github/scripts/vale-prepare.cjs --out .vale-dist
-#     npm publish --access public --tag latest .vale-dist/<name>.tgz
-#     git checkout -- packages/vale-*/package.json   # drop the local stamp
-#
-# Publish the packed tarball rather than the directory: the committed
-# package.json carries the placeholder version 0.0.0 and no binary, so a bare
-# `npm publish` in a package directory would burn the name on an empty 0.0.0.
-# Provenance is omitted from the manual step (it needs a CI OIDC identity).
-#
-# THEN REGISTER THE TRUSTED PUBLISHER. This is not optional: the publish job
-# below holds no npm token, only an OIDC identity, so until the package names
-# this workflow as a trusted publisher every CI publish of it fails. On
-# npmjs.com, the package's Settings -> Trusted Publisher -> GitHub Actions:
+# PUBLISHING IDENTITY is npm trusted publishing: a short-lived OIDC token, with
+# no stored NPM_TOKEN anywhere. The binding is registered on npmjs.com and names
+# this workflow's FILENAME and its environment, so renaming this file or changing
+# `environment:` below breaks every publish until it is re-registered:
 #
 #     Organization or user:  taskless
 #     Repository:            cli
 #     Workflow filename:     release-vale.yml
 #     Environment name:      npm-autopublish
 #
-# Skipping it fails late and quietly. @taskless/vale-grammars was bootstrapped
-# by hand on 2026-11-20 without this step, and the first release that included
-# it (3.28.1, run 46330880954) published the six platform packages and got a
-# 404 on the seventh. The set was left at two versions, and the downstream
-# upgrade detector refused to read it, which is correct but says nothing about
-# the cause. The publish step now names it (see the 404 handling there).
-#
 # Action refs are pinned to commit SHAs; the trailing comment records the tag.
 
 name: Release Vale
 
 on:
-  # Detect only. Weekly is a deliberate cadence choice: a Vale security release
-  # should be mirrored faster than that, which is what the manual `detect`
-  # dispatch below is for.
+  # Daily, half an hour before vale-upgrade.yml's own schedule. An unchanged
+  # upstream costs two reads and stops in `resolve`.
   schedule:
-    - cron: "23 7 * * 1"
-
-  # Publish. This path fires exactly when a reviewed manifest change lands on
-  # main, which is the merge of a detect pull request. An ordinary push to main
-  # does not touch the manifest, so it starts no job here at all.
-  push:
-    branches: [main]
-    paths:
-      - ".github/scripts/vale-manifest.json"
+    - cron: "23 7 * * *"
 
   workflow_dispatch:
     inputs:
-      phase:
-        description: "detect: check upstream and open a PR. publish: stamp and publish the pinned version."
-        type: choice
-        options:
-          - detect
-          - publish
-        default: detect
+      republish:
+        description: "Publish the latest release's grammars again at a new stamp, for a packaging fix."
+        type: boolean
+        default: false
 
 # No workflow-wide grants; each job asks for exactly what it needs.
 permissions: {}
 
-# One at a time, so a scheduled detect cannot race a publish.
+# One at a time, so a dispatch cannot race the schedule into two stamps.
 concurrency: release-vale
 
 jobs:
-  detect:
-    name: Detect upstream Vale
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && inputs.phase == 'detect')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the vendor/vale/republish branch
-      pull-requests: write # open the manifest update PR
-    steps:
-      # Credentials persist here because this job pushes a branch. It holds no
-      # npm identity and no id-token, and it never runs downloaded code.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-
-      # No install step: the script is zero-dependency CommonJS. GITHUB_TOKEN is
-      # passed only to raise the GitHub API rate limit; the endpoints are public.
-      #
-      # `--notes-out` writes upstream's release notes for the proposed version
-      # to a file, which the next step appends to the pull request body. A
-      # reviewer's job here is to decide whether these bytes should be
-      # publishable, and a bare version number with a list of digests does not say
-      # whether the release is a security fix or a docs pass. The notes arrive
-      # as a FILE rather than a step output because they are third-party
-      # Markdown: a $GITHUB_OUTPUT line is delimited text that a release body
-      # containing the delimiter can break out of.
-      - id: detect
-        run: |
-          node .github/scripts/vale-detect.cjs \
-            --write --notes-out "${RUNNER_TEMP}/vale-release-notes.md"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Every value reaching the shell below goes through `env:` rather than
-      # `${{ }}` interpolation into the script body. The version has already been
-      # validated as major.minor.patch by the script, but the pattern is the
-      # rule regardless of the value.
-      #
-      # "accept upstream", not "pin". This proposal changes NOTHING a consumer
-      # installs: it records which upstream release we are willing to package
-      # and republish. The pins a user resolves move in `vale-upgrade.yml`,
-      # whose PR says "upgrade to". Two stages, two verbs, so a title says which
-      # one you are looking at — they otherwise differ only in the word `pin`,
-      # which was on the wrong one.
-      #
-      # The branch and pull request lifecycle is `vendor-pr.cjs`, shared with
-      # every vendor workflow: one rolling `vendor/vale/republish` branch,
-      # rebuilt from `main`, retitled and rewritten as upstream moves, and
-      # force-pushed only when the proposal actually changed and only when this
-      # workflow wrote what is already there.
-      - name: Propose the bump
-        if: steps.detect.outputs.update == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VALE_VERSION: ${{ steps.detect.outputs.vale_version }}
-          PINNED_VERSION: ${{ steps.detect.outputs.pinned_version }}
-        run: |
-          set -euo pipefail
-
-          # Composed as a FILE, not as an argument. The preamble is ours and the
-          # notes appended below it are upstream's, and the quoted heredoc plus
-          # `cat` means neither the shell nor gh ever interprets the latter.
-          body="${RUNNER_TEMP}/vale-pr-body.md"
-          cat > "$body" <<'BODY'
-          Upstream Vale is ahead of the version this repository packages.
-
-          This updates `.github/scripts/vale-manifest.json` to the new upstream
-          version, replaces every platform's SHA256 with the digest from
-          upstream's `vale_<version>_checksums.txt`, and rewrites the grammar
-          list and digests from the release's `grammar-*.zip` assets. Upstream's
-          checksums file does not cover those archives, so each grammar digest
-          is the one GitHub records for the asset, which you can read back from
-          the releases API.
-
-          **Reviewing this is the trust boundary.** Merging it authorizes the
-          publish phase to download those exact archives and package them; a
-          download that does not match a digest here aborts the run and
-          publishes nothing. Check the digests against upstream's checksums file
-          for the release before approving.
-
-          Merging this triggers the publish phase, which stamps every platform
-          package `<valeVersion>-<yyyymmddhhmmss>` and publishes the set. That
-          publish is inert on its own: `@taskless/cli` pins exact versions, so
-          nothing reaches a consumer until that pin is deliberately bumped —
-          which is what `vale-upgrade.yml` proposes, separately, once this has
-          merged and published. Merging THIS changes nobody's install.
-
-          This pull request rolls: if upstream releases again before it merges,
-          the branch, title, and body are rewritten to the newer version rather
-          than a second pull request being opened. Push a commit to the branch
-          and that stops — the workflow will not force-push over a commit it did
-          not write.
-          BODY
-
-          # Absent only if the detect step reported ahead and then wrote no
-          # notes, which it cannot — so warn rather than skip silently.
-          notes="${RUNNER_TEMP}/vale-release-notes.md"
-          if [ -f "$notes" ]; then
-            printf '\n---\n\n' >> "$body"
-            cat "$notes" >> "$body"
-          else
-            echo "::warning::no release notes file at ${notes}"
-          fi
-
-          node .github/scripts/vendor-pr.cjs \
-            --branch vendor/vale/republish \
-            --title "chore(vale): accept upstream Vale ${VALE_VERSION}" \
-            --message "chore(vale): accept upstream Vale ${VALE_VERSION}" \
-            --body-file "$body" \
-            --label skip-changeset \
-            -- .github/scripts/vale-manifest.json
-
-  # Is there anything to publish? The push trigger fires on ANY edit to
-  # vale-manifest.json — a reworded comment, a reformat, a digest correction —
-  # and it cannot tell those from a version bump. Without this gate each of them
-  # publishes seven packages at a fresh <valeVersion>-<timestamp> stamp, which
-  # nothing downstream can absorb because every stamp is novel by construction.
-  #
-  # Cheap on purpose: it reads the registry and decides BEFORE `prepare`
-  # downloads ~60 MB of third-party archives. Credential-free, like prepare.
-  gate:
-    name: "publish gate"
-    if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.phase == 'publish')
+  resolve:
+    name: Compare upstream with npm
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout only
     outputs:
       should_publish: ${{ steps.gate.outputs.should_publish }}
+      vale_version: ${{ steps.gate.outputs.vale_version }}
+      modules: ${{ steps.gate.outputs.modules }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -308,114 +90,103 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-      # --force on dispatch: an explicit human request publishes even when the
-      # pinned version is already out. Only the automatic push path is gated.
+      # No install step: the script is zero-dependency CommonJS. GITHUB_TOKEN
+      # only raises the API rate limit; the endpoints are public.
       - id: gate
-        run: |
-          node .github/scripts/vale-gate.cjs \
-            ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: node .github/scripts/vale-gate.cjs ${{ inputs.republish && '--force' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Credential-free. Downloads third-party bytes, verifies them against the
-  # reviewed digests, and produces tarballs. Cannot publish anything.
   prepare:
-    name: Fetch, verify, stamp, pack
-    needs: gate
-    if: needs.gate.outputs.should_publish == 'true'
+    name: Fetch, verify, pack
+    needs: resolve
+    if: needs.resolve.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout only
     outputs:
       version: ${{ steps.prepare.outputs.version }}
-      vale_version: ${{ steps.prepare.outputs.vale_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # nothing here writes to git
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-
-      # No dependency install at all: the script is zero-dependency CommonJS and
-      # unpacks with `tar` and `unzip`, both present on ubuntu-latest. Nothing
-      # from npm runs in this job beyond `npm pack` on our own packages.
+      # The script validates both values again before using either.
       - id: prepare
         run: node .github/scripts/vale-prepare.cjs --out .vale-dist
+        env:
+          VALE_VERSION: ${{ needs.resolve.outputs.vale_version }}
+          GRAMMAR_MODULES: ${{ needs.resolve.outputs.modules }}
 
       # `include-hidden-files` is REQUIRED because the output directory is
-      # dot-prefixed. upload-artifact has excluded hidden files by default since
-      # v4.4, and a leading-dot DIRECTORY makes everything beneath it hidden —
-      # so `.vale-dist/*.tgz` silently matched nothing even though `prepare`
-      # had just written its tarballs there. `if-no-files-found: error` is what
-      # turned that into a failed run rather than an empty artifact handed to
-      # the publish job; keep both.
+      # dot-prefixed: upload-artifact excludes hidden files by default, and a
+      # leading-dot DIRECTORY makes everything beneath it hidden.
+      # `if-no-files-found: error` turns an empty match into a failed run.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: vale-tarballs
+          name: vale-grammars
           path: .vale-dist/*.tgz
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
+  test:
+    name: Read every language with upstream's Vale
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # checkout only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: vale-grammars
+          path: tarball
+      # Installs @vale-cli/vale-linux-x64 at the same release, with lifecycle
+      # scripts off. It fails if upstream has not published that release to npm
+      # yet; the next day's run tries again.
+      - run: node .github/scripts/vale-grammars-test.cjs tarball/*.tgz
+
   publish:
     name: Publish to npm
-    needs: prepare
+    needs: [prepare, test]
     # DELIBERATE DUPLICATE of the `npm-autopublish` deployment branch policy.
-    # The duplication IS the point: two independent controls, one of which lives
-    # in a settings page and one of which lives here, in a file that cannot
-    # change without code review. Do not delete this as redundant with the
-    # environment — the environment is exactly what it is defending against.
+    # With no reviewer, the branch restriction is the only control over where a
+    # publish can run from. One copy lives in a settings page, where an edit by
+    # someone who does not know it matters leaves no trace. This one lives in a
+    # file that cannot change without code review. Do not delete it as redundant.
     #
-    # This became load-bearing when the required reviewer went away. Under
-    # `npm-production` an off-`main` publish had to get past the branch policy
-    # AND a human clicking approve; with the reviewer gone the branch policy is
-    # the only thing left, and a settings edit by someone who does not know it
-    # is load-bearing silently enables publishing from any branch. That failure
-    # is an ABSENCE, so nothing goes red when it happens.
-    #
-    # One expression covers both ways this job can be reached. The `push` path
-    # is already `branches: [main]`, so the guard is a no-op there and costs
-    # nothing. The `workflow_dispatch` path is the real case: a dispatch runs
-    # from whatever ref it was launched on, and `github.ref` is that ref.
-    #
-    # Only `publish` is guarded, on purpose. `gate` and `prepare` hold no
-    # environment, no id-token, and only `contents: read`, so running them off
-    # `main` publishes nothing — it is a useful dry run of the digest
-    # verification and the pack. Guarding them instead would protect this job
-    # only by inference through `needs:`, which is one control with a spare
-    # rather than two controls.
+    # Only `publish` is guarded, so a dispatch from another branch is a useful
+    # dry run of everything else.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The scoping and audit boundary for the release, and where the npm trusted
-    # publisher for each @taskless/vale-* package is bound. Reviewer-free by
-    # design (see APPROVAL POLICY in the header): the manifest pull request is
-    # the gate, and this environment's branch policy still confines the
-    # credential to `main`. Changing this name requires re-registering all seven
-    # bindings on npmjs.com first — the environment is part of the binding.
     environment: npm-autopublish
     permissions:
       contents: read
       id-token: write # OIDC → short-lived npm auth + build provenance
     steps:
-      # Deliberately no checkout. This job publishes tarballs the previous job
-      # already verified and sealed; it has no reason to hold repository source
-      # while an OIDC identity exists.
+      # Deliberately no checkout: this job has no reason to hold repository
+      # source while an OIDC identity exists.
       #
       # setup-node >= v7 is the floor here; release-cli.yml's publish job
-      # explains why (`always-auth` in .npmrc until v6.1, a dummy
-      # NODE_AUTH_TOKEN in env until v7). The warning in issue #294 came from
-      # this step's .npmrc under v4.4.0.
-      #
-      # A literal major rather than `node-version-file: .nvmrc`, because there
-      # is no checkout here for the file to be read from. Keep it equal to
-      # .nvmrc; this is the one place in the workflows the number is repeated.
+      # explains why. A literal major rather than `node-version-file: .nvmrc`,
+      # because there is no checkout for the file to be read from. Keep it equal
+      # to .nvmrc.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: vale-tarballs
-          path: tarballs
+          name: vale-grammars
+          path: tarball
 
       # OIDC trusted publishing and provenance need npm >= 11.5.1. Pinned, not
       # @latest, so publish behavior cannot change unreviewed. --ignore-scripts:
@@ -423,67 +194,39 @@ jobs:
       - run: npm install -g npm@12.0.1 --ignore-scripts
 
       # `--tag latest` is required, not cosmetic: every version here is a semver
-      # prerelease by design (D4), and npm refuses to publish a prerelease onto
-      # the default tag without being told. Tagging them `latest` is right —
-      # these are not preview builds, they are the only builds, and the
-      # prerelease component exists to defeat range matching, not to signal
-      # instability.
-      - name: Publish every tarball
-        working-directory: tarballs
+      # prerelease by design, and npm refuses to publish a prerelease onto the
+      # default tag without being told. These are the only builds, not previews.
+      #
+      # The `npm view` guard makes a re-run of this job idempotent: the version
+      # was stamped once, in `prepare`, so finding it means an earlier attempt
+      # published it.
+      - name: Publish
         env:
-          STAMPED_VERSION: ${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          shopt -s nullglob
-          tarballs=(*.tgz)
-          if [ "${#tarballs[@]}" -eq 0 ]; then
-            echo "No tarballs in the artifact — refusing to report success." >&2
-            exit 1
+          set -euo pipefail
+          package="@taskless/vale-grammars"
+          if npm view "${package}@${VERSION}" version >/dev/null 2>&1; then
+            echo "${package}@${VERSION} is already published."
+            exit 0
           fi
-          echo "Publishing ${#tarballs[@]} package(s) at ${STAMPED_VERSION}."
+          npm publish --provenance --access public --tag latest ./tarball/*.tgz
 
-          # The loop deliberately does not stop at the first failure, and the
-          # step deliberately does not lean on `set -e` here. Seven sequential
-          # publishes are seven chances for a transient registry error, and
-          # aborting midway leaves the set partially released — some platforms
-          # resolvable at this version, others not, which is the one state the
-          # CLI's exact cross-package pins cannot tolerate. Attempting all seven
-          # and failing at the end means one re-run has at most the stragglers
-          # left to do.
-          #
-          # That re-run is what the `npm view` guard is for: a tarball is
-          # immutable and its version is stamped once, in prepare, so a package
-          # already at this version was published by an earlier attempt of this
-          # same release. Skipping it is idempotent, where re-publishing would
-          # fail with "cannot publish over the previously published version"
-          # and strand every package after it.
-          failed=()
-          for tarball in "${tarballs[@]}"; do
-            echo "::group::$tarball"
-            name="$(tar -xzOf "$tarball" package/package.json | node -e 'let raw = ""; process.stdin.on("data", (chunk) => { raw += chunk; }).on("end", () => { console.log(JSON.parse(raw).name); });')"
-            if npm view "${name}@${STAMPED_VERSION}" version >/dev/null 2>&1; then
-              echo "${name}@${STAMPED_VERSION} is already published — skipping."
-            elif npm publish --provenance --access public --tag latest "./$tarball" >publish.log 2>&1; then
-              cat publish.log
-            else
-              cat publish.log
-              echo "::error::failed to publish ${name}@${STAMPED_VERSION}"
-              # With no token configured, a package that does not list this
-              # workflow as a trusted publisher gets no OIDC credential, and
-              # npm reports the anonymous PUT as a 404 on a name that plainly
-              # exists. Say so, because the 404 reads like a typo.
-              if grep -q 'E404' publish.log && npm view "${name}" name >/dev/null 2>&1; then
-                echo "::error::${name} exists on npm but rejected this publish with a 404: it most likely has no trusted publisher for taskless/cli release-vale.yml (environment npm-autopublish). Register one; the bootstrap notes at the top of release-vale.yml list the fields."
-              fi
-              failed+=("$name")
+      # `npm publish` returning is not the registry serving the new `latest`. On
+      # 3.29.0 that took 85 seconds. vale-upgrade.yml starts when this workflow
+      # completes and asks the registry at once, so hold until the answer is
+      # right. Never a failure: the package is out, and vale-upgrade.yml's daily
+      # schedule picks it up if this gives up.
+      - name: Wait for the registry to serve it
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          for _ in $(seq 1 20); do
+            latest="$(npm view @taskless/vale-grammars dist-tags.latest --prefer-online 2>/dev/null || true)"
+            if [ "$latest" = "$VERSION" ]; then
+              echo "npm serves ${VERSION} as latest."
+              exit 0
             fi
-            rm -f publish.log
-            echo "::endgroup::"
+            sleep 15
           done
-
-          if [ "${#failed[@]}" -ne 0 ]; then
-            echo "Failed to publish ${#failed[@]} of ${#tarballs[@]} package(s) at ${STAMPED_VERSION}:" >&2
-            printf '  %s\n' "${failed[@]}" >&2
-            echo "Re-run this job to retry them; already-published packages are skipped." >&2
-            exit 1
-          fi
-          echo "All ${#tarballs[@]} package(s) are published at ${STAMPED_VERSION}."
+          echo "::warning::npm does not serve ${VERSION} as latest after 5 minutes. The daily Upgrade Vale run will retry."

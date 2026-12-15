@@ -49,38 +49,21 @@
 name: Upgrade Vale
 
 on:
-  # THE MANIFEST COMMIT, not a clock. The only event that makes the pins fall
-  # behind is a republish, and a republish starts exactly when a reviewed
-  # manifest change lands on main — the merge of a release-vale.yml detect pull
-  # request. This is the same trigger release-vale.yml publishes on, so the two
-  # halves start from the same commit rather than this one polling for the
-  # other's result.
+  # The grammars are the last piece of a Vale release to reach npm, so the run
+  # that publishes them is what makes an upgrade possible. release-vale.yml holds
+  # until the registry serves what it published, so there is no race to wait out
+  # here. It also completes on the days it had nothing to do, and then this finds
+  # the pins current and stops.
   #
-  # Starting together is also the race. release-vale.yml has to fetch, verify,
-  # pack, and publish seven packages before the registry can answer "what is
-  # published" with the new set, and the detect step below asks the registry.
-  # Measured on 3.22.0: the manifest merged at 18:09:13Z, the publish run
-  # started three seconds later, the packages were stamped 18:09:30 — and a run
-  # of this workflow started at 18:09 would have compared the pins against the
-  # OLD latest, found nothing to do, and exited clean. The wait step before
-  # detect exists for that: vale-upgrade-wait.cjs holds until the `Release
-  # Vale` run for this same commit has concluded, then until the registry
-  # actually serves the set at (or past) the Vale version this commit's manifest records
-  # (not merely one newer than the pins: on 3.29.0 the pins were two releases
-  # behind and the registry still served 3.28.1, which an earlier wait took for
-  # the new release). It cannot fail the run; see below.
-  push:
+  # The run uses this file and the checkout from the default branch, never
+  # anything the triggering run produced.
+  workflow_run:
+    workflows: [Release Vale]
+    types: [completed]
     branches: [main]
-    paths:
-      - ".github/scripts/vale-manifest.json"
 
-  # A BACKSTOP, not the trigger. Before the push trigger above existed, this
-  # daily cron was the only thing that noticed a publish, and on 3.22.0 it
-  # noticed thirteen hours after the packages were on npm. Now it covers the
-  # cases the push run cannot: a publish that failed and was re-run by hand
-  # (a re-run is not a new push, so nothing above fires), and registry
-  # propagation slower than the wait below is willing to sit through. A push
-  # run that gives up says so in a warning and leaves the work to this.
+  # A BACKSTOP for a registry slower than that hold, and for a platform package
+  # upstream published late.
   schedule:
     - cron: "52 7 * * *"
 
@@ -93,9 +76,12 @@ concurrency: vale-upgrade
 jobs:
   upgrade:
     name: Upgrade the pinned Vale
+    # A failed grammar release leaves nothing new to propose.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
-      actions: read # wait on the Release Vale run for this commit
       contents: write # push the vendor/vale/upgrade branch
       pull-requests: write # open the upgrade PR
       issues: write # label the PR (the labels endpoint is an Issues one)
@@ -108,43 +94,6 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-
-      # THE PUBLISH RACE. On a push this run and the `Release Vale` run for the
-      # same commit started within seconds of each other, and the registry
-      # cannot serve packages that have not been published yet. The script
-      # holds until that run has concluded (polling every 30 s for up to 25
-      # minutes; on 3.22.0 the run had stamped the packages 14 s after it
-      # started, so the bound is for a queued runner, not for the work), then
-      # until the registry answers the exact question the detect step is about
-      # to ask with "a newer set, at or past the manifest's Vale version" (five probes a
-      # minute apart, using the same script with `--json` alone, a read that
-      # changes nothing). A newer set at an intermediate release, published
-      # while an earlier upgrade pull request was still open, counts as "not
-      # yet": proposing it would rebuild the upgrade branch at an older Vale
-      # than the release this push is for.
-      #
-      # EVERY EXIT HERE IS 0. A publish that concludes anything but success,
-      # one that never appears inside the bound, or a registry that has not
-      # reached the manifest's version at the end is a `::warning::` and `ready=false`, never a
-      # failed check: this workflow must not go red over a race it did not
-      # cause, and a red here would say "the upgrade is broken" when the truth
-      # is "the publish is". The daily schedule above retries once the packages
-      # are actually there, which is what a backstop is for.
-      #
-      # Not `if: github.event_name == 'push'`: the script reads the event
-      # itself and skips both waits with `ready=true` on anything else, because
-      # a scheduled or dispatched run has no publish to wait for (its commit is
-      # whatever main is, and the run list for that commit is empty by
-      # construction). Deciding inside the script rather than on the step keeps
-      # `ready` defined on every event; a skipped step has no outputs, and the
-      # detect step gates on this one. The full table of outcomes, including
-      # why a probe that ERRORS every time is also `ready=true`, is in the
-      # script's header.
-      - id: wait
-        name: Wait for the Release Vale run and the registry
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node .github/scripts/vale-upgrade-wait.cjs
 
       # No dependency install yet: the script is zero-dependency CommonJS, and
       # the install below has to come AFTER the bump so it resolves the new
@@ -165,10 +114,6 @@ jobs:
             --write --notes-out "${RUNNER_TEMP}/vale-release-notes.md"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # Skipped when the wait established there is nothing to upgrade to yet;
-        # every later step gates on this step's `update`, which a skipped step
-        # leaves empty, so they skip with it.
-        if: steps.wait.outputs.ready == 'true'
 
       # Resolution, not editing. `--lockfile-only` skips linking, so nothing is
       # downloaded and no lifecycle script runs. It fails if the pinned packages
@@ -266,7 +211,7 @@ jobs:
           node .github/scripts/vale-upgrade-report.cjs \
             --pinned "$PINNED_VERSION" \
             --to "$BASE_VERSION" \
-            --repository "$(node -p 'require("./.github/scripts/vale-manifest.json").upstream.repository')" \
+            --repository "$(node -p 'require("./.github/scripts/vale-release.cjs").UPSTREAM_REPOSITORY')" \
             --contract "${RUNNER_TEMP}/vale-contract.json" \
             --out "${RUNNER_TEMP}/vale-upgrade-report.md"
 
