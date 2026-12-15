@@ -10,7 +10,17 @@ ast-grep has only an upgrade half, and its pins are upstream versions verbatim. 
 Measured on 2026-12-14:
 
 - `@vale-cli/vale-{darwin,linux,win32}-{x64,arm64}` exist at 3.29.0, 3.30.0 and 3.31.0. Each contains `vale` (`vale.exe` on win32), `package.json`, `README.md` and `LICENSE`. They have `os`/`cpu` fields, no `bin` and no `scripts`, and `preferUnplugged: true`.
-- `@vale-cli/vale-linux-x64@3.29.0` and `@taskless/vale-linux-x64@3.29.0-20261202070856` have the same binary SHA256, `20acd8d863c46e8d3cc8f8270faf8f9ab3419cd67837b872a25dc2dad6e7f123`.
+- For every platform, the executable in `@vale-cli/vale-<platform>@3.29.0` and in `@taskless/vale-<platform>@3.29.0-20261202070856` has the same SHA256, so the switch is packaging-only:
+
+  | Platform     | SHA256 of both executables                                         |
+  | ------------ | ------------------------------------------------------------------ |
+  | darwin-arm64 | `00fe73746bcb439962f2d85064621861b6131a6a3a6d10e03ece9abf4fac609c` |
+  | darwin-x64   | `be3bf0ab7f4239759d66a54ec4cef0f2550bfeca240d4e0c4fb17d6bb17c07e5` |
+  | linux-arm64  | `fd1711cf074ae83f6841a38a366b3ac35764ea3f384080f78767c6fa263c2a9e` |
+  | linux-x64    | `20acd8d863c46e8d3cc8f8270faf8f9ab3419cd67837b872a25dc2dad6e7f123` |
+  | win32-arm64  | `bd20c744fb18475513bd6019ee6002d82c936e1ac999d6d357bf335515fd6432` |
+  | win32-x64    | `df31f5a66ca15fef98b4102bf480a2566d5c226fcb21e51922e548fb67bd1d10` |
+
 - Upstream's packages carry no `dist.attestations`.
 
 ## Goals / Non-Goals
