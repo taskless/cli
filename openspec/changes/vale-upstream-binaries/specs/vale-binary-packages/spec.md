@@ -30,7 +30,7 @@ The CLI SHALL NOT depend on upstream's JavaScript wrapper package for running Va
 
 ### Requirement: The grammar package is released by its own workflow, tracking upstream
 
-The grammar package SHALL be versioned and published by a workflow dedicated to it, independent of the workflow that releases packages managed by changesets. That workflow SHALL compare upstream's latest Vale release against the grammar versions already on npm. It SHALL publish only when no published grammar version carries that release as its Vale component.
+The grammar package SHALL be versioned and published by a workflow dedicated to it, independent of the workflow that releases packages managed by changesets. That workflow SHALL compare upstream's latest Vale release against the grammar versions already on npm. It SHALL publish only when that release is newer than the Vale component of every grammar version already published, except when a maintainer explicitly requests a republish of upstream's latest release to ship a packaging fix.
 
 The workflow SHALL publish without a human review of digests and without an environment approval. It SHALL publish only after the grammars it fetched pass verification and the grammar test below. Human review of a new Vale release belongs to the pull request that moves the CLI's pins, because publishing the grammar package changes no consumer until that pin moves.
 
@@ -43,6 +43,11 @@ The workflow SHALL NOT fetch, package or publish any Vale executable as part of 
 - **WHEN** the workflow runs and the grammar package is already published for upstream's latest Vale release
 - **THEN** nothing SHALL be versioned or published
 
+#### Scenario: Upstream falling back to an older release publishes nothing
+
+- **WHEN** the workflow runs on its schedule and upstream's latest release is older than a Vale release whose grammars are already published
+- **THEN** nothing SHALL be versioned or published
+
 #### Scenario: A new upstream release is published without review
 
 - **WHEN** the workflow runs, upstream has a Vale release whose grammars are not published, and the grammars pass verification and the grammar test
@@ -50,7 +55,7 @@ The workflow SHALL NOT fetch, package or publish any Vale executable as part of 
 
 #### Scenario: A grammar that Vale cannot load blocks the publish
 
-- **WHEN** upstream's Vale binary for the release, run with the fetched grammars over a file of each comment-tier extension the CLI lists, warns that a grammar is not installed or exits with an error
+- **WHEN** upstream's Vale binary for the release, run with the fetched grammars over a file of each comment-tier extension the CLI lists, warns that a grammar is not installed, exits with an error, or does not report a finding planted in the file's comment
 - **THEN** the run SHALL fail and nothing SHALL be published
 
 #### Scenario: A publish requested from another branch does nothing
@@ -77,7 +82,7 @@ The workflow SHALL NOT fetch, package or publish any Vale executable as part of 
 
 For every upstream grammar archive, the release workflow SHALL take the SHA256 digest that the upstream release records for that asset. It SHALL refuse an asset that has no recorded digest, and SHALL refuse a release that publishes no grammar archive.
 
-It SHALL verify every downloaded archive against that digest before unpacking it, and SHALL refuse to publish on a mismatch. Download, verification and testing SHALL happen in steps that hold no publish credential, so a credentialed step only ever handles a packed tarball whose contents already passed. Grammar modules SHALL NOT be stored in version control.
+It SHALL verify every downloaded archive against that digest before unpacking it, and SHALL refuse to publish on a mismatch. Download, verification and testing SHALL happen in steps that hold no publish credential, so a credentialed step only ever handles a packed tarball whose contents already passed. The step that runs upstream's Vale executable SHALL NOT supply the tarball that is published. Grammar modules SHALL NOT be stored in version control.
 
 #### Scenario: Grammar checksum mismatch aborts the release
 
@@ -175,7 +180,7 @@ Its version SHALL be `<valeVersion>-<yyyymmddhhmmss>`, where `<valeVersion>` is 
 ### Requirement: Fetched binaries are verified against committed checksums
 
 **Reason**: No binary is fetched or published by the repository any more. Integrity of the installed binary rests on the exact pin and the lockfile's integrity hash, as it does for ast-grep.
-**Migration**: Binary digests are removed from the manifest. Grammar digests remain, under "Fetched grammars are verified against committed checksums".
+**Migration**: The manifest of committed digests is removed. Grammar archives are still verified, under "Fetched grammars are verified against upstream's recorded digests".
 
 ### Requirement: Binaries are absent from version control
 
