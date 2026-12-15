@@ -443,10 +443,6 @@ const INVALID_SCOPES: ValeCorpusEntry[] = [
   { name: "scope/nonsense", scope: "banana", control: PROSE },
   { name: "scope/heading.h7", scope: "heading.h7", control: heading(1) },
   { name: "scope/table.row", scope: "table.row", control: TABLE },
-  // Named by Vale's own docs and by this change's first draft. It does not
-  // exist: the v3.18.0 addition is `frontmatter`, above.
-  { name: "scope/meta", scope: "meta", control: FRONTMATTER },
-  { name: "scope/meta.class", scope: "meta.class.title", control: FRONTMATTER },
   // A `doc(` with no closing paren is not a selection: Vale reads the whole
   // term as a dotted operand it does not have, and the rule is inert. The
   // schema rejects it for the same reason it rejects `fenced`.
@@ -713,7 +709,7 @@ const FIELDS: ValeCorpusEntry[] = [
     construct: "Tokens, spelled with a capital",
     rule: 'extends: existence\nmessage: "x %s"\nlevel: warning\nTokens:\n  - simply\n',
     control: PROSE,
-    expected: "accepted",
+    expected: "rejected",
   },
   {
     name: "field/capitalization+prefix",
@@ -825,32 +821,30 @@ const ACTIONS: ValeCorpusEntry[] = [
 ];
 
 /**
- * Shapes that panic the binary.
+ * Shapes the binary will not run, though every key in them is a legal field.
  *
- * Every key in these rules is a legal field of its check — it is the *shape*
- * that is fatal. Measured, each ends the process with a Go stack trace. The
- * `sequence` rows panic while the rule is compiled:
+ * Most are the required fields Vale 3.31.0 began to enforce: it fails the run
+ * with an `E201` such as `'existence' needs 'tokens' or 'raw'`, where earlier
+ * releases loaded the rule and matched everything or nothing.
  *
- * ```
- * panic: interface conversion: interface {} is nil, not []interface {}
- * ```
- *
- * and the `metric` rows panic later, while the rule runs on a document:
+ * One still panics while the rule is compiled, a `sequence` whose `tokens` is
+ * a string:
  *
  * ```
- * panic: interface conversion: interface {} is float64, not bool
+ * panic: interface conversion: interface {} is string, not []interface {}
  * ```
  *
  * That is a wider blast radius than `E201`. An `E201` names a file and a line;
  * a panic names no rule at all, produces no findings for anything in the
  * project, and gives an author nothing to act on. `validate` is the last place
- * these can be caught.
+ * it can be caught.
  *
- * They are also a standing warning about how these measurements are taken. A
+ * It is also a standing warning about how these measurements are taken. A
  * panic contains no `has invalid keys` string, so any probe that greps for that
  * phrase reads a panicking rule as *accepted* — which is exactly how a
- * tokenless `sequence` rule came to look like proof that `sequence` validates
- * nothing. The verdict below comes from the exit status, not from a grep.
+ * tokenless `sequence` rule, which panicked through 3.29.0, came to look like
+ * proof that `sequence` validates nothing. The verdict below comes from the
+ * exit status, not from a grep.
  */
 const SHAPES: ValeCorpusEntry[] = [
   {
@@ -866,6 +860,127 @@ const SHAPES: ValeCorpusEntry[] = [
     rule: 'extends: sequence\nmessage: "x"\nlevel: warning\ntokens: simply\n',
     control: "This is a dog and a simply cat.\n",
     expected: "rejected",
+  },
+  ...(
+    [
+      ["existence", "", "no pattern at all"],
+      ["existence", "tokens: []\n", "an empty tokens list"],
+      ["substitution", "", "no swap"],
+      ["substitution", "Swap:\n  simply: just\n", "Swap with a capital"],
+      ["capitalization", "", "no match"],
+      ["occurrence", "max: 1\n", "no token"],
+      ["occurrence", "token: simply\n", "neither max nor min"],
+      ["repetition", "", "no tokens"],
+      ["conditional", "first: simply\n", "no second"],
+      ["consistency", "", "neither either nor options"],
+      ["readability", "metrics: [Gunning Fog]\n", "no grade"],
+      ["metric", 'condition: "> 1"\n', "no formula"],
+      ["script", "", "no script"],
+      ["sequence", "tokens: []\n", "an empty tokens list"],
+    ] as const
+  ).map(
+    ([check, fields, lacks]): ValeCorpusEntry => ({
+      name: `required/${check}: ${lacks}`,
+      construct: `a ${check} check with ${lacks}`,
+      rule: `extends: ${check}\nmessage: "x"\nlevel: warning\n${fields}`,
+      control: PROSE,
+      expected: "rejected",
+    })
+  ),
+  // What `isSet` counts: a number is a choice, so zero is set.
+  {
+    name: "required/readability: a grade of zero",
+    construct: "a readability check whose grade is 0",
+    rule: 'extends: readability\nmessage: "x"\nlevel: warning\nmetrics: [Flesch-Kincaid]\ngrade: 0\n',
+    control: "This document is simply overwhelmingly complicated.\n",
+    expected: "accepted",
+  },
+  // The one exemption: a scope over a page as written is a whole rule.
+  {
+    name: "required/existence: a scope that narrows raw",
+    construct: "an existence check with no pattern, scoped raw & code",
+    rule: 'extends: existence\nmessage: "x"\nlevel: warning\nscope: raw & code\n',
+    control: INLINE_CODE,
+    expected: "accepted",
+  },
+  {
+    name: "required/existence: a scope list that only partly narrows raw",
+    construct: "an existence check with no pattern, scoped [raw & code, text]",
+    rule: 'extends: existence\nmessage: "x"\nlevel: warning\nscope: [raw & code, text]\n',
+    control: INLINE_CODE,
+    expected: "rejected",
+  },
+  {
+    name: "shape/metric-max",
+    construct: "a metric check bounded by max",
+    rule: 'extends: metric\nmessage: "x"\nlevel: warning\nformula: words\nmax: 1\n',
+    control: PROSE,
+    expected: "accepted",
+  },
+  {
+    name: "shape/metric-formula-is-a-test",
+    construct: "a metric check whose formula is a comparison",
+    rule: 'extends: metric\nmessage: "x"\nlevel: warning\nformula: words > 1\n',
+    control: PROSE,
+    expected: "accepted",
+  },
+  {
+    name: "shape/metric-condition-null-with-max",
+    construct: "a metric check with a valueless condition and a max",
+    rule: 'extends: metric\nmessage: "x"\nlevel: warning\nformula: words\ncondition:\nmax: 1\n',
+    control: PROSE,
+    expected: "accepted",
+  },
+  {
+    name: "shape/metric-condition-blank-with-max",
+    construct: "a metric check with a blank condition and a max",
+    rule: 'extends: metric\nmessage: "x"\nlevel: warning\nformula: words\ncondition: " "\nmax: 1\n',
+    control: PROSE,
+    expected: "rejected",
+  },
+  {
+    name: "field/params",
+    construct: "params on an existence check",
+    rule: 'extends: existence\nmessage: "x"\nlevel: warning\nparams:\n  word: simply\ntokens:\n  - "${word}"\n',
+    control: PROSE,
+    expected: "accepted",
+  },
+  {
+    name: "scope/raw & url",
+    construct: "raw & url",
+    rule: scoped("raw & url"),
+    control: "See [a](https://example.com/simply).\n",
+    expected: "accepted",
+  },
+  {
+    name: "scope/raw & ~url",
+    construct: "raw & ~url",
+    rule: scoped("raw & ~url"),
+    control: PROSE,
+    expected: "accepted",
+  },
+  {
+    name: "scope/url without raw",
+    construct: "url with no raw beside it",
+    rule: scoped("url"),
+    control: "See [a](https://example.com/simply).\n",
+    expected: "ignored",
+    proof: scoped("raw & url"),
+  },
+  {
+    name: "scope/raw & ~delimiter",
+    construct: "raw & ~delimiter, which Vale cannot leave out",
+    rule: scoped("raw & ~delimiter"),
+    control: PROSE,
+    expected: "ignored",
+    proof: scoped("raw & ~url"),
+  },
+  {
+    name: "scope/meta.class.language",
+    construct: "meta.class.language",
+    rule: scoped("meta.class.language"),
+    control: "```simply\ncode\n```\n",
+    expected: "accepted",
   },
   {
     name: "shape/metric-formula-without-condition",
@@ -891,7 +1006,9 @@ const SHAPES: ValeCorpusEntry[] = [
     construct: "a metric check whose condition is a blank string",
     rule: 'extends: metric\nmessage: "x"\nlevel: warning\nformula: |\n  (characters / words)\ncondition: "   "\n',
     control: "Antidisestablishmentarianism prevails simply everywhere.\n",
-    expected: "rejected",
+    expected: "ignored",
+    proof:
+      'extends: metric\nmessage: "x"\nlevel: warning\nformula: |\n  (characters / words)\ncondition: "> 1"\n',
   },
 ];
 
@@ -964,11 +1081,19 @@ const HEADER: ValeCorpusEntry[] = [
   // is NOT read literally is a plain synonym, and rejecting it would be the
   // too-strict failure against a spelling the binary honors.
   {
+    name: "header/ignorecase-wrong-case-key",
+    construct: "ignoreCase, spelled with a capital",
+    rule: existence("ignoreCase: true\n"),
+    control: PROSE,
+    expected: "accepted",
+  },
+  // A required field was a synonym too, until 3.31.0 looked it up literally.
+  {
     name: "header/tokens-wrong-case-key",
     construct: "Tokens, spelled with a capital",
     rule: 'extends: existence\nmessage: "x %s"\nlevel: warning\nTokens:\n  - simply\n',
     control: PROSE,
-    expected: "accepted",
+    expected: "rejected",
   },
 ];
 

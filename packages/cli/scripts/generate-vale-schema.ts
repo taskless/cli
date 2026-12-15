@@ -373,9 +373,9 @@ console.log(
  * **Hand-seeded, and it has to be.** A field probe adds one candidate key to a
  * rule and asks whether the key was rejected — which is only meaningful if
  * everything *else* in the rule was already fine. Several checks are not valid
- * empty: a `sequence` with no `tokens` panics rather than reporting, and a
- * `metric` with a `formula` and no `condition` does the same. So each base is a
- * working rule of its check, and stage 2 asserts that before probing anything.
+ * empty, and since 3.31.0 the binary says so for all of them but `spelling`
+ * (see {@link readRequiredFields}). So each base is a working rule of its check,
+ * and stage 2 asserts that before probing anything.
  *
  * Provenance: each is the minimal form of the corresponding row in
  * `test/vale-corpus.ts`, which measured it accepted against this binary.
@@ -488,7 +488,21 @@ const FIELD_CANDIDATES: readonly string[] = [
   // any value, so it was a member before it was announced, and `validate` was
   // rejecting a key the binary runs, calling it an E201.
   "tests",
+  // New in Vale 3.30.0: any rule can declare `params`, values it names that a
+  // configuration can set. `setup` (3.31.0) and `timeout` (3.30.0) are the
+  // script check's, offered to every check like the rest.
+  "params",
+  "setup",
+  "timeout",
 ].toSorted();
+
+/**
+ * A probe value for a field whose membership the default would misreport.
+ *
+ * `params` is the one: Vale lifts it out of the rule only when it is a map, so
+ * `params: true` reaches the strict decode and comes back as an invalid KEY.
+ */
+const FIELD_VALUES: Record<string, unknown> = { params: {} };
 
 /**
  * A key no check has, used to ask whether a check validates its keys at all.
@@ -580,7 +594,7 @@ function probeField(
     message: "x %s",
     level: "error",
     ...CHECK_BASES[check],
-    [field]: true,
+    [field]: FIELD_VALUES[field] ?? true,
   };
   const outcome = probe(toYaml(rule), "bogus simply here.\n", "md");
 
@@ -636,6 +650,61 @@ for (const check of CHECK_TYPES) {
   if (outcome.kind !== "clean") {
     fatal(`the base rule for the ${check} check is not valid`, outcome);
   }
+}
+
+/**
+ * The fields a check cannot load without, read out of the binary's own words.
+ *
+ * Since 3.31.0 a rule missing one fails the run with `'existence' needs
+ * 'tokens' or 'raw'`, so this is discovered, not seeded: start from a rule with
+ * nothing but its header, read what it needs, supply it from the base, and ask
+ * again until it runs. Each entry is a group any ONE of whose keys will do.
+ *
+ * `metric` asks for a bound on its formula in a sentence of its own, which
+ * depends on the formula's text. That is a shape rather than a field, and
+ * `src/schemas/vale-rule.ts` states it.
+ */
+function readRequiredFields(check: string): string[][] {
+  const base = must(CHECK_BASES[check], `the base rule for ${check}`);
+  const groups: string[][] = [];
+  const supplied: Record<string, unknown> = {};
+  for (;;) {
+    const outcome = probe(
+      toYaml({ extends: check, message: "x %s", level: "error", ...supplied }),
+      "bogus simply here.\n",
+      "md"
+    );
+    if (outcome.kind === "clean") return groups;
+    if (outcome.kind !== "diagnostic") {
+      fatal(`reading what the ${check} check requires`, outcome);
+    }
+    const { Text } = outcome.diagnostic;
+    if (Text.startsWith("a 'metric' needs ")) return groups;
+    const needs = /^'(\w+)' needs (.+)$/.exec(Text);
+    if (needs === null || needs[1] !== check) {
+      throw new Error(
+        `reading what the ${check} check requires: cannot read "${Text}".`
+      );
+    }
+    const group = [
+      ...must(needs[2], "the needed keys").matchAll(/'(\w+)'/g),
+    ].map((found) => must(found[1], "a needed key"));
+    const key = group.find((name) => name in base && !(name in supplied));
+    if (key === undefined) {
+      throw new Error(
+        `the ${check} check needs ${group.join(" or ")}, which its base rule ` +
+          `in CHECK_BASES does not supply.`
+      );
+    }
+    groups.push(group);
+    supplied[key] = base[key];
+  }
+}
+
+const requiredFields: Record<string, string[][]> = {};
+for (const check of CHECK_TYPES) {
+  const groups = readRequiredFields(check);
+  if (groups.length > 0) requiredFields[check] = groups;
 }
 
 const permissiveChecks: string[] = [];
@@ -712,6 +781,7 @@ const CASING_VALUES: Record<string, unknown> = {
   link: "https://example.test",
   message: "x %s",
   name: "a name",
+  params: {},
   scope: "raw",
   tests: ["fixture.md"],
 };
@@ -814,9 +884,27 @@ interface ScopeCandidate {
   documented: boolean;
   /** For a family whose tail is author-supplied, the prefix to record. */
   prefix?: string;
+  /** An operand that exists only chained with `raw`, as `raw & <operand>`. */
+  besideRaw?: true;
   /** Why this candidate is worth probing, when that is not obvious. */
   note?: string;
 }
+
+/**
+ * What a block as written holds (Vale 3.30.0): `raw & url` reads each address.
+ *
+ * These mean nothing without `raw` beside them, so they are measured, and
+ * emitted, apart from the operands that stand alone. The names are the ones
+ * `internal/lint/rawblock.go` and `rawspans.go` hand out, closed so that a
+ * mistyped one is still caught.
+ */
+const besideRaw = (operand: string, fixture: string): ScopeCandidate => ({
+  operand,
+  fixture,
+  ext: "md",
+  documented: true,
+  besideRaw: true,
+});
 
 const MARKDOWN_HEADING = (level: number): string =>
   `${"#".repeat(level)} Level ${String(level)} bogus heading\n`;
@@ -979,18 +1067,20 @@ const SCOPE_CANDIDATES: readonly ScopeCandidate[] = [
   },
   {
     operand: "meta",
-    fixture: FRONTMATTER,
+    fixture: "```bogus\ncode\n```\n",
     ext: "md",
     documented: true,
-    note: "documented by Vale; measured never firing. See the divergence report.",
+    note:
+      "a page's machine-readable values, such as a fence's language. Measured " +
+      "never firing on front matter, which is what it was probed on before 3.30.0.",
   },
   {
-    operand: "meta.class.title",
-    fixture: FRONTMATTER,
+    operand: "meta.class.language",
+    fixture: "```bogus\ncode\n```\n",
     ext: "md",
     documented: true,
     prefix: "meta.class.",
-    note: "documented by Vale; measured never firing. See the divergence report.",
+    note: "a family: the tail is also the name of any attribute a tag carries.",
   },
   {
     operand: "frontmatter",
@@ -1056,6 +1146,58 @@ const SCOPE_CANDIDATES: readonly ScopeCandidate[] = [
       "is measured silent where `text & doc(h1)` fires. `test/vale-corpus.ts` " +
       "carries both shapes.",
   },
+  besideRaw("url", "See [a](https://example.com/bogus).\n"),
+  besideRaw("url.bare", "See https://example.com/bogus here.\n"),
+  besideRaw("html", 'A <b class="bogus">word</b> here.\n'),
+  besideRaw("math", "The sum $bogus + 1$ here.\n"),
+  besideRaw("info", "```bogus\ncode\n```\n"),
+  besideRaw("label", "See [a][bogus].\n\n[bogus]: https://example.com\n"),
+  besideRaw("delimiter", "A ** bogus** word.\n"),
+  besideRaw("delimiter.single", "A * bogus* word.\n"),
+  besideRaw("delimiter.double", "A ** bogus** word.\n"),
+  besideRaw("delimiter.triple", "A *** bogus*** word.\n"),
+  besideRaw("footnote", "A note[^bogus].\n\n[^bogus]: text\n"),
+  besideRaw("footnote.reference", "A note[^bogus].\n\n[^bogus]: text\n"),
+  besideRaw("footnote.definition", "A note[^bogus].\n\n[^bogus]: text\n"),
+  besideRaw("emphasis.intraword", "A w*bogus*d here.\n"),
+  besideRaw("strong.intraword", "A w**bogus**d here.\n"),
+  besideRaw("link.inline", "See [bogus](https://example.com).\n"),
+  besideRaw("link.autolink", "See <https://example.com/bogus>.\n"),
+  ...["", ".defined"].flatMap((state) => [
+    besideRaw(
+      `link.full${state}`,
+      "See [a][bogus].\n\n[bogus]: https://example.com\n"
+    ),
+    besideRaw(
+      `link.collapsed${state}`,
+      "See [bogus][].\n\n[bogus]: https://example.com\n"
+    ),
+    besideRaw(
+      `link.shortcut${state}`,
+      "See [bogus].\n\n[bogus]: https://example.com\n"
+    ),
+  ]),
+  besideRaw("link.full.undefined", "See [a][bogus].\n"),
+  besideRaw("link.collapsed.undefined", "See [bogus][].\n"),
+  besideRaw("link.shortcut.undefined", "See [bogus].\n"),
+  besideRaw("link.definition", "[bogus]: https://example.com\n"),
+  besideRaw(
+    "link.definition.used",
+    "See [bogus].\n\n[bogus]: https://example.com\n"
+  ),
+  besideRaw("link.definition.unused", "[bogus]: https://example.com\n"),
+  besideRaw(
+    "link.definition.duplicate",
+    "See [bogus].\n\n[bogus]: https://example.com\n[bogus]: https://example.org\n"
+  ),
+  {
+    operand: "banana",
+    fixture: PROSE,
+    ext: "md",
+    documented: false,
+    besideRaw: true,
+    note: "the negative control for the operands that need `raw`.",
+  },
   {
     operand: "fenced",
     fixture: "Prose bogus.\n\n```\nbogus fenced\n```\n",
@@ -1082,6 +1224,11 @@ type ScopeVerdict = "fires" | "silent" | "unreachable";
  * separate literals; a change to what makes a reach probe reliable belongs in
  * both.
  */
+/** The scope a candidate is written as in a rule. */
+function scopeText({ operand, besideRaw }: ScopeCandidate): string {
+  return besideRaw === true ? `raw & ${operand}` : operand;
+}
+
 const REACH_RULE =
   'extends: existence\nmessage: "x %s"\nlevel: error\nscope: raw\nnonword: true\ntokens:\n  - bogus\n';
 
@@ -1095,15 +1242,15 @@ const scopeMeasurements: ScopeMeasurement[] = [];
 for (const candidate of SCOPE_CANDIDATES) {
   const rule =
     'extends: existence\nmessage: "x %s"\nlevel: error\n' +
-    `scope: ${JSON.stringify(candidate.operand)}\ntokens:\n  - bogus\n`;
+    `scope: ${JSON.stringify(scopeText(candidate))}\ntokens:\n  - bogus\n`;
 
   const reach = probe(REACH_RULE, candidate.fixture, candidate.ext);
   if (reach.kind !== "clean") {
-    fatal(`the reach probe on the ${candidate.operand} fixture`, reach);
+    fatal(`the reach probe on the ${scopeText(candidate)} fixture`, reach);
   }
   if (reach.findings === 0) {
     throw new Error(
-      `scope '${candidate.operand}': the reach probe did not fire on its ` +
+      `scope '${scopeText(candidate)}': the reach probe did not fire on its ` +
         `.${candidate.ext} fixture, so the fixture was never linted — wrong ` +
         `extension, unparseable format, or an unmatched glob. Any verdict ` +
         `taken here would say nothing about the operand.`
@@ -1112,11 +1259,13 @@ for (const candidate of SCOPE_CANDIDATES) {
 
   const outcome = probe(rule, candidate.fixture, candidate.ext);
   if (outcome.kind !== "clean") {
-    fatal(`probing scope '${candidate.operand}'`, outcome);
+    fatal(`probing scope '${scopeText(candidate)}'`, outcome);
   }
   const verdict: ScopeVerdict = outcome.findings > 0 ? "fires" : "silent";
   scopeMeasurements.push({ candidate, verdict });
-  console.log(`  scope ${candidate.operand} (.${candidate.ext}): ${verdict}`);
+  console.log(
+    `  scope ${scopeText(candidate)} (.${candidate.ext}): ${verdict}`
+  );
 }
 
 /**
@@ -1131,10 +1280,17 @@ const firing = scopeMeasurements.filter(({ verdict }) => verdict === "fires");
 const scopeOperands = [
   ...new Set(
     firing
-      .filter(({ candidate }) => candidate.prefix === undefined)
+      .filter(
+        ({ candidate }) =>
+          candidate.prefix === undefined && candidate.besideRaw === undefined
+      )
       .map(({ candidate }) => candidate.operand)
   ),
 ].toSorted();
+const rawScopeOperands = firing
+  .filter(({ candidate }) => candidate.besideRaw === true)
+  .map(({ candidate }) => candidate.operand)
+  .toSorted();
 const scopePrefixes = [
   ...new Set(
     firing
@@ -1164,9 +1320,9 @@ const divergences: Divergence[] = [];
 
 const byOperand = new Map<string, ScopeMeasurement[]>();
 for (const measurement of scopeMeasurements) {
-  const existing = byOperand.get(measurement.candidate.operand) ?? [];
+  const existing = byOperand.get(scopeText(measurement.candidate)) ?? [];
   existing.push(measurement);
-  byOperand.set(measurement.candidate.operand, existing);
+  byOperand.set(scopeText(measurement.candidate), existing);
 }
 
 for (const [operand, measurements] of byOperand) {
@@ -1378,6 +1534,22 @@ ${strictChecks
 } as const;
 
 /**
+ * The fields each check fails to load without, as the binary names them.
+ *
+ * A check needs one key from EVERY group. The keys are looked up on the raw
+ * mapping, before the case-insensitive decode, so \`Tokens:\` does not satisfy
+ * \`tokens\`, and a value that is empty does not count as set. A check that is
+ * absent requires nothing.
+ */
+export const VALE_REQUIRED_FIELDS: Readonly<
+  Record<string, readonly (readonly string[])[]>
+> = {
+${Object.entries(requiredFields)
+  .map(([check, groups]) => `  ${check}: ${JSON.stringify(groups)},`)
+  .join("\n")}
+};
+
+/**
  * The \`scope\` operands measured firing on a fixture carrying their construct.
  *
  * \`scope\` has no oracle — an unknown scope is silent, and so is a valid scope
@@ -1386,6 +1558,16 @@ ${strictChecks
  */
 export const VALE_SCOPE_OPERANDS = [
 ${literalList(scopeOperands)}
+] as const;
+
+/**
+ * Operands that exist only beside \`raw\`: what a block as written holds.
+ *
+ * \`raw & url\` reads each address a page writes. \`url\` on its own matches
+ * nothing, so a consumer must check that \`raw\` is in the same chain.
+ */
+export const VALE_RAW_SCOPE_OPERANDS = [
+${literalList(rawScopeOperands)}
 ] as const;
 
 /**
@@ -1433,6 +1615,7 @@ would be quietly deciding which of the two to believe.
 | --- | --- | --- |
 | Check types (${String(CHECK_TYPES.length)}) | \`'extends' key must be one of [...]\` | yes |
 | Levels (${String(LEVELS.length)}) | \`'level' must be one of [...]\` | yes |
+| Required fields | \`'<check>' needs '<name>'\` | yes |
 | Per-check fields | \`has invalid keys: '<name>'\` | **no — membership only** |
 | Scope operands | none; an unknown scope is silent | **no — fixture probe** |
 
@@ -1463,7 +1646,7 @@ ${
 ${scopeMeasurements
   .map(
     ({ candidate, verdict }) =>
-      `| \`${candidate.operand}\` | \`.${candidate.ext}\` | ${candidate.documented ? "yes" : "no"} | ${verdict} |`
+      `| \`${scopeText(candidate)}\` | \`.${candidate.ext}\` | ${candidate.documented ? "yes" : "no"} | ${verdict} |`
   )
   .join("\n")}
 `;

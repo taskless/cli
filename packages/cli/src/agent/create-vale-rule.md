@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v25)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v26)
 
 <!-- slot: command-rule -->
 %(ONE_COMMAND_PER_CALL)s
@@ -252,11 +252,11 @@ actually lives, and each check reads only its own:
 | `repetition`     | `tokens`; `alpha`, `ignorecase`, `exceptions`, `max`, `vocab`                |
 | `consistency`    | `either` (a map of the two acceptable forms); `ignorecase`, `nonword`        |
 | `conditional`    | `first`, `second`; `exceptions`, `ignorecase`, `vocab`                       |
-| `metric`         | `formula`, `condition`                                                       |
+| `metric`         | `formula`, with a `condition`, `max` and/or `min`; `exceptions`              |
 | `readability`    | `metrics` (a list of formula names), `grade`                                 |
 | `spelling`       | `aff`, `dic`, `custom`, `filters`, `ignore`, `threshold`                     |
 | `sequence`       | `tokens` (each a `pattern`/`tag` map); `ignorecase`, `exceptions`             |
-| `script`         | `script` (Tengo source)                                                      |
+| `script`         | `script` (Tengo source); `setup`, `timeout`                                  |
 
 The list above is measured, not transcribed: every entry was added to
 a minimal rule of that check and the run watched for `E201`. Three
@@ -265,12 +265,24 @@ corrections fall out of it, all against the published docs:
 and `suffixes`, it rejects `ignorecase`, and `occurrence` rejects
 `exceptions` and `vocab`.
 
-**Field names are matched case-insensitively, but `extends`, `message`
-and `level` are not.** Measured: `Tokens:` and `ignoreCase:` are read
-exactly as their lowercase spellings, while `EXTENDS:` fails with
-"Missing the required 'extends' key". Their *values* are case-sensitive
-too, `level: WARNING` and `extends: Existence` are both rejected.
-Write everything lowercase and none of this can bite you.
+**Every check but `spelling` has fields it cannot load without.** They
+are the ones listed before the semicolon above: `tokens` or `raw` for
+`existence`, `token` and one of `max` or `min` for `occurrence`, both
+`first` and `second` for `conditional`, both `metrics` and `grade` for
+`readability`. An empty value counts as missing. Leave one out and Vale
+fails with `E201 'existence' needs 'tokens' or 'raw'`, exit 2, and no
+other Vale rule in the project reports. A `metric` also needs
+something to hold its `formula` to: a `condition`, a `max`, a `min`, or
+a formula that is itself a test (`words > 1200`). The one exemption is
+an `existence` rule whose `scope` narrows `raw`, such as `raw & html`:
+what the scope selects is what it reports.
+
+**Write every key in lower case.** The required fields, `extends`,
+`message`, `level`, `scope` and `name` are read literally, so `Tokens:`
+is a rule without `tokens` and fails the run. An optional field such as
+`ignoreCase:` is read whatever its case. Some *values* are
+case-sensitive too: `level: WARNING` and `extends: Existence` are both
+rejected.
 
 **A field from the wrong check is the loudest failure Vale has.**
 `tokens` on an `occurrence` check gives
@@ -330,6 +342,19 @@ this list.
 | `comment.line`         | `//`-style comments                                       |
 | `comment.block`        | `/* … */`-style comments                                  |
 | `doc(<selector>)`      | elements matched by a CSS selector; see below             |
+| `meta`                 | machine-readable values: link targets, fence languages    |
+| `meta.class.<name>`    | one kind of them, such as `meta.class.language`           |
+| `raw & <part>`         | one part of the page as written; see below                |
+
+**`raw & <part>` reads one part of the markup itself.** The parts are
+`url`, `html`, `math`, `info` (what follows a code fence), `label`,
+`delimiter` and `footnote`, beside `link`, `code`, `emphasis`,
+`strong` and `comment`. Some take a narrower form, such as `url.bare`,
+`link.inline` or `link.full.undefined`. `raw & ~url` is everything
+except the addresses. Two limits, both silent in Vale and both refused
+by `validate`: `url`, `html`, `math`, `info`, `label`, `delimiter` and
+`footnote` match nothing without `raw` beside them, and
+`raw & ~delimiter` and `raw & ~footnote` match nothing at all.
 
 **`doc(<selector>)` picks part of a document by CSS selector**, the
 same way in every markup format, and a heading with everything under
