@@ -1,6 +1,6 @@
 # Topic: report     (CLI v%(CLI_VERSION)s / topic v12)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Publish a Taskless report: an unlisted page on tskl.es that shows what

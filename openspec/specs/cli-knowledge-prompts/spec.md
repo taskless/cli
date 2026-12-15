@@ -43,11 +43,11 @@ The export SHALL provide a `PromptTopic` union of the available canonical topics
 
 ### Requirement: The export and the agent command share one source and one renderer
 
-The prompt export SHALL be sourced from the same embedded `agent/*.md` content that `commands/agent.ts` serves, and SHALL render it through the same render path, with no duplicated embedding and no duplicated interpolation logic. Both surfaces SHALL return identical text for the same topic and equivalent options. The one option the `agent` command sets that the export does not default to is `directive`: the command serves a fetch, so it asks for the fetch-time directive, and the export leaves it off. A consumer that passes `directive: true` SHALL receive exactly what the command prints.
+The prompt export SHALL be sourced from the same embedded `agent/*.md` content that `commands/agent.ts` serves, and SHALL render it through the same render path, with no duplicated embedding and no duplicated interpolation logic. Both surfaces SHALL return identical text for the same topic and equivalent options. The `agent` command serves a fetch, so it adds the fetch-time directive to the `header` piece, through the same `pieces` option a consumer uses. The export adds nothing to it.
 
 #### Scenario: Parity between import and agent command
 
-- **WHEN** the `agent` command renders topic `T` and a consumer calls `getPrompt("T", { directive: true })`
+- **WHEN** the `agent` command renders topic `T` and a consumer calls `getPrompt("T")` with a `header` function that appends the same directive
 - **THEN** the two texts are identical, including under a non-prod build target where the CLI invocation is rewritten
 - **AND** `getPrompt("T")` with default options is the same text without the directive line
 
@@ -84,11 +84,11 @@ Calling a prompt SHALL return finished text with every `%(KEY)s` placeholder sub
 
 ### Requirement: The version header is suppressible
 
-Rendered prompts SHALL begin with a header line naming the topic and the CLI version. Because that version participates in an LLM consumer's prompt-cache key, `PromptOptions.header` SHALL allow suppressing it. It SHALL default to `true`, leaving the `agent` command's output and all existing behavior unchanged.
+Rendered prompts SHALL begin with a header line naming the topic and the CLI version. Because that version participates in an LLM consumer's prompt-cache key, the header block SHALL be a piece named `header`, which `pieces: { header: "" }` removes. Without that it SHALL be printed, leaving the `agent` command's output and all existing behavior unchanged.
 
 #### Scenario: Header suppressed for a cache-stable system prompt
 
-- **WHEN** a consumer calls a prompt with `header: false`
+- **WHEN** a consumer calls a prompt with `pieces: { header: "" }`
 - **THEN** the returned text omits the `# Topic: …` line and contains no CLI version string, while the body is otherwise identical to the default rendering
 
 #### Scenario: Header present by default
@@ -112,26 +112,26 @@ The `@taskless/cli/prompts` module SHALL contain only embedded prompt data, type
 
 ### Requirement: Anonymous variants are accessible distinctly from canonical
 
-Where a `<topic>.anonymous.md` variant exists, the export SHALL make it retrievable distinctly via `PromptOptions.anonymous`, falling back to the canonical recipe when no variant exists.
+Where a `<topic>.anonymous.md` variant exists, the export SHALL make it retrievable distinctly via `PromptOptions.variant`, whose one value is `"local"`, falling back to the canonical recipe when no variant exists.
 
 #### Scenario: Anonymous variant retrieval and fallback
 
-- **WHEN** a consumer requests the anonymous variant of a topic that has one
+- **WHEN** a consumer passes `variant: "local"` for a topic that has one
 - **THEN** it receives the `.anonymous` text; for a topic without a variant, it receives the canonical text
 
 ### Requirement: Topic names and accessor shape are stable public API
 
-The set of `PromptTopic` names, the `getPrompt`/`PROMPTS` shape, and the existing fields of `PromptOptions` SHALL be treated as public API; recipe _text_ MAY change freely.
+The set of `PromptTopic` names, the piece names `listPieces` returns, the shape of `getPrompt`, `getPiece`, `listPieces`, `values` and `PROMPTS`, and the existing fields of `PromptOptions` SHALL be treated as public API; recipe _text_ MAY change freely.
 
-The package is pre-1.0, so a backwards-incompatible change to that surface SHALL be released as a **MINOR** bump. This is what the leading zero means, and it applies to renaming a topic, removing one, or changing the accessor signature.
+The package is pre-1.0, so a backwards-incompatible change to that surface SHALL be released as a **MINOR** bump. This is what the leading zero means, and it applies to renaming a topic or a piece, removing one, or changing an accessor signature. A maintainer MAY release such a change as a PATCH while Taskless's own service is the only consumer, and the changeset SHALL then say how that consumer updates.
 
-What the requirement actually protects is not the version number but the notice. `TOPICS` is consumed across a deploy boundary, so a downstream consumer breaks when it upgrades rather than when this package builds, and the version alone cannot warn anyone. A breaking change SHALL therefore name the removed or renamed topics explicitly in its changeset.
+What the requirement actually protects is not the version number but the notice. `TOPICS` is consumed across a deploy boundary, so a downstream consumer breaks when it upgrades rather than when this package builds, and the version alone cannot warn anyone. A breaking change SHALL therefore name what was removed or renamed explicitly in its changeset.
 
 #### Scenario: Renaming or removing a topic
 
 - **WHEN** a topic is removed or renamed, or the accessor signature changes
-- **THEN** it SHALL be released as a MINOR bump
-- **AND** the changeset SHALL name the removed or renamed topics
+- **THEN** it SHALL be released as a MINOR bump, or as a PATCH under the exception above
+- **AND** the changeset SHALL name what was removed or renamed
 - **AND** a recipe text edit SHALL require neither
 
 #### Scenario: Adding an option
@@ -186,85 +186,21 @@ A consumer that can decide a rule belongs to an engine must be able to reach the
 - **WHEN** a consumer imports `TOPICS`
 - **THEN** it SHALL NOT contain `static` or `engine-selection`, neither of which names a recipe any more
 
-### Requirement: The export provides rendered and raw instruction accessors
-
-The export SHALL provide `getInstructions(topic, options?)` and `getRawInstructions(topic, options?)`, each returning `{ text: string; variables: string[] }`.
-
-`getInstructions` SHALL return finished text — the same string `getPrompt` returns for the same topic and options — alongside the names of the sprintf variables the topic's template contains. `getRawInstructions` SHALL return the **unrendered** template text alongside the same variable names, so a host that knows a value the package cannot know can render it itself.
-
-**Not every variable is one a host can know.** The names a raw consumer receives cover two kinds: values a host may supply — `TASKLESS_CLI` and `PACKAGE_MANAGER_DLX`, each with an agent-fill marker as its default — and values only the package can resolve, which include the build version, the pinned engine capabilities, an input schema, and any pre-composed block a rendering option selects between. A host rendering the raw template itself SHALL substitute the first kind and SHALL take the second from a rendered accessor rather than composing it, because the package's own composition is what keeps the surrounding prose coherent.
-
-`mechanics` and `header` affect the rendered form only. The raw template is what a topic contains before any option is applied, so it carries the placeholders unconditionally.
-
-Both SHALL throw on a topic with no embedded recipe, matching `getPrompt`. The existing internal `getRecipe` accessor SHALL continue to return `undefined` for an unknown topic; the `agent` command distinguishes an unknown topic from a failure and cannot use a throwing accessor.
-
-`variables` SHALL be identical between the two functions for the same topic, since both describe the same template.
-
-#### Scenario: Rendered instructions match the existing accessor
-
-- **WHEN** a consumer calls `getInstructions(t)` and `getPrompt(t)` for the same topic and options
-- **THEN** `getInstructions(t).text` SHALL equal `getPrompt(t)`
-
-#### Scenario: Raw instructions are re-renderable
-
-- **WHEN** a consumer renders `getRawInstructions(t).text` with sprintf-js against the same variable values the package used
-- **THEN** the result SHALL equal `getInstructions(t).text`
-
-#### Scenario: An unknown topic throws
-
-- **WHEN** either accessor is called with a topic that has no embedded recipe
-- **THEN** it SHALL throw, rather than returning an empty or undefined result
-
-#### Scenario: A package-composed variable is not a host-fillable one
-
-- **WHEN** a consumer reads `variables` from a raw accessor
-- **THEN** the list SHALL include names the package resolves itself, which a host cannot supply a correct value for
-
 ### Requirement: The variable list is derived from the template parser
 
-The `variables` list SHALL be obtained from `sprintf-js`'s own parse of the template, by rendering it against a value source that records which names are requested. It SHALL NOT be reconstructed by pattern-matching the template text.
+The names in `values`, and the variables the `agent` command asks a template for, SHALL be obtained from `sprintf-js`'s own parse of the template, by rendering it against a value source that records which names are requested. They SHALL NOT be reconstructed by pattern-matching the template text.
 
-The recorded pass's rendered output SHALL be discarded. `sprintf-js` collapses an escaped `%%` to a literal `%` while parsing, so text that has been through it is no longer a valid template — `getRawInstructions().text` SHALL therefore be the source template verbatim, never the recording pass's output.
+The recorded pass's rendered output SHALL be discarded. `sprintf-js` collapses an escaped `%%` to a literal `%` while parsing, so text that has been through it is no longer a valid template. Raw text SHALL therefore come from the source template, never from the recording pass's output.
 
 #### Scenario: Escaped percent signs survive in raw text
 
-- **WHEN** a topic whose template contains `%%` is requested via `getRawInstructions`
+- **WHEN** a topic whose template contains `%%` is requested raw
 - **THEN** the returned text SHALL still contain `%%`, and rendering it SHALL yield a single `%`
 
 #### Scenario: Variables are reported without a regex
 
 - **WHEN** the variable list for a topic is computed
 - **THEN** it SHALL come from the templating library's parse, so a name the library resolves is reported and text that merely resembles a placeholder is not
-
-### Requirement: The host-bound steps are suppressible
-
-`PromptOptions` SHALL accept `mechanics`, defaulting to `true`. When `false`, a recipe's steps that gather evidence by running this CLI SHALL render as a statement of what the caller supplies instead of as a command to run.
-
-The substitution SHALL include the connective the step's own prose continues from, so the step reads as a sentence in both modes. Replacing only the command leaves the prose depending on a clause that is no longer there.
-
-The evidence SHALL NOT be dropped along with the command. A recipe's criteria are stated in terms of what those steps gather, so a consumer told only that the step does not apply loses the inputs rather than the commands.
-
-A rendering with `mechanics: false` SHALL NOT assert, outside the steps that gather it, that the caller supplied evidence. The shared fixture passage applies to a host with or without linter evidence, so there it SHALL say what to do with the evidence where it was given and what to do where it was not.
-
-**Rationale.** `invocation` cannot serve this. It substitutes the launcher inside a command, so a consumer with no CLI that sets it to a phrase renders an instruction to execute something that does not parse — a malformed rendering, which is worse than either honest answer.
-
-#### Scenario: The default renders the command
-
-- **WHEN** a consumer calls `getPrompt(t)` for a topic with host-bound steps
-- **THEN** the step SHALL render the command to run, unchanged from what the `agent` command prints
-
-#### Scenario: Suppressing them names what the caller supplies
-
-- **WHEN** a consumer calls `getPrompt(t, { mechanics: false })`
-- **THEN** no command to run SHALL appear in those steps
-- **AND** the step SHALL name the evidence the caller is expected to provide
-- **AND** the surrounding prose SHALL remain grammatical
-
-#### Scenario: The fixture passage holds for a host with no detection evidence
-
-- **WHEN** a consumer renders `create-sg-rule` or `create-vale-rule` with `mechanics: false`
-- **THEN** the linters bullet SHALL NOT say the caller supplies detection evidence, and SHALL NOT name `detect`
-- **AND** it SHALL say what to follow when neither the linters nor their configuration were given
 
 ### Requirement: Host tool state is a render option, never an ambient read
 
@@ -313,74 +249,100 @@ When `hostTools` is supplied, a passage conditioned on a tool SHALL be selected 
 - **WHEN** the package is built
 - **THEN** the `prompts` entry chunk graph SHALL reach no node builtin and no host capability, the host-tool option notwithstanding
 
-### Requirement: A host can supply the passages a recipe marks as slots
-
-An authoring recipe SHALL mark the passages a host may supply itself as named slots, and the prompts export SHALL accept a `slots` option mapping a slot name to replacement text or to a function from the recipe's own passage to the text to print. An empty result SHALL remove the passage.
-
-A slot over a numbered step SHALL keep the step's number, with the host's text placed after it and indented under it, so the recipe's references to step numbers stay correct.
-
-Slots MAY nest. Inner slots SHALL be filled first: an outer slot's function SHALL receive the passage with its inner slots filled, and an outer string SHALL replace the passage whatever its inner slots held. When removed passages leave a `## ` section with no body, its heading SHALL be removed too.
-
-The host's text SHALL be printed as written and SHALL NOT be interpreted as a template.
-
-#### Scenario: Rendering with no slots filled is unchanged
-
-- **WHEN** a host renders a topic with no `slots`, or with `slots: {}`
-- **THEN** the text SHALL be byte-identical to the same topic rendered from the recipe without its markers, and SHALL carry no slot marker
-
-#### Scenario: A host replaces a step
-
-- **WHEN** a host renders `create-sg-rule` with `slots: { "learn-format": "<text>" }`
-- **THEN** step 1 SHALL read `1. <text>`, with continuation lines indented under the item
-- **AND** the recipe's own step 1 text SHALL NOT appear
-
-#### Scenario: A host extends a passage
-
-- **WHEN** a host passes a function for a slot
-- **THEN** the function SHALL receive the recipe's own passage without its step number or indentation
-- **AND** returning that text unchanged SHALL render the recipe byte for byte
-
-#### Scenario: A host names a slot the recipe does not carry
-
-- **WHEN** a host passes a slot name the topic does not carry
-- **THEN** rendering SHALL throw, naming the slots the topic does carry
-
-#### Scenario: A host replaces one bullet inside a larger slot
-
-- **WHEN** a host renders `create-sg-rule` with `slots: { "case-linters": "<bullet>" }`
-- **THEN** the host's bullet SHALL stand between the passage's other two bullets, which SHALL be unchanged
-- **AND** filling `case-sources` with a string SHALL replace the whole passage, `case-linters` included
-
-### Requirement: A host can render a subset of a recipe's sections
-
-The prompts export SHALL accept a `sections` option that prints only the named `## ` sections (`include`) or all but the named ones (`exclude`), keeping the text before the first section. A link to a section that is not printed SHALL be reduced to its label. A section name the topic does not have SHALL throw, naming the sections it does have.
-
-The export SHALL list a topic's sections, by the names the option takes, and SHALL list its slots with each one's text for given render options.
-
-#### Scenario: A host takes only reference sections
-
-- **WHEN** a host renders `create-sg-rule` with `sections: { include: ["languages", "quirks"] }`
-- **THEN** the text SHALL contain those two sections and no other `## ` section
-
-#### Scenario: Selecting every section changes nothing
-
-- **WHEN** a host includes every section `listPromptSections` reports
-- **THEN** the text SHALL be identical to the same render without `sections`
-
 ### Requirement: Every local-only passage is one a host can reach
 
-In `create-sg-rule`, `create-vale-rule` and `route`, rendered with `mechanics: false`, every passage that mentions a CLI command, a `.taskless/` path, a `.vale.ini` file, the `detect` command, the login state, or the user SHALL sit inside a slot, or inside an on-demand section that is local from end to end and that a host excludes whole.
+In `create-sg-rule`, `create-vale-rule` and `route`, every passage that mentions a CLI command, a `.taskless/` path, a `.vale.ini` file, the `detect` command, the login state, or the user SHALL sit inside a piece that is about the local machine, so a host can replace or remove it without losing guidance it wants.
 
-A test SHALL enforce this by rendering each recipe with every slot empty, rather than by listing passages. It SHALL check both the rendering with every on-demand section excluded, and the rendering with only a pinned list of wholly local sections excluded, so a local-only passage inside a section a host wants fails even though that section could be left out. Text that matches a marker and is right for every host SHALL be exempted by its exact phrase.
+A test SHALL pin those pieces and enforce this by rendering each recipe without them. It SHALL fail on any local-only mention that remains, and on a pinned piece that has none. Text that matches a marker and is right for every host SHALL be exempted by its exact phrase.
 
-With every slot empty, no section outside the pinned list SHALL link to a section on it.
+With the pinned pieces removed, no remaining section SHALL link to a removed one.
 
 #### Scenario: A recipe edit adds a local-only passage
 
-- **WHEN** a recipe edit adds a paragraph naming `<taskless-cli>` to the `quirks` section, outside any slot
+- **WHEN** a recipe edit adds a paragraph naming `<taskless-cli>` to the `quirks` section, outside any pinned piece
 - **THEN** the test SHALL fail, quoting the passage
 
 #### Scenario: A host renders a recipe with no local-only text
 
-- **WHEN** a host renders one of the three recipes with `mechanics: false`, every slot supplied, and the wholly local sections excluded
+- **WHEN** a host renders one of the three recipes with the pinned pieces replaced or removed
 - **THEN** no local-only text of the recipe's own SHALL remain
+
+### Requirement: A recipe is a tree of named pieces
+
+Every named part of a recipe SHALL be a piece: the header block (`header`), each `## ` section, named for its heading, each passage between `<!-- slot: name -->` and `<!-- /slot -->`, and each shared passage an `<!-- include: name -->` line pulls in. Pieces SHALL nest as the document does, and a name SHALL be unique among its siblings only. Piece names SHALL be camelCase, so a host writes them without quotes. Topic names, markdown anchors and `--section` values keep their kebab-case spelling.
+
+A shared passage SHALL be one markdown file under `packages/cli/src/agent/shared/`, named for the piece, and SHALL be printed alike by every recipe that includes it. Prose an exported recipe prints SHALL live in markdown. A `%(KEY)s` placeholder SHALL carry only a value, or text computed when the recipe is rendered.
+
+No rendering, raw text included, SHALL carry a marker. A marker that is malformed, unclosed, or crosses a section heading, an include with no file behind it, and two siblings with one name SHALL each fail when the recipes load.
+
+#### Scenario: The same name in two sections
+
+- **WHEN** two sections of a recipe each mark a slot `checkManyRules`
+- **THEN** each SHALL be addressed through its own section
+
+#### Scenario: A shared passage has one source
+
+- **WHEN** `create-sg-rule` and `create-vale-rule` are rendered
+- **THEN** both SHALL print `shared/caseSources.md` as their `fixtures/caseSources` piece
+
+### Requirement: A host supplies pieces in the shape of the recipe
+
+`PromptOptions.pieces` SHALL accept an object nested as the recipe nests its pieces. For each piece a string SHALL replace it, an empty result SHALL remove it, a function SHALL receive the recipe's own text and return the text to print, and an object SHALL leave the piece in place and address the pieces inside it. No option that selects what a prompt prints SHALL be a Boolean flag.
+
+A slot over a numbered step SHALL keep the step's number, with the host's text indented under it. A section SHALL keep its heading, and SHALL lose it when nothing is left beneath. Removing a piece SHALL leave no doubled blank line. A link to a section that is no longer printed SHALL be reduced to its label.
+
+A name the recipe does not carry at that place SHALL throw, naming the pieces that are there. The host's text SHALL NOT be interpreted as a template.
+
+#### Scenario: Rendering with no pieces is unchanged
+
+- **WHEN** a host renders a topic with no `pieces`, or with `pieces: {}`
+- **THEN** the text SHALL be identical to the recipe's own
+
+#### Scenario: A host replaces a step
+
+- **WHEN** a host renders `create-sg-rule` with `pieces: { steps: { learnFormat: "<text>" } }`
+- **THEN** step 1 SHALL read `1. <text>`, with continuation lines indented under the item
+
+#### Scenario: A host extends a passage
+
+- **WHEN** a host passes a function for any piece
+- **THEN** the function SHALL receive the passage without its heading, step number or indentation
+- **AND** returning that text unchanged SHALL render the recipe byte for byte
+
+#### Scenario: A host replaces one bullet inside a shared passage
+
+- **WHEN** a host renders `create-sg-rule` with `pieces: { fixtures: { caseSources: { caseLinters: "<bullet>" } } }`
+- **THEN** the host's bullet SHALL stand between the passage's other two bullets, which SHALL be unchanged
+
+#### Scenario: A host removes a section
+
+- **WHEN** a host renders `create-sg-rule` with `pieces: { readingKinds: "" }`
+- **THEN** neither the section nor a link to it SHALL be printed
+
+#### Scenario: A host names a piece that is not there
+
+- **WHEN** a host passes `pieces: { steps: { nope: "" } }`
+- **THEN** rendering SHALL throw, naming the pieces inside `steps`
+
+### Requirement: The export hands out pieces at any size
+
+The export SHALL provide `getPiece(file, slot?, raw?)`, returning the text of an exported topic or a shared passage, or of the piece at the path `slot` inside it (`fixtures/caseSources/caseLinters`). With `raw` the text SHALL be the sprintf template with its `%(KEY)s` and `%%` intact, and otherwise its values SHALL be filled in as `getPrompt` fills them.
+
+The export SHALL provide `values`, the package's value for every variable in the exported recipes, so a host renders raw text overriding only what it knows better. It SHALL provide `listPieces(file)`, the nested names of a file's pieces, in the shape `pieces` takes.
+
+An unknown file or piece SHALL throw, naming those that exist. A topic the package withholds from the export SHALL be an unknown file.
+
+#### Scenario: Raw text renders to the rendered text
+
+- **WHEN** a host renders `sprintf(getPiece(file, slot, true), values)` for any piece
+- **THEN** the result SHALL equal `getPiece(file, slot)`
+
+#### Scenario: A host substitutes its own launcher
+
+- **WHEN** a host renders a topic's raw text with `values` and its own `TASKLESS_CLI`
+- **THEN** the result SHALL equal `getPrompt` for that topic with the same `invocation`
+
+#### Scenario: A shared passage is reachable alone
+
+- **WHEN** a host calls `getPiece("caseSources", "caseLinters")`
+- **THEN** it SHALL receive that bullet, as the recipes that include the passage print it

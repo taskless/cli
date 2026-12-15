@@ -1,6 +1,6 @@
 # Topic: rule     (CLI v%(CLI_VERSION)s / topic v5)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Umbrella for rule operations. Fetch the topic for the action you want.

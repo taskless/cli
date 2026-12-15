@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  fetchedPieces,
   getRecipe,
   getServedRecipe,
   onDemandSections,
@@ -73,7 +74,11 @@ async function recipeVariants(): Promise<
     return {
       file,
       topic,
-      options: { anonymous, tool, invocation: LONG_INVOCATION },
+      options: {
+        variant: anonymous ? "local" : undefined,
+        tool,
+        invocation: LONG_INVOCATION,
+      },
     };
   });
 }
@@ -85,7 +90,7 @@ function served(
 ): string {
   const result = getServedRecipe(
     topic,
-    { ...options, directive: true },
+    { ...options, pieces: fetchedPieces(options) },
     selection
   );
   if (result?.kind !== "text") {
@@ -218,7 +223,7 @@ describe("every topic fits one tool call", () => {
       // A surveyed topic may end with the feedback invite, which is part of
       // what the reader is handed in that one call.
       if (SURVEYED_TOPICS.has(topic)) {
-        text += `\n\n${getRecipe("feedback-invite", { invocation: LONG_INVOCATION, header: false }) ?? ""}`;
+        text += `\n\n${getRecipe("feedback-invite", { invocation: LONG_INVOCATION, pieces: { header: "" } }) ?? ""}`;
       }
       if (bytes(text) > BUDGET_BYTES) {
         over.push(`${file}: ${String(bytes(text))} bytes`);
@@ -251,7 +256,7 @@ describe("every topic fits one tool call", () => {
   it("serves the whole recipe on request, as the prompts export renders it", async () => {
     for (const { topic, options } of await recipeVariants()) {
       expect(served(topic, options, { kind: "full" })).toBe(
-        getRecipe(topic, { ...options, directive: true })
+        getRecipe(topic, { ...options, pieces: fetchedPieces(options) })
       );
     }
   });
@@ -311,7 +316,7 @@ describe("every cross-referenced section is reachable by name", () => {
           const tool = /--tool=([\w-]+)/.exec(flags)?.[1];
           const result = getServedRecipe(
             citedTopic,
-            { tool, anonymous: flags.includes("--anonymous") },
+            { tool, variant: flags.includes("--local") ? "local" : undefined },
             { kind: "section", name }
           );
           if (result?.kind !== "text") {

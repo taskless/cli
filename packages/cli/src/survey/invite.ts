@@ -95,7 +95,7 @@ export async function withSurveyInvite(
 
   const invite = getRecipe(INVITE_TOPIC, {
     invocation: context.invocation,
-    header: false,
+    pieces: { header: "" },
   });
   // The fragment is embedded at build time; its absence is a build defect,
   // and serving the recipe without it is the right failure. The cadence has

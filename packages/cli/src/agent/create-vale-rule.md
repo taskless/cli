@@ -1,27 +1,21 @@
 # Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v26)
 
-<!-- slot: command-rule -->
-%(ONE_COMMAND_PER_CALL)s
-<!-- /slot -->
+<!-- include: commandRule -->
 
 ## You are here
-<!-- slot: you-are-here -->
 This is `create-vale-rule`. It helps you write a Vale rule: a check over
 the words of a document, prose, markup, and the prose parts of code.
-If that is not the kind of check you need, re-run `%(RECIPE_FETCH)sroute`
+If that is not the kind of check you need, re-run `%(TASKLESS_CLI)s agent route`
 and follow its decision rather than adapting this recipe.
-<!-- /slot -->
 
 ## Goal
 Produce a Vale rule that fires on the prose it should flag and stays
 quiet on the prose it should not, scoped to the files it is about.
 
 ## Preconditions
-<!-- slot: preconditions -->
 - `.taskless/` directory exists.
 - The agent can read/write files and run shell commands.
 - No auth required.
-<!-- /slot -->
 
 <!-- on-demand -->
 ## One rule, one directory
@@ -74,7 +68,7 @@ it.
    [More worked rules](#more-worked-rules). Most mistakes shown there
    fail silently.
 
-<!-- slot: write-style -->
+<!-- slot: writeStyle -->
 2. **Write the style file** to `.taskless/rules/vale/<id>/<id>.yml`.
    The id is kebab-case (word characters only for `consistency`), the
    extension `.yml`, and the id must agree in all four places
@@ -91,7 +85,7 @@ it.
    `capitalization`, `occurrence` or `metric` rule has neither, skip to
    step 4.
 
-<!-- slot: write-config -->
+<!-- slot: writeConfig -->
 4. **Scope the rule** by writing `.taskless/rules/vale/<id>/.vale.ini`.
    A rule with no config is enabled nowhere: it parses, it runs, and it
    reports nothing. The whole file, for a rule that applies to markdown:
@@ -109,14 +103,14 @@ it.
    [File reach](#file-reach) before widening a glob.
 <!-- /slot -->
 
-<!-- slot: write-tests -->
+<!-- slot: writeTests -->
 5. **Write the fixtures** under `.taskless/rules/vale/<id>/tests/`, one
    directory per case, at a path the rule's matchers admit. Read
    [Fixtures](#fixtures) and [Near-misses](#near-misses), and for a
    voice or tone rule [Voice rules](#voice-rules).
 <!-- /slot -->
 
-<!-- slot: run-checks -->
+<!-- slot: runChecks -->
 6. **Validate, then verify**, from the project root:
 
    ```
@@ -192,7 +186,7 @@ name produces a rule that flags whole sentences: measured, a rule with
 `match: GitHub` reports `We host on Github and it is fine. should be
 GitHub`.
 
-<!-- slot: upstream-styles -->
+<!-- slot: upstreamStyles -->
 For the five this recipe has no worked example of, `metric`,
 `readability`, `spelling`, `sequence`, `script`, read
 https://docs.vale.sh/styles before inventing something. Vale has no
@@ -211,7 +205,7 @@ observed, and most of them fail silently.
 <!-- on-demand -->
 ## Style fields
 
-<!-- slot: style-file -->
+<!-- slot: styleFile -->
 The style file is `.taskless/rules/vale/<id>/<id>.yml`, where `<id>` is
 kebab-case and names both the directory and the file.
 <!-- /slot -->
@@ -949,7 +943,7 @@ track the shipped binary.
   needs one:
   %(VALE_CONVERTER_FORMATS)s
 
-  <!-- slot: missing-converter -->
+  <!-- slot: missingConverter -->
   Do not tell the user to install the program. Taskless excludes these
   files from the run whatever is installed, so that a repository
   checks the same way on every machine; `.xml` could not work anyway,
@@ -1005,27 +999,21 @@ author's, not Vale's.
 <!-- on-demand -->
 ## Fixtures
 
-   <!-- slot: fixture-paths -->
+   <!-- slot: fixturePaths -->
    Cases go under `.taskless/rules/vale/<id>/tests/`, one directory per
    case.
    <!-- /slot -->
 
-   %(FIXTURE_LAYOUT)s
+   <!-- include: fixtureLayout -->
 
-   <!-- slot: fixture-scope -->
+   <!-- slot: fixtureScope -->
    For a Vale rule, "a path the scope admits" means a path one of the
    rule's own `.vale.ini` matchers enables it for. A rule enabled under
    `[docs/**/*.md]` reads `tests/fail/<case>/docs/guide.md`; a `.txt`
    fixture under a `[*.md]` matcher is never linted.
    <!-- /slot -->
 
-   <!-- slot: case-sources -->
-   %(FIXTURE_SOURCES)s
-   <!-- slot: case-linters -->
-   %(FIXTURE_LINTERS)s
-   <!-- /slot -->
-   %(FIXTURE_VARIATION)s
-   <!-- /slot -->
+   <!-- include: caseSources -->
 
 <!-- on-demand -->
 ## Near-misses
@@ -1061,7 +1049,7 @@ three. If the fixture fires on the prose line and not on the other
 two, the answer is `scope: raw`. See [Scope quirks](#scope-quirks) for
 what that costs.
 
-<!-- slot: check-real-file -->
+<!-- slot: checkRealFile -->
 **A green `verify` shows your matchers admit the fixture's path, not
 that any real file sits at such a path.** Each case is linted under
 the rule's own matchers, so a glob that misses the fixture fails
@@ -1100,7 +1088,7 @@ The correction was right. The place it landed was the problem.                  
 Two collections beats one. This is the answer we shipped in June.               (pass, must keep passing)
 ```
 
-<!-- slot: corpus-pass -->
+<!-- slot: corpusPass -->
 **Run a new branch over the repository's own prose before it ships
 at `warning`, and record the count beside the branch.** Fixtures say
 the branch fires where it should; only the corpus says how often it
@@ -1134,7 +1122,7 @@ noticed.
 <!-- on-demand -->
 ## Validate and verify
 
-<!-- slot: check-commands -->
+<!-- slot: checkCommands -->
 Two commands, both taking the rule's directory as their argument,
 both run from the project root:
 
@@ -1173,7 +1161,7 @@ Both report the same shape:
 problem. Exit code is 0 when every rule passed and 1 otherwise, so
 both are safe to script.
 
-<!-- slot: check-many-rules -->
+<!-- slot: checkManyRules -->
 Pass a directory above a rule and every rule beneath it is checked,
 reported one entry per rule. `.taskless/rules/vale` covers every Vale
 rule; no argument at all covers the project.
@@ -1257,7 +1245,7 @@ touching the pattern. The cause is usually further up:
 - Read what `verify` said first. "The rule's scope excluded it"
   means the case fires with the scope removed, so the matchers and
   the fixture's path disagree and the pattern is fine.
-<!-- slot: config-checks -->
+<!-- slot: configChecks -->
 - Does the rule have a `.vale.ini` at all?
 - Is the assignment underneath a `[…]` matcher?
 - Is it spelled `<id>.<id>`, both halves the same?
@@ -1277,6 +1265,7 @@ one was run against the bundled Vale; the "what goes wrong" lines are
 observed behavior, not warnings in principle. Find the entry closest to
 your intent and start there.
 
+<!-- slot: bannedPhrase -->
 ### 1. Ban a word or phrase, `existence`
 
 > "Our docs shouldn't hedge."
@@ -1296,7 +1285,9 @@ tokens:
 `We think` at the start of a sentence then sails through. And a phrase
 with punctuation is a *pattern*: `maybe?` means "mayb" plus an optional
 "e", so it matches `mayb`. Escape it: `maybe\?`.
+<!-- /slot -->
 
+<!-- slot: preferredTerm -->
 ### 2. Prefer one term over another, `substitution`
 
 > "Say 'sign in', not 'login', when it's a verb."
@@ -1315,7 +1306,9 @@ swap:
 %%s"` against `login to` renders **"Use sign in not sign in to"**, the
 replacement, twice. The rule fires, both fixtures pass, and only a human
 reading the message sees it. Two `%%s`, always, in that order.
+<!-- /slot -->
 
+<!-- slot: productSpelling -->
 ### 3. Enforce a product's spelling, `substitution`, not `capitalization`
 
 > "It's 'GitHub', never 'Github' or 'github'."
@@ -1335,7 +1328,9 @@ about capitals. Measured, `match: GitHub` flags whole sentences:
 check tests a *scope*, not a word. Note also that `ignorecase: true` is
 safe here: Vale skips text already equal to the replacement, so the
 correct `GitHub` is not flagged.
+<!-- /slot -->
 
+<!-- slot: headingCase -->
 ### 4. Sentence-case headings, `capitalization`
 
 > "Headings are sentence case; our product names keep their capitals."
@@ -1356,7 +1351,9 @@ exceptions:
 everything after the first word, proper nouns included, so every product
 name and acronym in the docs must be listed or correct headings get
 flagged. Collect them from the docs first; expect to add more.
+<!-- /slot -->
 
+<!-- slot: linkText -->
 ### 5. Restrict a rule to link text, any check, plus `scope`
 
 > "'click here' is useless link text."
@@ -1378,6 +1375,7 @@ ordinary prose, which is a false positive on a sentence that is fine.
 Whenever a rule is about a *place* in the document, the `pass/` fixture
 must contain the same phrase outside that place, otherwise nothing
 proves the scope works.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## More worked rules
@@ -1386,6 +1384,7 @@ Continued from [Worked rules](#worked-rules): each works, each is paired
 with the near-miss that fails, and every one was run against the bundled
 Vale.
 
+<!-- slot: occurrenceCap -->
 ### 6. Cap how often something appears, `occurrence`
 
 > "At most one exclamation mark per paragraph."
@@ -1402,7 +1401,9 @@ max: 1
 **Goes wrong:** forgetting `scope`. The count is per scope, so with no
 scope you are capping the whole document rather than the paragraph.
 Note `token` here is singular, this check takes one, not a `tokens` list.
+<!-- /slot -->
 
+<!-- slot: doubledWord -->
 ### 7. Catch a doubled word, `repetition`
 
 > "'the the' keeps slipping through review."
@@ -1421,7 +1422,9 @@ tokens:
 diagnostic. Quote any pattern containing a backslash. This is the
 failure mode this recipe warns about most, arriving through YAML rather
 than through Vale.
+<!-- /slot -->
 
+<!-- slot: consistentSpelling -->
 ### 8. One spelling or the other, consistently, `consistency`
 
 > "Pick -ize or -ise and stick to it."
@@ -1447,7 +1450,9 @@ Vale reads one config for the whole run. Name this one `izeise` or
 form once both appear in a document, it enforces internal consistency,
 not house style. If you want one specific spelling, that is a
 `substitution`.
+<!-- /slot -->
 
+<!-- slot: requiredDefinition -->
 ### 9. Require a definition, `conditional`
 
 > "An acronym must be spelled out before it's used."
@@ -1468,10 +1473,11 @@ Measured: `Application Programming Interface (API)` licenses every later
 
 **Goes wrong:** swapping the two, which inverts the rule into "flag the
 definition when the acronym is missing".
+<!-- /slot -->
 
 <!-- on-demand -->
 ## See Also
 
-- `%(RECIPE_FETCH)sroute`: re-decide the destination
-- `%(RECIPE_FETCH)scheck`: run every engine over the repo
-- `%(RECIPE_FETCH)screate-sg-rule`: author a rule over code structure
+- `%(TASKLESS_CLI)s agent route`: re-decide the destination
+- `%(TASKLESS_CLI)s agent check`: run every engine over the repo
+- `%(TASKLESS_CLI)s agent create-sg-rule`: author a rule over code structure

@@ -7,7 +7,7 @@ import { defineCommand } from "citty";
 import { detectHostTools } from "../detect/host-tools";
 import { ensureSchema } from "../filesystem/directory";
 import { readManifest, writeManifest } from "../filesystem/manifest";
-import { getServedRecipeText } from "../prompts/recipes";
+import { fetchedPieces, getServedRecipeText } from "../prompts/recipes";
 import { withSurveyInvite } from "../survey/invite";
 import { getTelemetry } from "../telemetry";
 import { CLIError } from "../util/cli-error";
@@ -153,7 +153,7 @@ export const onboardCommand = defineCommand({
       hostTools,
       // Served text is a fetch, the same as `agent onboard`, which this must
       // match byte for byte.
-      directive: true,
+      pieces: fetchedPieces({ invocation }),
     });
     if (recipe === undefined) {
       // Should not happen — onboard.md is embedded at build time.

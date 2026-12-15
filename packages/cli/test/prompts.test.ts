@@ -12,19 +12,19 @@ import {
   PROMPTS,
   TOPICS,
   INTERNAL_TOPICS,
-  getInstructions,
+  getPiece,
   getPrompt,
-  getRawInstructions,
+  values,
   type PromptOptions,
 } from "../src/prompts/index";
 import {
   buildVariables,
   canonicalRecipeTopics,
-  getRawRecipe,
-  oneCommandPerCall,
-  stripValeDirectives,
+  fetchedPieces,
+  getPieceText,
   getRecipe,
-  getRenderedRecipe,
+  recipeVariables,
+  stripValeDirectives,
 } from "../src/prompts/recipes";
 import { CUSTOM_RULE_THRESHOLD } from "../src/detect/custom-rule-threshold";
 import { builtDirectory } from "./support/built-cli";
@@ -108,7 +108,7 @@ describe("prompt rendering", () => {
   it("adds the directive as line 2 of the header block when asked", () => {
     const plain = getRecipe("check", { invocation: "npx @taskless/cli" })!;
     const served = getRecipe("check", {
-      directive: true,
+      pieces: fetchedPieces({ invocation: "npx @taskless/cli" }),
       invocation: "npx @taskless/cli",
     })!;
     const plainLines = plain.split("\n");
@@ -215,19 +215,11 @@ describe("the CLI invocation variable", () => {
       "AST_GREP_VERSION",
       "CLI_VERSION",
       "CUSTOM_RULE_THRESHOLD",
-      "DETECT_EVIDENCE",
       "ENVIRONMENT_STATUS",
-      "FIXTURE_LAYOUT",
-      "FIXTURE_LINTERS",
-      "FIXTURE_SOURCES",
-      "FIXTURE_VARIATION",
       "HOST_TOOLS",
       "LEGACY_LINTERS",
-      "LOGIN_EVIDENCE",
-      "NAME_DESTINATION",
-      "ONE_COMMAND_PER_CALL",
       "PACKAGE_MANAGER_DLX",
-      "RECIPE_FETCH",
+      "PROJECT_ROOT_NOTE",
       "SOURCE_PR_REVIEW",
       "TASKLESS_CLI",
       "VALE_COMMENT_FORMATS",
@@ -243,266 +235,68 @@ describe("the CLI invocation variable", () => {
   });
 });
 
-describe("raw and rendered instructions", () => {
+describe("raw text and values", () => {
   it("round-trips: rendering the raw template reproduces the rendered text", async () => {
     for (const topic of await canonicalTopicsOnDisk()) {
-      const raw = getRawRecipe(topic);
-      const rendered = getRenderedRecipe(topic);
+      const raw = getPieceText(topic, undefined, true);
       expect(raw, `no raw recipe for ${topic}`).toBeDefined();
-      expect(rendered, `no rendered recipe for ${topic}`).toBeDefined();
       expect(
-        sprintf(raw!.text, buildVariables(raw!.text, topic)),
+        sprintf(raw!, buildVariables(raw!, topic)),
         `${topic} does not round-trip`
-      ).toBe(rendered!.text);
+      ).toBe(getRecipe(topic));
     }
   });
 
-  it("reports the same variables from both forms, and only real ones", async () => {
+  it("names only variables the renderer can answer", async () => {
     for (const topic of await canonicalTopicsOnDisk()) {
-      const raw = getRawRecipe(topic)!;
-      expect(getRenderedRecipe(topic)!.variables.toSorted()).toEqual(
-        raw.variables.toSorted()
-      );
-      // Every name sprintf asked for must be one the renderer can answer, or
-      // the recipe carries a placeholder nothing resolves.
-      const table = buildVariables(raw.text, topic);
-      for (const name of raw.variables) {
+      const names = recipeVariables(topic)!;
+      expect(names, topic).toContain("CLI_VERSION");
+      const table = buildVariables("%(INPUT_SCHEMA)s", topic);
+      for (const name of names) {
         expect(table, `${topic} names an unresolvable ${name}`).toHaveProperty(
           name
         );
       }
     }
-  });
-
-  it("reports variables for the text it returns when the header is dropped", async () => {
-    // The header line carries %(CLI_VERSION)s, so a header-less accessor must
-    // not keep reporting a variable its own `text` no longer contains.
-    const topics = await canonicalTopicsOnDisk();
-    let droppedSomewhere = false;
-
-    for (const topic of topics) {
-      const raw = getRawRecipe(topic, { header: false })!;
-      const rendered = getRenderedRecipe(topic, { header: false })!;
-
-      expect(
-        rendered.variables.toSorted(),
-        `${topic} raw/rendered differ`
-      ).toEqual(raw.variables.toSorted());
-      for (const name of raw.variables) {
-        expect(
-          raw.text,
-          `${topic} reports ${name} but the text has no placeholder for it`
-        ).toContain(`%(${name})`);
-      }
-
-      const withHeader = getRawRecipe(topic)!.variables;
-      expect(
-        withHeader,
-        `${topic} gained a variable by dropping the header`
-      ).toEqual(expect.arrayContaining(raw.variables));
-      if (
-        withHeader.includes("CLI_VERSION") &&
-        !raw.variables.includes("CLI_VERSION")
-      ) {
-        droppedSomewhere = true;
-      }
-    }
-
-    expect(droppedSomewhere, "no recipe exercises a header-only variable").toBe(
-      true
-    );
+    expect(recipeVariables("no-such-topic")).toBeUndefined();
   });
 
   it("keeps `%%` escaped in raw text and collapses it once rendered", async () => {
     // sprintf collapses `%%` to `%` irreversibly while parsing, which is why
-    // the raw text must be the source template and never the output of the
-    // variable-collecting pass.
+    // the raw text must be the source template.
     const topics = await canonicalTopicsOnDisk();
-    const escaped = topics
-      .map((topic) => ({ topic, raw: getRawRecipe(topic)!.text }))
-      .filter(({ raw }) => raw.includes("%%"));
-
+    const escaped = topics.filter((topic) =>
+      getPieceText(topic, undefined, true)!.includes("%%")
+    );
     expect(escaped.length, "no recipe exercises a `%%` escape").toBeGreaterThan(
       0
     );
-    for (const { topic, raw } of escaped) {
-      const rendered = getRecipe(topic) ?? "";
-      expect(rendered, `${topic} kept its escape`).not.toContain("%%");
-      expect(sprintf(raw, buildVariables(raw, topic))).toBe(rendered);
+    for (const topic of escaped) {
+      expect(getRecipe(topic), `${topic} kept its escape`).not.toContain("%%");
     }
   });
 
-  it("exposes both forms as public API and matches getPrompt", () => {
+  it("renders getPrompt's text from the raw template and `values` alone", () => {
     for (const topic of TOPICS) {
-      expect(getInstructions(topic).text).toBe(getPrompt(topic));
-      expect(getRawInstructions(topic).variables).toEqual(
-        getInstructions(topic).variables
-      );
-      // Raw is a template, rendered is not.
-      expect(getRawInstructions(topic).text).not.toBe(
-        getInstructions(topic).text
+      const raw = getPiece(topic, undefined, true);
+      expect(raw, topic).toMatch(UNRESOLVED_PLACEHOLDER);
+      expect(sprintf(raw, values), topic).toBe(getPrompt(topic));
+      expect(getPiece(topic), topic).toBe(getPrompt(topic));
+      const invocation = "pnpm dlx @taskless/cli@1.2.3";
+      expect(sprintf(raw, { ...values, TASKLESS_CLI: invocation }), topic).toBe(
+        getPrompt(topic, { invocation })
       );
     }
-  });
-
-  it("renders getPrompt's text from the raw template and its defaults alone", () => {
-    // A host that supplies nothing gets the default render, every package-side
-    // value included, the custom-rule threshold among them.
-    const optionSets: PromptOptions[] = [
-      {},
-      { mechanics: false },
-      { header: false },
-      { invocation: "pnpm dlx @taskless/cli@1.2.3" },
-    ];
-    for (const topic of TOPICS) {
-      for (const options of optionSets) {
-        const raw = getRawInstructions(topic, options);
-        expect(Object.keys(raw.defaults).toSorted(), topic).toEqual(
-          raw.variables.toSorted()
-        );
-        expect(sprintf(raw.text, raw.defaults), topic).toBe(
-          getPrompt(topic, options)
-        );
-      }
-    }
-    expect(getRawInstructions("route").defaults.CUSTOM_RULE_THRESHOLD).toBe(
-      String(CUSTOM_RULE_THRESHOLD)
-    );
-  });
-
-  it("throws on an unknown topic while getRecipe still returns undefined", () => {
-    // @ts-expect-error "no-such-topic" is not a member of PromptTopic
-    expect(() => getInstructions("no-such-topic")).toThrow(/packaging fault/);
-    // @ts-expect-error "no-such-topic" is not a member of PromptTopic
-    expect(() => getRawInstructions("no-such-topic")).toThrow(
-      /packaging fault/
-    );
-    expect(getRawRecipe("no-such-topic")).toBeUndefined();
-    expect(getRenderedRecipe("no-such-topic")).toBeUndefined();
-  });
-});
-
-describe("host mechanics suppression", () => {
-  it("renders the CLI steps by default, exactly as the recipe always has", () => {
-    const rendered = getPrompt("route");
-    expect(rendered).toContain("detect --json");
-    expect(rendered).toContain("info --json");
-    // The fenced command block, not merely the words somewhere in the text.
-    expect(rendered).toMatch(/Run:\n {3}```\n {3}.*detect --json\n {3}```/);
-  });
-
-  it("replaces them with what the caller must supply", () => {
-    const rendered = getPrompt("route", { mechanics: false });
-    expect(rendered).not.toContain("detect --json");
-    expect(rendered).not.toContain("info --json");
-    expect(rendered).toContain("The caller supplies");
-  });
-
-  it("reduces every recipe citation in an exported topic to its name", () => {
-    // `mechanics: false` promises a citation renders as the topic name, not
-    // as `<taskless-cli> agent <topic>` (taskless/cli#652). The topic list
-    // comes from the recipes on disk so a citation of a new recipe is caught
-    // too, and `\s+` catches a citation wrapped across a line break.
-    const names = canonicalRecipeTopics().join("|");
-    const citation = new RegExp(String.raw`\bagent\s+(?:${names})\b`);
-    for (const topic of TOPICS) {
-      const rendered = getPrompt(topic, { mechanics: false });
-      expect(rendered, topic).not.toMatch(citation);
-      // The default render still cites them as commands.
-      expect(getPrompt(topic), topic).toMatch(citation);
-    }
-  });
-
-  it("leaves no malformed command behind when the caller has no CLI", () => {
-    // The defect this option exists for. `invocation` substitutes a binary
-    // NAME inside a command, so a consumer with no CLI that sets it to a
-    // phrase renders `Run: <phrase> detect --json` — an instruction to execute
-    // something that does not parse, which is worse than either honest answer.
-    const withInvocation = getPrompt("route", {
-      invocation: "no CLI is available",
-    });
-    expect(withInvocation).toContain("no CLI is available detect --json");
-
-    const withMechanicsOff = getPrompt("route", {
-      mechanics: false,
-      invocation: "no CLI is available",
-    });
-    expect(withMechanicsOff).not.toContain("no CLI is available detect");
-    expect(withMechanicsOff).not.toMatch(/Run:\n {3}```/);
-  });
-
-  it("leaves no dangling connective where the command was", () => {
-    // Replacing only the command left "This returns" with nothing to refer to
-    // and "and note" as a fragment. The connective is part of the substitution
-    // for that reason, so each step reads as a sentence in both modes.
-    const rendered = getPrompt("route", { mechanics: false });
-    expect(rendered).not.toMatch(/^\s*This returns/m);
-    expect(rendered).not.toMatch(/^\s*and note/m);
-    expect(rendered).toContain(
-      "The caller supplies this evidence, which names"
-    );
-    expect(rendered).toContain("The caller supplies `loggedIn` and `ghOwner`.");
-  });
-
-  it("keeps each step's prose attached to the block its placeholder supplies", () => {
-    // The seam this option introduced. A step's rendering now comes from two
-    // independent sources that agree only by construction: the placeholder
-    // supplies the trailing newlines, and `route.md` supplies the tail prose
-    // on the SAME template line. Reflowing that line in an editor would
-    // separate them and change the rendered bytes.
-    //
-    // Nothing else would catch it. The agent-command parity test renders both
-    // sides from the same source at test time, so a reflow moves them
-    // together, and the fenced-block regex above pins the block without
-    // pinning where the prose resumes.
-    const rendered = getPrompt("route");
-    expect(rendered).toContain(
-      "```\n   This returns the configured linters, languages, and the repo's own\n   rule styles."
-    );
-    expect(rendered).toContain(
-      "```\n   and note `loggedIn` and `ghOwner`. Do this now, not later: they change\n   which destinations exist,"
-    );
-  });
-
-  it("names the destination by topic rather than by command", () => {
-    // taskless/cli#469. Step 8, the failure fallback and See Also all named a
-    // recipe as a command to fetch, so a caller with no terminal still got
-    // invocations after asking for none. The citation reduces to the topic
-    // name, which is the answer the step asks for.
-    const rendered = getPrompt("route", { mechanics: false });
-    expect(rendered).toContain("**Name the destination.**");
-    expect(rendered).not.toContain("**Name the command.**");
-    expect(rendered).toMatch(/```\n {3}create-vale-rule\n {3}```/);
-    expect(rendered).toContain("- `create-sg-rule`: author a local ast-grep");
-    expect(rendered).toContain("On yes, fetch\n  `create-remote-rule`.");
-    expect(rendered).not.toContain("<taskless-cli>");
-    expect(rendered).not.toContain(" agent create-");
-  });
-
-  it("still renders every recipe citation as a command by default", () => {
-    const rendered = getPrompt("route", { invocation: "npx @taskless/cli" });
-    expect(rendered).toContain("**Name the command.**");
-    expect(rendered).toContain("   npx @taskless/cli agent create-vale-rule\n");
-    expect(rendered).toContain(
-      "- `npx @taskless/cli agent create-sg-rule`: author a local ast-grep"
-    );
-    expect(rendered).toContain("`npx @taskless/cli agent create-remote-rule`.");
-  });
-
-  it("keeps the evidence itself, since the criteria are stated in terms of it", () => {
-    // Dropping the steps entirely would lose the inputs, not just the
-    // commands: the prose below each step describes what the evidence holds.
-    const rendered = getPrompt("route", { mechanics: false });
-    expect(rendered).toContain("linters");
-    expect(rendered).toContain("loggedIn");
-    expect(rendered).toContain("ghOwner");
+    expect(values.CUSTOM_RULE_THRESHOLD).toBe(String(CUSTOM_RULE_THRESHOLD));
   });
 });
 
 describe("header suppression", () => {
   it("drops the header line and the blank line after it, leaving the body intact", () => {
     const withHeader = getPrompt("create-sg-rule");
-    const withoutHeader = getPrompt("create-sg-rule", { header: false });
+    const withoutHeader = getPrompt("create-sg-rule", {
+      pieces: { header: "" },
+    });
 
     expect(withHeader.startsWith("# Topic: create-sg-rule")).toBe(true);
     expect(withoutHeader.startsWith("# Topic:")).toBe(false);
@@ -510,25 +304,9 @@ describe("header suppression", () => {
     expect(withoutHeader).toBe(withHeader.split("\n").slice(2).join("\n"));
   });
 
-  it("drops the fetch-time directive with the version", () => {
-    // A header-less rendering is for a consumer embedding the text in its
-    // own prompt. "Re-run the CLI" is as wrong there as a version string, so
-    // the block is stripped whole, however many lines it holds.
-    const served = getRecipe("check", {
-      directive: true,
-      invocation: "npx @taskless/cli",
-      header: false,
-    })!;
-    expect(served).not.toContain("do not reuse this copy");
-    expect(served).not.toMatch(/CLI v\d/);
-    expect(served).toBe(
-      getRecipe("check", { header: false, invocation: "npx @taskless/cli" })
-    );
-  });
-
   it("leaves no CLI version string behind", () => {
     for (const topic of TOPICS) {
-      const withoutHeader = getPrompt(topic, { header: false });
+      const withoutHeader = getPrompt(topic, { pieces: { header: "" } });
       expect(withoutHeader, `${topic} kept the version`).not.toContain(
         __VERSION__
       );
@@ -537,20 +315,16 @@ describe("header suppression", () => {
       );
     }
   });
-
-  it("keeps the header by default", () => {
-    expect(getPrompt("create-sg-rule")).toBe(
-      getPrompt("create-sg-rule", { header: true })
-    );
-    expect(getPrompt("create-sg-rule")).toBe(getPrompt("create-sg-rule", {}));
-  });
 });
+
+/** The shared per-call rule, as rendered for one launcher. */
+function commandRule(invocation: string): string {
+  return getPieceText("commandRule", undefined, false, { invocation }) ?? "";
+}
 
 describe("one command per call", () => {
   // The skill states this rule, but an agent deep in a recipe copies the
   // recipe's own examples, and chaining crept back in there (taskless/cli#532).
-  // Asserted over every topic and both variants, with and without the header,
-  // since `header: false` must not take the rule with it.
   //
   // Except the feedback invite, which is never served alone: the survey gate
   // appends it, header-less, under a recipe that has already stated the rule.
@@ -558,57 +332,48 @@ describe("one command per call", () => {
 
   it("states the rule beneath every recipe's header", () => {
     const invocation = "npx @taskless/cli@1.2.3";
-    const rule = oneCommandPerCall(invocation);
-    const variants = canonicalRecipeTopics()
-      .filter((topic) => topic !== FRAGMENT_TOPIC)
-      .flatMap((topic) => [
-        { topic, anonymous: false },
-        { topic, anonymous: true },
-      ]);
-    for (const { topic, anonymous } of variants) {
-      const served = getRecipe(topic, { anonymous, invocation });
-      expect(served, `${topic} has no recipe`).toBeDefined();
-      expect(served!.split("\n").slice(0, 3), topic).toEqual([
-        expect.stringMatching(/^# Topic: /),
-        "",
-        rule,
-      ]);
-      const withoutHeader = getRecipe(topic, {
-        anonymous,
-        invocation,
-        header: false,
-      });
-      expect(
-        withoutHeader?.startsWith(`${rule}\n`),
-        `${topic} lost the rule with its header`
-      ).toBe(true);
+    const rule = commandRule(invocation).trimEnd();
+    expect(rule).toContain(`Start the line with \`${invocation}\` and chain`);
+    for (const topic of canonicalRecipeTopics()) {
+      if (topic === FRAGMENT_TOPIC) continue;
+      for (const variant of [undefined, "local"] as const) {
+        const served = getRecipe(topic, { variant, invocation });
+        expect(served?.split("\n").slice(0, 3), topic).toEqual([
+          expect.stringMatching(/^# Topic: /),
+          "",
+          rule,
+        ]);
+        const bare = getRecipe(topic, {
+          variant,
+          invocation,
+          pieces: { header: "" },
+        });
+        expect(bare?.startsWith(`${rule}\n`), topic).toBe(true);
+      }
     }
   });
 
-  it("names no invocation for a caller with no CLI", () => {
-    // `mechanics: false` must leave no invocation behind (taskless/cli#469),
-    // so the rule is stated against "the Taskless invocation" instead.
-    const rule = oneCommandPerCall();
-    expect(rule).not.toContain("<taskless-cli>");
-    for (const topic of canonicalRecipeTopics()) {
-      if (topic === FRAGMENT_TOPIC) continue;
-      const rendered = getRecipe(topic, { mechanics: false })!;
-      expect(rendered.split("\n")[2], topic).toBe(rule);
-    }
+  it("says where to run a project launcher from, and only that", () => {
+    expect(commandRule("./.taskless/bin/cli.mjs")).toContain(
+      "`$(…)`. Run it from the directory that contains `.taskless/`"
+    );
+    expect(commandRule("npx @taskless/cli")).toContain(
+      "`$(…)`. Read its output"
+    );
   });
 });
 
 describe("anonymous variants", () => {
   it("returns the variant text for a topic that has one", () => {
     const canonical = getRecipe("improve-rule");
-    const anonymous = getRecipe("improve-rule", { anonymous: true });
+    const anonymous = getRecipe("improve-rule", { variant: "local" });
     expect(anonymous).toBeDefined();
     expect(anonymous).not.toBe(canonical);
     expect(anonymous).toContain("(local mode)");
   });
 
   it("falls back to the canonical recipe for a topic without one", () => {
-    expect(getRecipe("create-sg-rule", { anonymous: true })).toBe(
+    expect(getRecipe("create-sg-rule", { variant: "local" })).toBe(
       getRecipe("create-sg-rule")
     );
   });
@@ -623,8 +388,8 @@ describe("typed accessor", () => {
   });
 
   it("passes options through the map", () => {
-    expect(PROMPTS["create-sg-rule"]({ header: false })).toBe(
-      getPrompt("create-sg-rule", { header: false })
+    expect(PROMPTS["create-sg-rule"]({ pieces: { header: "" } })).toBe(
+      getPrompt("create-sg-rule", { pieces: { header: "" } })
     );
   });
 
@@ -663,7 +428,10 @@ describe("agent command parity", () => {
       // fetch-time directive, which the export leaves off by default; a
       // consumer that wants the served text asks for it the same way.
       expect(stdout.trimEnd()).toBe(
-        getPrompt(topic, { directive: true, linters: [] }).trimEnd()
+        getPrompt(topic, {
+          pieces: fetchedPieces({}),
+          linters: [],
+        }).trimEnd()
       );
     }
   );
@@ -748,10 +516,13 @@ describe("route's per-linter passage", () => {
     }
   });
 
-  it("names the topic rather than a command when mechanics are off", () => {
-    const route = getPrompt("route", { mechanics: false });
-    expect(route).toContain("Fetch `create-legacy-rule` with tool `ruff`.");
-    expect(route).not.toContain("--tool=");
+  it("lets a host fill a linter the scan did not find", () => {
+    const route = getPrompt("route", {
+      linters: ["ruff"],
+      pieces: { legacyLinters: { linterEslint: "- **ESLint**, ours." } },
+    });
+    expect(route).toContain("- **ESLint**, ours.");
+    expect(route).not.toContain("**Biome**");
   });
 
   it("is rendered from the repository the agent command scans", async () => {
@@ -768,7 +539,7 @@ describe("route's per-linter passage", () => {
       ]);
       expect(stdout).toContain("The linters `detect` found here");
       expect(stdout).toContain("**Ruff**");
-      expect(stdout).toContain("agent create-legacy-rule --tool=ruff`.");
+      expect(stdout).toContain("Fetch `create-legacy-rule --tool=ruff`.");
       expect(stdout).not.toContain("**ESLint**");
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -837,8 +608,8 @@ describe("built prompts entry", () => {
   it("renders identically from the built artifact and from source", async () => {
     const { getPrompt: getBuiltPrompt } = await importBuiltPrompts();
     expect(getBuiltPrompt("create-sg-rule")).toBe(getPrompt("create-sg-rule"));
-    expect(getBuiltPrompt("create-sg-rule", { header: false })).toBe(
-      getPrompt("create-sg-rule", { header: false })
+    expect(getBuiltPrompt("create-sg-rule", { pieces: { header: "" } })).toBe(
+      getPrompt("create-sg-rule", { pieces: { header: "" } })
     );
   });
 });
@@ -896,15 +667,11 @@ describe("prompts entry carries no CLI runtime", () => {
     // this graph does not reach the `node:fs` the detector reads with.
     "../detect/custom-rule-threshold",
     "./recipes.js",
+    "./pieces",
+    "./pieces.js",
     // The table-of-contents helpers the `agent` command serves a long topic
-    // with. String work only, and it imports only `./slots`.
+    // with. String work only, and it imports only `./pieces`.
     "./sections",
-    // The host extension points. String work only, and it imports nothing.
-    // Both are also named with `.js` by `index.ts`, which re-exports their
-    // types for the published declarations.
-    "./slots",
-    "./sections.js",
-    "./slots.js",
   ]);
 
   it("imports nothing outside the allowlist at source level", async () => {
@@ -974,14 +741,14 @@ describe("Vale directives never reach a reader", () => {
     // unasserted, and that variant is served by the same path.
     const variants = canonicalRecipeTopics().flatMap((topic) => [
       { topic, options: {} },
-      { topic, options: { anonymous: true } },
+      { topic, options: { variant: "local" as const } },
     ]);
     for (const { topic, options } of variants) {
-      const served = getRawRecipe(topic, options);
+      const served = getPieceText(topic, undefined, true, options);
       // Asserted before the negative match, or an undefined recipe would
       // satisfy "contains no directive" by containing nothing at all.
       expect(served, `${topic} has no recipe`).toBeDefined();
-      expect(served?.text, `${topic} leaks a Vale directive`).not.toMatch(
+      expect(served, `${topic} leaks a Vale directive`).not.toMatch(
         /^[ \t]*<!--\s*vale\b/m
       );
     }
@@ -1026,7 +793,7 @@ describe("fixture sources", () => {
   });
 
   it("the anonymous improve-rule carries it, since it adds cases itself", () => {
-    const rendered = getRecipe("improve-rule", { anonymous: true });
+    const rendered = getRecipe("improve-rule", { variant: "local" });
     expect(rendered).toContain("(local mode)");
     expect(rendered).toContain("**Where the cases come from.**");
   });
@@ -1038,15 +805,6 @@ describe("fixture sources", () => {
     expect(rendered).toContain(
       "otherwise run `pnpm dlx @taskless/cli@latest detect --json`"
     );
-  });
-
-  it("names no command, and promises no evidence, with mechanics off", () => {
-    const rendered = getPrompt("create-sg-rule", { mechanics: false });
-    expect(rendered).toContain(
-      "**Write every case to the repository's linters.**"
-    );
-    expect(rendered).not.toContain("detection evidence");
-    expect(rendered).not.toContain("otherwise run");
   });
 });
 

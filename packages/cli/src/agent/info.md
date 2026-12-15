@@ -1,6 +1,6 @@
 # Topic: info     (CLI v%(CLI_VERSION)s / topic v5)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Report local Taskless state: CLI version, installed skill versions

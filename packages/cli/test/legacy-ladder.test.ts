@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CUSTOM_RULE_THRESHOLD } from "../src/detect/custom-rule-threshold";
-import { getRawRecipe, getRecipe } from "../src/prompts/recipes";
+import { getPieceText, getRecipe } from "../src/prompts/recipes";
 
 function recipe(topic: string): string {
   const text = getRecipe(topic);
@@ -18,8 +18,8 @@ function tool(name: string): string {
 describe("route's legacy ladder", () => {
   const route = recipe("route");
 
-  it("is topic v13", () => {
-    expect(route).toMatch(/^# Topic: route {5}\(CLI v.+ \/ topic v13\)/m);
+  it("is topic v14", () => {
+    expect(route).toMatch(/^# Topic: route {5}\(CLI v.+ \/ topic v14\)/m);
   });
 
   it("orders shipped rule, repo examples, Taskless static, Taskless runtime", () => {
@@ -271,7 +271,7 @@ describe("the custom-rule threshold", () => {
   ];
 
   it.each(sources)("%s %s quotes the constant, not a copy", (topic, name) => {
-    const raw = getRawRecipe(topic, { tool: name })?.text ?? "";
+    const raw = getPieceText(topic, undefined, true, { tool: name }) ?? "";
     expect(raw).toContain("%(CUSTOM_RULE_THRESHOLD)s or more");
     expect(raw).not.toMatch(/\b(?:5|five) or more\b|Fewer than 5\b/);
 

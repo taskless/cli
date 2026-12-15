@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getRecipe } from "../src/prompts/recipes";
+import { fetchedPieces, getRecipe } from "../src/prompts/recipes";
 import { nextAskPath, readNextAsk, writeNextAsk } from "../src/survey/cadence";
 import { SHOWN_INTERVAL_MS, RULE_SURVEY_ID } from "../src/survey/constants";
 import { getTelemetry } from "../src/telemetry";
@@ -34,7 +34,7 @@ const NOW = 1_800_000_000_000;
 /** The exact fragment the gate appends, rendered the way the gate renders it. */
 function inviteFragment(): string {
   return (
-    getRecipe("feedback-invite", { invocation, header: false }) ?? ""
+    getRecipe("feedback-invite", { invocation, pieces: { header: "" } }) ?? ""
   ).trimEnd();
 }
 
@@ -70,7 +70,9 @@ describe("the survey gate", () => {
   });
 
   function serve(topic: string, overrides: { ci?: string } = {}) {
-    const recipe = getRecipe(topic, { invocation, directive: true }) ?? "";
+    const recipe =
+      getRecipe(topic, { invocation, pieces: fetchedPieces({ invocation }) }) ??
+      "";
     return withSurveyInvite({
       recipe,
       topic,
@@ -83,7 +85,10 @@ describe("the survey gate", () => {
 
   it("appends the invite, captures survey shown, and writes the cadence when open", async () => {
     const recipe =
-      getRecipe("create-sg-rule", { invocation, directive: true }) ?? "";
+      getRecipe("create-sg-rule", {
+        invocation,
+        pieces: fetchedPieces({ invocation }),
+      }) ?? "";
     const served = await serve("create-sg-rule");
 
     expect(served).toBe(`${recipe.trimEnd()}\n\n${inviteFragment()}`);
@@ -140,7 +145,10 @@ describe("the survey gate", () => {
   it("serves the bare recipe within the window, touching nothing", async () => {
     await writeNextAsk(RULE_SURVEY_ID, NOW + 1);
     const recipe =
-      getRecipe("create-vale-rule", { invocation, directive: true }) ?? "";
+      getRecipe("create-vale-rule", {
+        invocation,
+        pieces: fetchedPieces({ invocation }),
+      }) ?? "";
 
     expect(await serve("create-vale-rule")).toBe(recipe.trimEnd());
     expect(capture).not.toHaveBeenCalled();
@@ -159,7 +167,10 @@ describe("the survey gate", () => {
     // A cadence that says "ask now" would open the gate if it were read.
     await writeNextAsk(RULE_SURVEY_ID, 0);
     const recipe =
-      getRecipe("create-sg-rule", { invocation, directive: true }) ?? "";
+      getRecipe("create-sg-rule", {
+        invocation,
+        pieces: fetchedPieces({ invocation }),
+      }) ?? "";
 
     expect(await serve("create-sg-rule")).toBe(recipe.trimEnd());
     expect(capture).not.toHaveBeenCalled();
@@ -167,14 +178,22 @@ describe("the survey gate", () => {
   });
 
   it.each(["true", "1"])("serves the bare recipe in CI (CI=%s)", async (ci) => {
-    const recipe = getRecipe("onboard", { invocation, directive: true }) ?? "";
+    const recipe =
+      getRecipe("onboard", {
+        invocation,
+        pieces: fetchedPieces({ invocation }),
+      }) ?? "";
     expect(await serve("onboard", { ci })).toBe(recipe.trimEnd());
     expect(capture).not.toHaveBeenCalled();
     expect(await readNextAsk(RULE_SURVEY_ID)).toBeUndefined();
   });
 
   it("serves an unsurveyed topic bare and leaves the cadence alone", async () => {
-    const recipe = getRecipe("check", { invocation, directive: true }) ?? "";
+    const recipe =
+      getRecipe("check", {
+        invocation,
+        pieces: fetchedPieces({ invocation }),
+      }) ?? "";
     expect(await serve("check")).toBe(recipe.trimEnd());
     expect(capture).not.toHaveBeenCalled();
     expect(await readNextAsk(RULE_SURVEY_ID)).toBeUndefined();

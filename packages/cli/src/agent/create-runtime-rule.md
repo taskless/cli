@@ -1,13 +1,13 @@
 # Topic: create-runtime-rule     (CLI v%(CLI_VERSION)s / topic v11)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `create-runtime-rule`. It helps you write a runtime rule: a
 check that runs your own code, because answering it needs more than one
 file, the repository graph, git metadata, build output, a resolved
 config chain.
-If that is not the kind of check you need, re-run `%(RECIPE_FETCH)sroute`
+If that is not the kind of check you need, re-run `%(TASKLESS_CLI)s agent route`
 and follow its decision rather than adapting this recipe.
 
 You are reading this recipe rather than `create-remote-rule` because the
@@ -22,7 +22,7 @@ tiers are not, and what the user has to do before one can run.
 - `.taskless/` directory exists.
 - The user is **not** logged in. If `%(TASKLESS_CLI)s info --json` reports
   `loggedIn: true`, you are in the wrong recipe, re-run
-  `%(RECIPE_FETCH)sroute`.
+  `%(TASKLESS_CLI)s agent route`.
 
 ## What a runtime rule is
 
@@ -126,11 +126,9 @@ not run, names the flag, and exits 0. That is neither a pass nor a
 failure, and it is deliberately not a failure: nothing the holder of an
 unblessed rule can do would make a failure green.
 
-   %(FIXTURE_LAYOUT)s
+   <!-- include: fixtureLayout -->
 
-   %(FIXTURE_SOURCES)s
-   %(FIXTURE_LINTERS)s
-   %(FIXTURE_VARIATION)s
+   <!-- include: caseSources -->
 
 Both buckets have to be populated for the rule to pass, and every case
 has to match at least one capture. A case the captures do not match
@@ -143,8 +141,8 @@ capture did not match, which is a fact about the fixture.
 
 A capture is an ast-grep rule, so the quirks of `create-sg-rule` apply
 to it as well. Print them with
-`%(RECIPE_FETCH)screate-sg-rule --section=quirks` and
-`%(RECIPE_FETCH)screate-sg-rule --section=pattern-quirks`. Four of them catch
+`%(TASKLESS_CLI)s agent create-sg-rule --section=quirks` and
+`%(TASKLESS_CLI)s agent create-sg-rule --section=pattern-quirks`. Four of them catch
 captures most often. Each was measured against the ast-grep this CLI
 ships (v%(AST_GREP_VERSION)s). The first two decide what a capture
 matches; the last two decide where a match says it is.
@@ -189,7 +187,7 @@ matches; the last two decide where a match says it is.
    recipe deliberately does not restate it:
 
    ```
-   %(RECIPE_FETCH)sauth
+   %(TASKLESS_CLI)s agent auth
    ```
 
    Follow that recipe with the user. If they do not want an account,
@@ -200,7 +198,7 @@ matches; the last two decide where a match says it is.
 
 3. **Once they are logged in, re-route.** Run
    `%(TASKLESS_CLI)s info --json` to confirm `loggedIn: true`, then
-   re-run `%(RECIPE_FETCH)sroute` with the original request. The
+   re-run `%(TASKLESS_CLI)s agent route` with the original request. The
    destination changes now that the gate is open.
 
 ## Important Notes
@@ -223,6 +221,6 @@ matches; the last two decide where a match says it is.
 <!-- on-demand -->
 ## See Also
 
-- `%(RECIPE_FETCH)sauth`: log in, log out, check status
-- `%(RECIPE_FETCH)sroute`: re-decide once the login state changes
-- `%(RECIPE_FETCH)scheck`: see which rules ran and which were skipped
+- `%(TASKLESS_CLI)s agent auth`: log in, log out, check status
+- `%(TASKLESS_CLI)s agent route`: re-decide once the login state changes
+- `%(TASKLESS_CLI)s agent check`: see which rules ran and which were skipped

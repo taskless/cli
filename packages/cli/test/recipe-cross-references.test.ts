@@ -157,7 +157,11 @@ async function renderedRecipes(): Promise<Array<[string, string]>> {
     ];
     const anonymous = variant === "anonymous";
     const tool = variant === undefined || anonymous ? undefined : variant;
-    return [file, getRecipe(topic, { anonymous, tool }) ?? ""];
+    return [
+      file,
+      getRecipe(topic, { variant: anonymous ? "local" : undefined, tool }) ??
+        "",
+    ];
   });
 }
 
@@ -235,7 +239,13 @@ describe("recipes defer the CLI invocation to the renderer", () => {
    */
   it("spells no CLI invocation by hand in any recipe source", async () => {
     const offenders: string[] = [];
-    for (const file of await recipeFiles()) {
+    const shared = await readdir(join(recipeDirectory, "shared"));
+    expect(shared.length).toBeGreaterThan(0);
+    const files = [
+      ...(await recipeFiles()),
+      ...shared.map((file) => join("shared", file)),
+    ];
+    for (const file of files) {
       const source = await readFile(join(recipeDirectory, file), "utf8");
       for (const { line, text } of codeFragments(source)) {
         if (HARDCODED_INVOCATION.test(text) && !isAllowed(file, text)) {

@@ -17,9 +17,10 @@ import {
   ENVIRONMENT_VARIABLES,
   HOST_TOOL_VARIABLES,
   LINTER_VARIABLES,
-  getRawRecipe,
+  fetchedPieces,
   getServedRecipe,
   PACKAGE_MANAGER_DLX_MARKER,
+  recipeVariables,
   resolveInvocation,
   toolVariants,
 } from "../prompts/recipes";
@@ -310,27 +311,23 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       // template is asked (`variables` comes from sprintf's own parse) rather
       // than a topic name being hardcoded, so the next recipe to use the
       // mechanism needs no edit here.
-      const template = getRawRecipe(key, {
-        anonymous: isLocalMode(args),
+      const variables = recipeVariables(key, {
+        variant: isLocalMode(args) ? "local" : undefined,
         tool,
       });
-      const hostTools = template?.variables.some((name) =>
-        HOST_TOOL_VARIABLES.has(name)
-      )
+      const hostTools = variables?.some((name) => HOST_TOOL_VARIABLES.has(name))
         ? await detectHostTools(cwd)
         : undefined;
       // The same question for the per-linter passage: a repository scan is
       // filesystem work, so only the topics that describe linters pay for it.
-      const scan = template?.variables.some((name) =>
-        LINTER_VARIABLES.has(name)
-      )
+      const scan = variables?.some((name) => LINTER_VARIABLES.has(name))
         ? await detectRepository(cwd)
         : undefined;
       const linters = scan?.linters.map((linter) => linter.name);
       // The environment report: what is out of date, measured now. Only the
       // topics whose template asks for it pay for the registry lookup.
       const launcherContext = processLauncherContext();
-      const environment = template?.variables.some((name) =>
+      const environment = variables?.some((name) =>
         ENVIRONMENT_VARIABLES.has(name)
       )
         ? {
@@ -358,7 +355,7 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       const served = getServedRecipe(
         key,
         {
-          anonymous: isLocalMode(args),
+          variant: isLocalMode(args) ? "local" : undefined,
           tool,
           invocation,
           hostTools,
@@ -366,10 +363,12 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
           environment,
           // What this command serves IS a fetch, so the served text says so:
           // resolved now, fetch again next task, and a session that installed
-          // or upgraded mid-way holds a stale skill. The prompts export leaves
-          // it off; see `RecipeOptions.directive`.
-          // Except the preflight, which runs once per session.
-          directive: key !== PREFLIGHT_TOPIC[0],
+          // or upgraded mid-way holds a stale skill. Except the preflight,
+          // which runs once per session.
+          pieces:
+            key === PREFLIGHT_TOPIC[0]
+              ? undefined
+              : fetchedPieces({ invocation }),
         },
         // A topic prints its outline unless asked for one section or the
         // whole text; see `src/prompts/sections.ts` (taskless/cli#672).

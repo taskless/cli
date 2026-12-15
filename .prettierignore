@@ -25,3 +25,4 @@ example/
 # rewrites text a reader depends on. They only entered prettier scope by
 # becoming `.md`; nothing wanted them formatted.
 packages/cli/src/agent/*.md
+packages/cli/src/agent/shared/*.md
