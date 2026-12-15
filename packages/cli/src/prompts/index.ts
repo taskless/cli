@@ -146,7 +146,8 @@ export type RawPromptOptions = Omit<PromptOptions, "slots" | "sections">;
  * What a host supplies for one slot: the passage to print in its place, or a
  * function from the recipe's own passage to the one to print. An empty
  * result removes the passage. A slot over a numbered step keeps the step's
- * number, so the text is the step without it.
+ * number, so the text is the step without it. A slot may sit inside another:
+ * the inner one is filled first, and replacing the outer one replaces both.
  */
 export type { SlotContent as PromptSlot } from "./slots.js";
 

@@ -5,17 +5,21 @@
 <!-- /slot -->
 
 ## You are here
+<!-- slot: you-are-here -->
 This is `create-sg-rule`. It helps you write an ast-grep rule: a check
 over the structure of a single source file, authored on this machine.
 If that is not the kind of check you need, re-run `%(RECIPE_FETCH)sroute`
 and follow its decision rather than adapting this recipe.
+<!-- /slot -->
 
 ## Goal
+<!-- slot: goal -->
 Produce a verified ast-grep rule and its test cases, locally, without
 contacting the Taskless service. You derive the rule yourself, write it
 in the canonical on-disk shape, and check it with `validate` and
 `verify` in a feedback loop. The files match what the service writes,
 so every command treats them the same.
+<!-- /slot -->
 
 ## Preconditions
 <!-- slot: preconditions -->
@@ -149,6 +153,10 @@ from, then what is particular to ast-grep's.
 
    <!-- slot: case-sources -->
    %(FIXTURE_SOURCES)s
+   <!-- slot: case-linters -->
+   %(FIXTURE_LINTERS)s
+   <!-- /slot -->
+   %(FIXTURE_VARIATION)s
    <!-- /slot -->
 
 Each case file takes the extension ast-grep parses as the rule's
@@ -197,9 +205,11 @@ Every `regex`, at any depth, needs a `kind` beside it, or validation
 fails. That includes `constraints`, `utils`, and every `not`, `has`,
 `inside`, `any` and `all` sub-rule; see [Quirks](#quirks).
 
+<!-- slot: check-many-rules -->
 Pass a directory above a rule and every rule beneath it is checked,
 one entry per rule in the report. `.taskless/rules/sg` covers every
 ast-grep rule; no argument at all covers the project.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Reading kinds
@@ -244,10 +254,12 @@ SgLang`, so every other rule goes unreported too), and one it
 recognizes but that names the wrong parser reports nothing and looks
 like a clean codebase.
 
+<!-- slot: language-mistakes -->
 Three more `language:` mistakes have their own entries under
 [Quirks](#quirks): copying a spelling from `detect --json`, treating
 `Tsx` as an alias of `TypeScript`, and expecting `Markdown` to see
 inside a line.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Quirks
@@ -273,7 +285,9 @@ sometimes what the author meant. Read it and decide.
 | quirk                                          | symptom                 | `validate` reports it       |
 |------------------------------------------------|-------------------------|-----------------------------|
 | a `regex` without a `kind`, at any depth       | refused by `validate`   | yes                         |
+<!-- slot: detect-language-row -->
 | `language:` copied from `detect --json`        | config error, or notice | yes                         |
+<!-- /slot -->
 | `TypeScript` declared over `.tsx` files        | silent                  | only if `files:` names .tsx |
 | an inline construct named in a `Markdown` rule | config error, or silent | the `kind:` form only       |
 | `$$$` next to a comma                          | silent                  | as a notice                 |
@@ -346,6 +360,7 @@ An `all:` with one branch that sets a `kind` counts too. A `kind`
 inside `not`, `has` or another relation does not, because it describes
 a different node.
 
+<!-- slot: find-kind -->
 To find the kind, run `%(TASKLESS_CLI)s ast <file>` on a sample of
 the code and take the named node the regex should match. Under
 `constraints`, that is the node the metavariable captures, which is
@@ -353,7 +368,9 @@ not always the obvious one: the method `$M` captures in `$OBJ.$M()` is
 a `property_identifier` in TypeScript, not an `identifier`. Read it off
 the dump rather than guessing, and if the metavariable can capture
 several kinds, list them in a sibling `any:` as above.
+<!-- /slot -->
 
+<!-- slot: detect-language-quirk -->
 ### `language:` copied from `detect --json`
 
 `detect --json` reports the *repository's* languages, in a different
@@ -361,6 +378,7 @@ vocabulary. It says `C++` where ast-grep's list says `Cpp`. That one
 happens to resolve, and `validate` reports it as a notice, but a
 spelling ast-grep does not recognize at all is a config error.
 Workaround: copy the spelling from the list in [Languages](#languages).
+<!-- /slot -->
 
 ### `Tsx` and `TypeScript` are two parsers, not aliases
 
@@ -448,13 +466,16 @@ named nodes. A CST printout shows both the same way, so reading one
 cannot tell you which names are valid kinds. This holds for every
 keyword, not only `readonly`.
 
+<!-- slot: keyword-kind-workaround -->
 Workaround: read kinds off `%(TASKLESS_CLI)s ast <file>` instead, which
 prints named nodes only. A name that appears there is a usable kind, and
-a keyword never does. To match on the keyword, match
-its named parent and test the parent's text. Cover every shape the
-keyword appears in: after a decorator or an accessibility modifier
-(`private readonly x`), and on an optional parameter (`readonly x?`),
-which is an `optional_parameter`, not a `required_parameter`:
+a keyword never does.
+<!-- /slot -->
+To match on the keyword, match its named parent and test the parent's
+text. Cover every shape the keyword appears in: after a decorator or an
+accessibility modifier (`private readonly x`), and on an optional
+parameter (`readonly x?`), which is an `optional_parameter`, not a
+`required_parameter`:
 
 ```yaml
 rule:
@@ -617,11 +638,13 @@ metavariable, it always finds it.
 
 ## Important Notes
 
+<!-- slot: local-notes -->
 - Do NOT make any HTTP requests to taskless.io on this path.
 - Do NOT write to `.taskless/rule-metadata/`. The CLI never writes it,
   and a local rule iterates by editing its files.
 - The feedback loop is the quality gate. A clean failure is a legitimate
   reason to escalate, but only with the user's confirmation (step 9).
+<!-- /slot -->
 
 <!-- on-demand -->
 ## See Also

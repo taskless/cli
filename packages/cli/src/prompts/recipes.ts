@@ -452,19 +452,15 @@ category is not an answer.`;
  *
  * Detection is reused before it is re-run because the common path is `route`
  * then `create-*-rule` in one task, and `route` has already read the linters.
- * With mechanics off the caller supplied that evidence and no command is named.
+ *
+ * Three parts, printed as one list by each recipe, so a recipe can mark the
+ * linters bullet as a slot of its own inside the `case-sources` slot.
  *
  * The linters are READ, never run. Running a linter or formatter over a
  * fixture invites a loop of fixing what it reports about the fixture rather
  * than about the rule, and a fragment can never come back clean.
  */
-function fixtureSourcesBlock(invocation: string | undefined): string {
-  const detection =
-    invocation === undefined
-      ? "Use the `linters` list in the detection evidence the caller supplies."
-      : `Use the \`linters\` list from \`detect --json\`: reuse the output if
-  routing already ran it, otherwise run \`${invocation} detect --json\`.`;
-  return `**Where the cases come from.** Readers take fixtures as examples of
+const FIXTURE_SOURCES = `**Where the cases come from.** Readers take fixtures as examples of
 this repository's style, so a case the repository would reject in review
 costs the rule its credibility however correct the rule is. Real code
 also finds what the rule misses: invented cases follow your idea of how
@@ -477,22 +473,44 @@ the construct is written, real ones follow how it is actually written.
   the nearest real code and change only the construct the rule flags,
   borrowing names and values from elsewhere in the repository where the
   code has no place for it. Invent a case outright only when nothing
-  nearby exists, and name the invented cases in your report.
-- **Write every case to the repository's linters.**
-  ${detection}
+  nearby exists, and name the invented cases in your report.`;
+
+/**
+ * The bullet on the repository's linters, the one part of the passage whose
+ * evidence comes from a command.
+ *
+ * With mechanics off there is no command to name, and no promise that the
+ * caller supplied anything either: a host may have no detection evidence, and
+ * a bullet asserting it did contradicts the rest of that host's prompt. So it
+ * says what to do with the evidence if it is there, and what to do without it.
+ */
+function fixtureLintersBlock(invocation: string | undefined): string {
+  if (invocation === undefined) {
+    return `- **Write every case to the repository's linters.** Where you were
+  given the linters the repository runs, or their configuration, write
+  cases they would accept as source, even where that configuration
+  ignores the rules directory. Where you were given neither, follow the
+  style of the repository code you can see. Read a configuration, do not
+  run it: do not run a linter or formatter on a fixture.`;
+  }
+  return `- **Write every case to the repository's linters.**
+  Use the \`linters\` list from \`detect --json\`: reuse the output if
+  routing already ran it, otherwise run \`${invocation} detect --json\`.
   For each linter that covers the rule's language, read its
   configuration files among the \`evidence\` paths, and write cases it
   would accept as source, even where its configuration ignores the rules
   directory. Read them, do not run them: do not run a linter
   or formatter on a fixture. Fixing what a tool reports about a fixture
-  is a loop that never ends and improves nothing about the rule.
-- **Vary only where the rule looks.** Outside the construct the rule
+  is a loop that never ends and improves nothing about the rule.`;
+}
+
+/** The last bullet of the passage, engine-agnostic and host-agnostic. */
+const FIXTURE_VARIATION = `- **Vary only where the rule looks.** Outside the construct the rule
   checks, every case in both buckets is code the repository would
   accept: no placeholder or catch-all types such as
   \`Record<string, never>\` or \`any\`, and no nesting a reviewer would
   send back. A near-miss is still idiomatic. It differs from its failing
   twin only on the rule's axis.`;
-}
 
 /**
  * How a rule's fixtures are laid out and judged, shared by every recipe that
@@ -1136,8 +1154,10 @@ export function buildVariables(
     ),
     // Substituted into a numbered fixture step, so indented to its body.
     FIXTURE_LAYOUT: indentBlock(fixtureLayoutBlock(), "   "),
-    FIXTURE_SOURCES: indentBlock(
-      fixtureSourcesBlock(
+    FIXTURE_SOURCES: indentBlock(FIXTURE_SOURCES, "   "),
+    FIXTURE_VARIATION: indentBlock(FIXTURE_VARIATION, "   "),
+    FIXTURE_LINTERS: indentBlock(
+      fixtureLintersBlock(
         options.mechanics === false ? undefined : resolveInvocation(options)
       ),
       "   "

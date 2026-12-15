@@ -28,10 +28,14 @@
  *
  * Markers are whole lines, indented as deep as the passage they wrap; a slot
  * inside an indented block gets the same treatment, measured from the opening
- * marker's indentation. They are found outside fenced blocks only, may not
- * nest, and each name appears once per recipe. A malformed marker throws when
- * the recipe is loaded, which every test that renders one does, so it cannot
- * ship.
+ * marker's indentation. They are found outside fenced blocks only, and each
+ * name appears once per recipe. A malformed marker throws when the recipe is
+ * loaded, which every test that renders one does, so it cannot ship.
+ *
+ * **Slots may nest**, so a host can replace one bullet of a passage or the
+ * whole of it (`case-linters` inside `case-sources`). Inner slots are filled
+ * first: an outer slot's function receives the passage with them filled, and
+ * an outer string replaces the passage whatever they held.
  *
  * Pure string work, like the rest of `src/prompts/`: this module is part of
  * the graph `@taskless/cli/prompts` publishes.
@@ -64,16 +68,19 @@ export interface Slot {
   close: number;
   /** The opening marker's indentation. */
   indent: string;
+  /** The slots nested inside this one, in order. */
+  children: Slot[];
 }
 
 /**
- * Every slot in a text, in order. Throws on a marker that is malformed, nested,
- * unclosed, or a repeated name. `where` prefixes the error with the file.
+ * Every top-level slot in a text, in order, each carrying the slots nested in
+ * it. Throws on a marker that is malformed or unclosed, or a repeated name. `where` prefixes the error with the file.
  */
 export function findSlots(text: string, where: string): Slot[] {
   const lines = text.split("\n");
   const slots: Slot[] = [];
-  let current: Omit<Slot, "close"> | undefined;
+  const names = new Set<string>();
+  const stack: Slot[] = [];
   let inFence = false;
   const fail = (index: number, message: string): never => {
     throw new Error(`${where}:${String(index + 1)}: ${message}`);
@@ -83,23 +90,25 @@ export function findSlots(text: string, where: string): Slot[] {
     if (inFence) continue;
     const open = OPEN.exec(line);
     if (open !== null) {
-      if (current !== undefined) {
-        fail(index, `slot "${current.name}" is still open; slots do not nest`);
-      }
       const name = open[2] ?? "";
-      if (slots.some((slot) => slot.name === name)) {
-        fail(index, `slot "${name}" appears twice`);
-      }
-      current = { name, open: index, indent: open[1] ?? "" };
+      if (names.has(name)) fail(index, `slot "${name}" appears twice`);
+      names.add(name);
+      const slot: Slot = {
+        name,
+        open: index,
+        close: -1,
+        indent: open[1] ?? "",
+        children: [],
+      };
+      (stack.at(-1)?.children ?? slots).push(slot);
+      stack.push(slot);
       continue;
     }
     if (CLOSE.test(line)) {
-      if (current === undefined)
+      const slot = stack.pop();
+      if (slot === undefined)
         fail(index, "closing slot marker with no open slot");
-      else {
-        slots.push({ ...current, close: index });
-        current = undefined;
-      }
+      else slot.close = index;
       continue;
     }
     if (ANY_MARKER.test(line)) {
@@ -109,8 +118,9 @@ export function findSlots(text: string, where: string): Slot[] {
       );
     }
   }
-  if (current !== undefined) {
-    fail(current.open, `slot "${current.name}" is never closed`);
+  const unclosed = stack.at(-1);
+  if (unclosed !== undefined) {
+    fail(unclosed.open, `slot "${unclosed.name}" is never closed`);
   }
   return slots;
 }
@@ -159,16 +169,78 @@ function reshape(text: string, shape: Shape): string[] {
   });
 }
 
+/** A slot and every slot nested in it, outermost first. */
+function flatten(slots: Slot[]): Slot[] {
+  return slots.flatMap((slot) => [slot, ...flatten(slot.children)]);
+}
+
 /** Each slot's name and its text as the function form would receive it. */
 export function slotTexts(
   text: string,
   where: string
 ): Array<{ name: string; text: string }> {
   const lines = text.split("\n");
-  return findSlots(text, where).map(({ name, open, close, indent }) => {
-    const body = lines.slice(open + 1, close);
-    return { name, text: unshape(body, shapeOf(body, indent)) };
+  return flatten(findSlots(text, where)).map((slot) => {
+    const body = fill(lines, slot.open + 1, slot.close, slot.children, {});
+    return { name: slot.name, text: unshape(body, shapeOf(body, slot.indent)) };
   });
+}
+
+/** The index of the last line that is not blank, or -1. */
+function lastFilled(lines: string[]): number {
+  return lines.findLastIndex((line) => line.trim() !== "");
+}
+
+/**
+ * `lines[from, to)` with the markers of `slots` removed and each passage the
+ * host supplied put in its place.
+ */
+function fill(
+  lines: string[],
+  from: number,
+  to: number,
+  slots: Slot[],
+  contents: Readonly<Record<string, SlotContent>>
+): string[] {
+  const output: string[] = [];
+  let cursor = from;
+  for (const { name, open, close, indent, children } of slots) {
+    output.push(...lines.slice(cursor, open));
+    cursor = close + 1;
+    const body = fill(lines, open + 1, close, children, contents);
+    const content = contents[name];
+    if (content === undefined) {
+      output.push(...body);
+      continue;
+    }
+    const shape = shapeOf(body, indent);
+    const replacement =
+      typeof content === "function" ? content(unshape(body, shape)) : content;
+    if (replacement.trim() !== "") {
+      output.push(...reshape(replacement, shape));
+      continue;
+    }
+    let next = cursor;
+    while (next < lines.length && lines[next]?.trim() === "") next += 1;
+    const nextLine = lines[next];
+    const heading = lastFilled(output);
+    if (
+      output[heading]?.startsWith("## ") === true &&
+      (nextLine === undefined || nextLine.startsWith("## "))
+    ) {
+      // Nothing is left of the section's body. A heading with nothing under
+      // it is not a section, so it goes too, along with the blank lines that
+      // followed the passage; the blank line before the heading now separates
+      // the sections either side.
+      output.length = heading;
+      cursor = next;
+    } else if (output.at(-1) === "" && lines[cursor] === "") {
+      // A removed passage between two blank lines would leave both; keep one.
+      output.pop();
+    }
+  }
+  output.push(...lines.slice(cursor, to));
+  return output;
 }
 
 /**
@@ -186,54 +258,13 @@ export function applySlots(
   where: string
 ): string {
   const found = findSlots(text, where);
-  const names = new Set(found.map(({ name }) => name));
+  const names = new Set(flatten(found).map(({ name }) => name));
   for (const name of Object.keys(slots ?? {})) {
     if (!names.has(name)) {
       const known = [...names].join(", ") || "(none)";
       throw new Error(`${where} has no slot "${name}". Its slots: ${known}.`);
     }
   }
-  if (found.length === 0) return text;
-
   const lines = text.split("\n");
-  const output: string[] = [];
-  let cursor = 0;
-  for (const { name, open, close, indent } of found) {
-    output.push(...lines.slice(cursor, open));
-    const body = lines.slice(open + 1, close);
-    const content = slots?.[name];
-    if (content === undefined) {
-      output.push(...body);
-    } else {
-      const shape = shapeOf(body, indent);
-      const replacement =
-        typeof content === "function" ? content(unshape(body, shape)) : content;
-      if (replacement.trim() === "") {
-        let next = close + 1;
-        while (next < lines.length && lines[next]?.trim() === "") next += 1;
-        const nextLine = lines[next];
-        if (
-          output.at(-1)?.startsWith("## ") === true &&
-          (nextLine === undefined || nextLine.startsWith("## "))
-        ) {
-          // The passage was a section's whole body. A heading with nothing
-          // under it is not a section, so it goes too, along with the blank
-          // lines that followed the passage; the blank line before the
-          // heading now separates the sections either side.
-          output.pop();
-          cursor = next;
-          continue;
-        }
-        if (output.at(-1) === "" && lines[close + 1] === "") {
-          // A removed passage between two blank lines would leave both; keep one.
-          output.pop();
-        }
-      } else {
-        output.push(...reshape(replacement, shape));
-      }
-    }
-    cursor = close + 1;
-  }
-  output.push(...lines.slice(cursor));
-  return output.join("\n");
+  return fill(lines, 0, lines.length, found, slots ?? {}).join("\n");
 }

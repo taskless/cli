@@ -5,10 +5,12 @@
 <!-- /slot -->
 
 ## You are here
+<!-- slot: you-are-here -->
 This is `create-vale-rule`. It helps you write a Vale rule: a check over
 the words of a document, prose, markup, and the prose parts of code.
 If that is not the kind of check you need, re-run `%(RECIPE_FETCH)sroute`
 and follow its decision rather than adapting this recipe.
+<!-- /slot -->
 
 ## Goal
 Produce a Vale rule that fires on the prose it should flag and stays
@@ -190,6 +192,7 @@ name produces a rule that flags whole sentences: measured, a rule with
 `match: GitHub` reports `We host on Github and it is fine. should be
 GitHub`.
 
+<!-- slot: upstream-styles -->
 For the five this recipe has no worked example of, `metric`,
 `readability`, `spelling`, `sequence`, `script`, read
 https://docs.vale.sh/styles before inventing something. Vale has no
@@ -197,6 +200,7 @@ facility for a rule that does not extend one of these twelve, and an
 `extends` outside the set is not a rule that misbehaves: Vale exits 2
 and **every** Vale rule in the project goes unreported for that run.
 `validate` rejects it before Vale is invoked, and names the twelve.
+<!-- /slot -->
 
 **The other seven have a worked rule**, nine rules between them in
 [Worked rules](#worked-rules) and [More worked rules](#more-worked-rules),
@@ -207,8 +211,10 @@ observed, and most of them fail silently.
 <!-- on-demand -->
 ## Style fields
 
+<!-- slot: style-file -->
 The style file is `.taskless/rules/vale/<id>/<id>.yml`, where `<id>` is
 kebab-case and names both the directory and the file.
+<!-- /slot -->
 
 **One exception: a `consistency` rule's id must be word characters
 only** (`izeise`, not `ize-ise`). That check compiles the id into its
@@ -643,9 +649,9 @@ regular expressions.
     up pointing at Vale's wrapper (the group still being matched)
     and matches nothing. Measured silent, with nothing on
     stderr and the rule loading cleanly: `(\w+) \1`, `(the) \1`,
-    `the \1` and `(?:\w+) \1`. **`%(TASKLESS_CLI)s validate` rejects a
-    `swap` key with a backreference**, because a rule that loads
-    and never fires is indistinguishable from a clean project. A
+    `the \1` and `(?:\w+) \1`. **`validate` rejects a `swap` key
+    with a backreference**, because a rule that loads and never
+    fires is indistinguishable from a clean project. A
     repeated-word check has to be an `existence` rule, where the
     same pattern works under both `tokens` and `raw`.
 
@@ -943,10 +949,12 @@ track the shipped binary.
   needs one:
   %(VALE_CONVERTER_FORMATS)s
 
+  <!-- slot: missing-converter -->
   Do not tell the user to install the program. Taskless excludes these
   files from the run whatever is installed, so that a repository
   checks the same way on every machine; `.xml` could not work anyway,
   since an XSLT stylesheet is specific to the document.
+  <!-- /slot -->
 
 **A single unreadable file fails the whole Vale pass.** Vale exits 2
 with an `E100` runtime error and abandons the run, `--no-exit` does
@@ -997,18 +1005,26 @@ author's, not Vale's.
 <!-- on-demand -->
 ## Fixtures
 
+   <!-- slot: fixture-paths -->
    Cases go under `.taskless/rules/vale/<id>/tests/`, one directory per
    case.
+   <!-- /slot -->
 
    %(FIXTURE_LAYOUT)s
 
+   <!-- slot: fixture-scope -->
    For a Vale rule, "a path the scope admits" means a path one of the
    rule's own `.vale.ini` matchers enables it for. A rule enabled under
    `[docs/**/*.md]` reads `tests/fail/<case>/docs/guide.md`; a `.txt`
    fixture under a `[*.md]` matcher is never linted.
+   <!-- /slot -->
 
    <!-- slot: case-sources -->
    %(FIXTURE_SOURCES)s
+   <!-- slot: case-linters -->
+   %(FIXTURE_LINTERS)s
+   <!-- /slot -->
+   %(FIXTURE_VARIATION)s
    <!-- /slot -->
 
 <!-- on-demand -->
@@ -1045,6 +1061,7 @@ three. If the fixture fires on the prose line and not on the other
 two, the answer is `scope: raw`. See [Scope quirks](#scope-quirks) for
 what that costs.
 
+<!-- slot: check-real-file -->
 **A green `verify` shows your matchers admit the fixture's path, not
 that any real file sits at such a path.** Each case is linted under
 the rule's own matchers, so a glob that misses the fixture fails
@@ -1059,6 +1076,7 @@ over a real file:
 
 Do that once, on a file you have deliberately made violate the rule,
 before you believe the rule works.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Voice rules
@@ -1082,6 +1100,7 @@ The correction was right. The place it landed was the problem.                  
 Two collections beats one. This is the answer we shipped in June.               (pass, must keep passing)
 ```
 
+<!-- slot: corpus-pass -->
 **Run a new branch over the repository's own prose before it ships
 at `warning`, and record the count beside the branch.** Fixtures say
 the branch fires where it should; only the corpus says how often it
@@ -1110,10 +1129,12 @@ branch as its only `raw` entry, note the number, then fold it back
 into the alternation. Read the hits themselves too: that is what
 tells you whether a hit is a false positive or a real one nobody had
 noticed.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Validate and verify
 
+<!-- slot: check-commands -->
 Two commands, both taking the rule's directory as their argument,
 both run from the project root:
 
@@ -1121,6 +1142,7 @@ both run from the project root:
 %(TASKLESS_CLI)s validate .taskless/rules/vale/<id> --json
 %(TASKLESS_CLI)s verify   .taskless/rules/vale/<id> --json
 ```
+<!-- /slot -->
 
 `validate` asks whether the rule is well-formed: the style file parses,
 `extends` names one of the twelve checks, `message` is present, `level`
@@ -1151,9 +1173,11 @@ Both report the same shape:
 problem. Exit code is 0 when every rule passed and 1 otherwise, so
 both are safe to script.
 
+<!-- slot: check-many-rules -->
 Pass a directory above a rule and every rule beneath it is checked,
 reported one entry per rule. `.taskless/rules/vale` covers every Vale
 rule; no argument at all covers the project.
+<!-- /slot -->
 
 **`verify --json` shows you every finding the cases produced,** each
 with its rendered message, line, matched text and bucket, the
@@ -1233,9 +1257,11 @@ touching the pattern. The cause is usually further up:
 - Read what `verify` said first. "The rule's scope excluded it"
   means the case fires with the scope removed, so the matchers and
   the fixture's path disagree and the pattern is fine.
+<!-- slot: config-checks -->
 - Does the rule have a `.vale.ini` at all?
 - Is the assignment underneath a `[…]` matcher?
 - Is it spelled `<id>.<id>`, both halves the same?
+<!-- /slot -->
 - Does a matcher's glob match the fixture's path inside its case?
 - Only then: does the pattern actually match the text?
 

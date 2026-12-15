@@ -218,7 +218,9 @@ describe("the CLI invocation variable", () => {
       "DETECT_EVIDENCE",
       "ENVIRONMENT_STATUS",
       "FIXTURE_LAYOUT",
+      "FIXTURE_LINTERS",
       "FIXTURE_SOURCES",
+      "FIXTURE_VARIATION",
       "HOST_TOOLS",
       "LEGACY_LINTERS",
       "LOGIN_EVIDENCE",
@@ -1038,9 +1040,12 @@ describe("fixture sources", () => {
     );
   });
 
-  it("names no command when the caller supplies the evidence", () => {
+  it("names no command, and promises no evidence, with mechanics off", () => {
     const rendered = getPrompt("create-sg-rule", { mechanics: false });
-    expect(rendered).toContain("detection evidence the caller supplies");
+    expect(rendered).toContain(
+      "**Write every case to the repository's linters.**"
+    );
+    expect(rendered).not.toContain("detection evidence");
     expect(rendered).not.toContain("otherwise run");
   });
 });
