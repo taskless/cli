@@ -556,8 +556,8 @@ jobs:
       - run: npm install -g npm@12.0.1 --ignore-scripts
 
       # The JSON FILE is authoritative, not stdout: `changeset status` also
-      # emits one workspace-version warning per @taskless/vale-* package per
-      # changeset (18 lines in the current tree). The path must be
+      # emits one workspace-version warning for @taskless/vale-grammars per
+      # changeset. The path must be
       # REPO-RELATIVE — `--output` resolves against the working directory with
       # no special case for a leading `/`, so `--output=/tmp/status.json` means
       # `<cwd>/tmp/status.json` and fails with ENOENT from the repo root.

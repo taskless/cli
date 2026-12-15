@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: MIT
 # ast-grep — notice upstream releases, and open the pin bump with the changelog in it.
 #
-# WHY THIS EXISTS. Vale's upstream releases have been watched by a machine since
-# the platform packages were built. ast-grep had `sg-detect.cjs` but nowhere for
-# its answer to go: the only consumer was the README badge, which renders a
+# WHY THIS EXISTS. Vale's upstream releases have long been watched by a machine.
+# ast-grep had `sg-detect.cjs` but nowhere for its answer to go: the only consumer was the README badge, which renders a
 # version and cannot render a changelog. So "ast-grep 0.45.3 is out" was
 # discoverable only by someone noticing a number on a badge and then going to
 # find the release notes by hand — and 0.45.3 duly sat unpinned with nothing
@@ -17,14 +16,12 @@
 # anything — it only meant nothing was ever proposed. A reviewed pull request is
 # more review than no pull request.
 #
-# HOW THIS DIFFERS FROM release-vale.yml's detect, which it otherwise mirrors:
+# HOW IT WORKS, which is how vale-upgrade.yml works too:
 #
-#   - There is no trust boundary here, so there is no second phase. Vale's
-#     detect proposes DIGESTS that authorize a later job to download and publish
-#     third-party bytes, which is why reviewing it is load-bearing and why the
-#     publish is split into a separate credential-free fetch. This proposes a
-#     version string. npm verifies its own integrity through the lockfile, and
-#     nothing here publishes anything.
+#   - It proposes a version string. npm verifies its own integrity through the
+#     lockfile, and nothing here publishes anything. The one difference from
+#     Vale is that nothing here packages any part of ast-grep, where Vale's
+#     upgrade also waits for `@taskless/vale-grammars`.
 #
 #   - The lockfile is regenerated rather than hand-edited. `pnpm install
 #     --lockfile-only` resolves the eight platform packages at the new version
@@ -32,9 +29,7 @@
 #     without one of its platform siblings, which is the failure worth catching
 #     before a reviewer sees it, not after.
 #
-#   - A changeset is written, where Vale's detect labels `skip-changeset`. The
-#     Vale packages are stamped by their own pipeline and reach a consumer only
-#     when a pin is bumped; THIS is that bump, and it changes which ast-grep a
+#   - A changeset is written, because this bump changes which ast-grep a
 #     `@taskless/cli` user runs. `patch`, because the package is pre-1.0 — see
 #     the bump guidance in AGENTS.md before reaching for `minor`.
 #
@@ -63,12 +58,7 @@
 # THE `/upgrade` SUFFIX IS NOT DECORATION, even though ast-grep has only the one
 # stage. Git refs are paths, so a branch named `vendor/ast-grep` is a FILE at
 # that path and makes `vendor/ast-grep/<anything>` impossible to create ever
-# after. Vale needed exactly that split — `vendor/vale/republish` for the
-# packages we build and `vendor/vale/upgrade` for the pins a user gets — and
-# reserving the namespace here costs one word. That Vale has a `republish` and
-# ast-grep does not is the real difference between them: nothing in this
-# repository repackages ast-grep, so there is no set of our own to publish
-# before the pins can move.
+# after. Reserving the namespace costs one word.
 #
 # Action refs are pinned to commit SHAs; the trailing comment records the tag.
 
@@ -186,12 +176,11 @@ jobs:
           engine-version-consistency
 
       # "upgrade to", the same verb vale-upgrade.yml uses, because it is the
-      # same operation: moving the pins a user resolves. ast-grep has no
-      # "accept upstream" counterpart, since nothing here repackages it.
+      # same operation: moving the pins a user resolves.
       #
       # Every value reaching the shell goes through `env:` rather than `${{ }}`
       # interpolation into the script body. The branch and pull request
-      # lifecycle is `vendor-pr.cjs`, shared with release-vale.yml.
+      # lifecycle is `vendor-pr.cjs`, shared with vale-upgrade.yml.
       - name: Propose the bump
         if: steps.detect.outputs.update == 'true'
         env:
@@ -201,9 +190,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          # A changeset, because this bump is what reaches a consumer — unlike
-          # the Vale manifest, whose packages are stamped by their own pipeline
-          # and reach nobody until a pin like this one moves. `patch` is correct
+          # A changeset, because this bump is what reaches a consumer. `patch` is
+          # correct
           # while @taskless/cli is pre-1.0 even though the diff adds no surface
           # of our own; see the bump guidance in AGENTS.md before reaching for
           # `minor`. The filename carries the version so that two different

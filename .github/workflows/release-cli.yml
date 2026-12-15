@@ -106,7 +106,7 @@ jobs:
     # of the Version Packages PR is not by itself enough to ship. That click is
     # deliberate and is the gate on what users get by default: a publish here
     # moves the `latest` tag that every `npm i @taskless/cli` resolves. Flows
-    # that reach no user by default (the Vale platform packages, nightlies) use
+    # that reach no user by default (the Vale grammar package, nightlies) use
     # npm-autopublish instead and are gated by code review rather than a click.
     environment: npm-production
     permissions:
