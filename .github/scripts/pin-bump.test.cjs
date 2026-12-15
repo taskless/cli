@@ -89,10 +89,9 @@ test("a package that merely starts with the prefix is not a pin", () => {
 });
 
 test("the Vale prefix carries its boundary in the pattern", () => {
-  const pattern = /^@taskless\/vale-/;
   const { count } = bumpPins(
-    '{ "@taskless/vale-linux-x64": "3.20.0-20260907164938", "@taskless/valet": "3.20.0-20260907164938" }',
-    { pattern, from: "3.20.0-20260907164938", to: "3.21.0-20260914010203" }
+    '{ "@vale-cli/vale-linux-x64": "3.20.0", "@vale-cli/vale": "3.20.0" }',
+    { pattern: /^@vale-cli\/vale-/, from: "3.20.0", to: "3.21.0" }
   );
   assert.equal(count, 1);
 });

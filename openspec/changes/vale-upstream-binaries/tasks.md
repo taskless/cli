@@ -15,15 +15,15 @@
 ## 3. Pin alignment and tests (layer 1)
 
 - [x] 3.1 Rewrite the Vale case in `engine-version-consistency.test.ts` per design D4: upstream pins equal `VALE_VERSION`, the grammar pin is `VALE_VERSION` or a stamp of it, and no `@taskless/vale-<platform>` pin remains. Verify the test passes, then fails when one upstream pin is hand-edited to `3.30.0`.
-- [ ] 3.2 Update `vale-vendor-contract.test.ts`, `vale-grammars.test.ts`, `vale-run.test.ts`, `vale-verify.test.ts` and `vale-orchestration.test.ts` wherever they name the platform packages. Verified by `pnpm --filter @taskless/cli test` passing with the vendor contract block for 3.29.0 unchanged.
-- [ ] 3.3 Update the `update` recipe (`src/agent/update.md`) where it describes where Vale comes from, and regenerate `assets/reference.json` (`pnpm --filter @taskless/cli reference`). Verified by `reference.test.ts` passing.
+- [x] 3.2 Update `vale-vendor-contract.test.ts`, `vale-grammars.test.ts`, `vale-run.test.ts`, `vale-verify.test.ts` and `vale-orchestration.test.ts` wherever they name the platform packages. Verified by `pnpm --filter @taskless/cli test` passing with the vendor contract block for 3.29.0 unchanged.
+- [x] 3.3 Update the `update` recipe (`src/agent/update.md`) where it describes where Vale comes from, and regenerate `assets/reference.json` (`pnpm --filter @taskless/cli reference`). Verified by `reference.test.ts` passing.
 
 ## 4. Upgrade workflow reads upstream (layer 1)
 
-- [ ] 4.1 Change `vale-upgrade-detect.cjs` per design D5. The candidate release comes from the newest `@taskless/vale-grammars` stamp. It requires all six `@vale-cli/vale-<platform>` at that plain version, and `--write` moves the six upstream pins, the grammar pin and `VALE_VERSION`. Extend `vale-upgrade-detect.test.cjs` with cases for grammars ahead with upstream missing a platform, upstream ahead with no grammars, and both present. Verified with `node --test .github/scripts/vale-upgrade-detect.test.cjs`.
-- [ ] 4.2 Have `vale-upgrade-wait.cjs` wait only for the grammar package of the merged manifest, and update its test. Verified with `node --test .github/scripts/vale-upgrade-wait.test.cjs`.
+- [x] 4.1 Change `vale-upgrade-detect.cjs` per design D5. The candidate release comes from the newest `@taskless/vale-grammars` stamp. It requires all six `@vale-cli/vale-<platform>` at that plain version, and `--write` moves the six upstream pins, the grammar pin and `VALE_VERSION`. Extend `vale-upgrade-detect.test.cjs` with cases for grammars ahead with upstream missing a platform, upstream ahead with no grammars, and both present. Verified with `node --test .github/scripts/vale-upgrade-detect.test.cjs`.
+- [x] 4.2 Have `vale-upgrade-wait.cjs` wait only for the grammar package of the merged manifest, and update its test. Verified with `node --test .github/scripts/vale-upgrade-wait.test.cjs`.
 - [ ] 4.3 Update `vale-upgrade.yml` (header and any step naming `@taskless/vale-*` pins) and `vale-upgrade-report.cjs` wording. Keep the workflow edits in their own commit, because the bot cannot push `.github/workflows/`. Verified by `pnpm lint`, which covers `actionlint` and the workflow rules.
-- [ ] 4.4 Update `nightly-pack.cjs` and `pin-bump.test.cjs` where they assume `@taskless/vale-*` platform pins. Verified with `node --test .github/scripts/*.test.cjs`.
+- [x] 4.4 Update `nightly-pack.cjs` and `pin-bump.test.cjs` where they assume `@taskless/vale-*` platform pins. Verified with `node --test .github/scripts/*.test.cjs`.
 
 ## 5. Layer 1 end-to-end and changeset
 
