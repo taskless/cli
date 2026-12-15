@@ -129,6 +129,8 @@ unblessed rule can do would make a failure green.
    %(FIXTURE_LAYOUT)s
 
    %(FIXTURE_SOURCES)s
+   %(FIXTURE_LINTERS)s
+   %(FIXTURE_VARIATION)s
 
 Both buckets have to be populated for the rule to pass, and every case
 has to match at least one capture. A case the captures do not match

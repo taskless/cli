@@ -75,6 +75,8 @@ from.
    %(FIXTURE_LAYOUT)s
 
    %(FIXTURE_SOURCES)s
+   %(FIXTURE_LINTERS)s
+   %(FIXTURE_VARIATION)s
 
 ## Important Notes
 
