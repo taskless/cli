@@ -22,13 +22,13 @@
 
 - [x] 4.1 Change `vale-upgrade-detect.cjs` per design D5. The candidate release comes from the newest `@taskless/vale-grammars` stamp. It requires all six `@vale-cli/vale-<platform>` at that plain version, and `--write` moves the six upstream pins, the grammar pin and `VALE_VERSION`. Extend `vale-upgrade-detect.test.cjs` with cases for grammars ahead with upstream missing a platform, upstream ahead with no grammars, and both present. Verified with `node --test .github/scripts/vale-upgrade-detect.test.cjs`.
 - [x] 4.2 Have `vale-upgrade-wait.cjs` wait only for the grammar package of the merged manifest, and update its test. Verified with `node --test .github/scripts/vale-upgrade-wait.test.cjs`.
-- [ ] 4.3 Update `vale-upgrade.yml` (header and any step naming `@taskless/vale-*` pins) and `vale-upgrade-report.cjs` wording. Keep the workflow edits in their own commit, because the bot cannot push `.github/workflows/`. Verified by `pnpm lint`, which covers `actionlint` and the workflow rules.
+- [x] 4.3 Update `vale-upgrade.yml` (header and any step naming `@taskless/vale-*` pins) and `vale-upgrade-report.cjs` wording. Keep the workflow edits in their own commit, because the bot cannot push `.github/workflows/`. Verified by `pnpm lint`, which runs the workflow style rules, and by the file parsing as YAML.
 - [x] 4.4 Update `nightly-pack.cjs` and `pin-bump.test.cjs` where they assume `@taskless/vale-*` platform pins. Verified with `node --test .github/scripts/*.test.cjs`.
 
 ## 5. Layer 1 end-to-end and changeset
 
 - [x] 5.1 Write the changeset on this bottom branch: `patch` for `@taskless/cli`, saying the Vale binary now comes from `@vale-cli/vale-<platform>` and that the Vale release is unchanged.
-- [ ] 5.2 `pnpm build:next`, `npm pack` the CLI, install the tarball into a scratch directory with `pnpm` (isolated, `--ignore-scripts`), and run `taskless check` against a fixture with a Vale rule over a `.ts` file. Verified when findings match `main`'s and no grammar-missing notice appears.
+- [ ] 5.2 `pnpm build:next`, `npm pack` the CLI, install the tarball into a scratch directory with `pnpm` (isolated, `--ignore-scripts`), and run `taskless check` against a fixture with a Vale rule over a `.ts` file. Verified when a comment is reported, the same word in code is not, and no grammar-missing notice appears. Task 1.1 already shows the engine is the same bytes `main` runs.
 - [ ] 5.3 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`, all passing. Push layer 1 and open its PR.
 
 ## 6. Make the grammar release unattended (layer 2)

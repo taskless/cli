@@ -1,37 +1,21 @@
 # SPDX-License-Identifier: MIT
-# Vale — ship the platform packages we already published.
+# Vale — move the CLI to a newer Vale release.
 #
-# THE STAGE THAT WAS MISSING. Vendoring Vale has two halves, and until now only
-# one of them was automated:
+# TWO PUBLISHERS, ONE RELEASE. The binaries are upstream's own npm packages,
+# `@vale-cli/vale-<platform>` at the plain Vale version. The grammars are ours,
+# `@taskless/vale-grammars` at <valeVersion>-<stamp>, published by
+# release-vale.yml. Neither publish changes anything for a consumer, because the
+# CLI pins every one exactly. This workflow moves those pins, on
+# `vendor/vale/upgrade`, once BOTH are on npm for the same release. THIS is what
+# reaches a user, and it is where a person reviews a new Vale.
 #
-#   republish   release-vale.yml. Watches upstream Vale, proposes a manifest
-#               with new digests on `vendor/vale/republish`, and on merge
-#               publishes the seven @taskless/vale-* packages at
-#               <valeVersion>-<stamp>. Changes nothing for a consumer.
+# The operation is the one ast-grep-upgrade.yml does, and they share the same
+# scripts: `pin-bump.cjs` rewrites the pins, `release-notes.cjs` renders the
+# changelog, and `vendor-pr.cjs` owns the rolling branch and its force-push
+# guards.
 #
-#   upgrade     this workflow. Moves every @taskless/vale-* pin in packages/cli/package.json
-#               to the published set on `vendor/vale/upgrade`. THIS is what
-#               reaches a user.
-#
-# release-vale.yml states the dependency in its own header: "a new version
-# reaches a user only when someone reviews a bump to that pin". Somebody always
-# did — `git log` on the pins shows 3.18.0, 3.19.0 and 3.20.0 each moved in its
-# own hand-written commit, and the pins are current as this is written. So this
-# automates a step that was working, which is worth being honest about: what it
-# removes is the dependency on remembering, and what it adds is the changelog
-# next to the diff. The failure it prevents is quiet — a publish lands, nobody
-# notices the pins are behind, and the release simply does not ship.
-#
-# ast-grep has only the upgrade half, because nothing here repackages it; there
-# is no `vendor/ast-grep/republish` and its absence is the point. Beyond that
-# the two upgrades are the same operation, and they share the same scripts:
-# `pin-bump.cjs` rewrites the pins, `release-notes.cjs` renders the changelog,
-# and `vendor-pr.cjs` owns the rolling branch and its force-push guards. What
-# differs is which registry answers "what is published" and which tag carries
-# the release notes.
-#
-# THE CHANGELOG HERE IS UPSTREAM'S, NOT OURS. Our stamp records when a package
-# was built, which tells a reviewer nothing about what changed. The base version
+# THE CHANGELOG HERE IS UPSTREAM'S, NOT OURS. Our stamp records when the grammars
+# were packaged, which tells a reviewer nothing about what changed. The base version
 # inside the stamp is the release upstream actually tagged, and that is what
 # gets fetched.
 #
@@ -167,9 +151,10 @@ jobs:
       # pins. GITHUB_TOKEN is only for the rate limit on the release-notes
       # lookup.
       #
-      # `--write` moves every @taskless/vale-* pin and `VALE_VERSION` in capabilities.ts
-      # together, the latter to the base version the binary reports. It fails
-      # the run if the declaration is not found exactly once.
+      # `--write` moves the @vale-cli/vale-* pins, the @taskless/vale-grammars
+      # pin, and `VALE_VERSION` in capabilities.ts together. It fails the run if
+      # the declaration is not found exactly once, or if upstream has not
+      # published the release for every platform.
       #
       # `--notes-out` writes third-party Markdown to a FILE rather than a step
       # output, because a $GITHUB_OUTPUT line is delimited text that a release
@@ -188,7 +173,7 @@ jobs:
       # Resolution, not editing. `--lockfile-only` skips linking, so nothing is
       # downloaded and no lifecycle script runs. It fails if the pinned packages
       # are not all resolvable at the new version — a second, independent check
-      # on the half-published set the detect step already refuses.
+      # on the partial platform set the detect step already refuses.
       - name: Regenerate the lockfile
         if: steps.detect.outputs.update == 'true'
         run: pnpm install --lockfile-only --ignore-scripts
@@ -289,14 +274,14 @@ jobs:
         if: steps.detect.outputs.update == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VALE_VERSION: ${{ steps.detect.outputs.vale_version }}
+          GRAMMARS_VERSION: ${{ steps.detect.outputs.grammars_version }}
           BASE_VERSION: ${{ steps.detect.outputs.base_version }}
           PINNED_VERSION: ${{ steps.detect.outputs.pinned_version }}
         run: |
           set -euo pipefail
 
-          # A changeset, because this is the bump a consumer experiences — the
-          # republish that produced the package did not change anyone's install.
+          # A changeset, because this is the bump a consumer experiences: neither
+          # publish changed anyone's install.
           # `patch` is correct while @taskless/cli is pre-1.0 even for a new Vale
           # minor; see the bump guidance in AGENTS.md before reaching for
           # `minor`. Named for the BASE version, not the stamped one: a
@@ -318,15 +303,16 @@ jobs:
           # `cat` means neither the shell nor gh ever interprets the latter.
           body="${RUNNER_TEMP}/vale-upgrade-body.md"
           cat > "$body" <<BODY
-          The \`@taskless/vale-*\` packages are published ahead of what
+          Vale **${BASE_VERSION}** is on npm in full, ahead of what
           \`@taskless/cli\` pins.
 
-          This moves every \`@taskless/vale-*\` pin from \`${PINNED_VERSION}\` to
-          \`${VALE_VERSION}\` — Vale **${BASE_VERSION}** — and regenerates
-          \`pnpm-lock.yaml\`. The pins move **together** on purpose: the platform
-          packages are selected by optional dependency, so a straggler left at
-          the old version is a different Vale on one platform than on the others,
-          and the grammar package must match the binaries that read it.
+          This moves every \`@vale-cli/vale-*\` pin to \`${BASE_VERSION}\` and
+          \`@taskless/vale-grammars\` from \`${PINNED_VERSION}\` to
+          \`${GRAMMARS_VERSION}\`, and regenerates \`pnpm-lock.yaml\`. The pins
+          move **together** on purpose: the platform packages are selected by
+          optional dependency, so a straggler left at the old version is a
+          different Vale on one platform than on the others, and the grammar
+          package must match the binaries that read it.
 
           It also moves \`VALE_VERSION\` in \`capabilities.ts\` to
           \`${BASE_VERSION}\` and regenerates \`src/generated/vale-vocabulary.ts\`
@@ -338,11 +324,10 @@ jobs:
           note's prose belong in a child pull request. So does a row for each
           format reader listed below.
 
-          **This is the half that reaches a user.** Republishing the platform
-          packages changes nobody's install, because the CLI pins each one
-          exactly; merging this is what ships the new Vale.
+          **Merging this is what ships the new Vale.** Publishing the packages
+          changed nobody's install, because the CLI pins each one exactly.
 
-          This pull request rolls: if another set is published before it merges,
+          This pull request rolls: if another release is published before it merges,
           the branch, title, and body are rewritten to the newer version rather
           than a second pull request being opened. Push a commit to the branch
           and that stops — the workflow will not force-push over a commit it did
