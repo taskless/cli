@@ -801,6 +801,10 @@ the field and the fix. Two cases come up:
 
 A key written twice in one rule is also refused now. Delete one.
 
+**`validate` refuses `scope: raw & ~frontmatter`.** Vale loads it and
+it has never matched anything. Use `paragraph` or `sentence` for a rule
+about prose.
+
 **New, and nothing to migrate:** `metric` takes `max` and `min`, any
 rule takes `params`, and `raw & url`, `raw & html` and similar scopes
 read one part of the markup. See
