@@ -313,6 +313,38 @@ describe("check: static vs runtime dispatch", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  it("--strict, logged out: a skipped runtime rule fails the run and says why", async () => {
+    const json = await runCli([
+      "check",
+      `--dir=${directory}`,
+      "--json",
+      "--strict",
+    ]);
+    expect(json.exitCode).toBe(1);
+    const output = parseJson(json.stdout);
+    expect(output.success).toBe(false);
+    expect(output.skipped?.some((s) => s.rule === "demo")).toBe(true);
+    expect(output.failures).toEqual([
+      "`--strict` is set and 1 runtime rule did not run: demo (not authenticated, so it was not verified).",
+    ]);
+
+    const text = await runCli(["check", `--dir=${directory}`, "--strict"]);
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain(
+      "Error: `--strict` is set and 1 runtime rule did not run: demo"
+    );
+  });
+
+  it("--strict, logged out: static rules that ran unverified do not fail", async () => {
+    const { exitCode } = await runCli([
+      "check",
+      `--dir=${directory}`,
+      "--strict",
+      "--rule=no-console",
+    ]);
+    expect(exitCode).toBe(0);
+  });
+
   it("logged out: static runs, runtime is skipped and reported in --json", async () => {
     const { stdout, exitCode } = await runCli([
       "check",
@@ -526,6 +558,27 @@ describe("check: static vs runtime dispatch", () => {
     );
     expect(output.results.some((r) => r.ruleId === "no-console")).toBe(true);
     expect(output).not.toHaveProperty("integrity");
+  });
+
+  it("--strict passes when every rule ran, and fails when the service is down", async () => {
+    const ran = await authedCheck(
+      (request) => ({
+        statusCode: 200,
+        body: answer(request, { "no-console": "run", demo: "run" }),
+      }),
+      ["--json", "--strict"]
+    );
+    expect(ran.exitCode).toBe(0);
+    expect(parseJson(ran.stdout)).not.toHaveProperty("failures");
+
+    const down = await authedCheck(
+      () => ({ statusCode: 503 }),
+      ["--json", "--strict"]
+    );
+    expect(down.exitCode).toBe(1);
+    expect(parseJson(down.stdout).failures?.[0]).toContain(
+      "the rule service was unavailable"
+    );
   });
 
   it("unknown: a local static rule runs silently, a local runtime rule does not execute", async () => {

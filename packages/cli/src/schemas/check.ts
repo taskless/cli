@@ -174,7 +174,7 @@ export const outputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      "Why the run failed besides findings: engines that were present and failed, and rules that were edited, unaccounted for, or collide"
+      "Why the run failed besides findings: engines that were present and failed, and rules that were edited, unaccounted for, or collide, and under --strict rules that did not run"
     ),
   notices: z
     .array(z.string())

@@ -1,4 +1,4 @@
-# Topic: ci     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: ci     (CLI v%(CLI_VERSION)s / topic v14)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -317,6 +317,14 @@ the token as an env var on the check step (GitHub Actions):
         run: |
           ...
 ```
+
+With the token wired, add `--strict` to the `check` command so the job
+fails when a runtime rule did not run. Without it, a missing or empty
+secret leaves the job green with those rules skipped. Two cases also
+turn a `--strict` job red, so tell the user: a pull request from a fork,
+where GitHub does not expose the secret, and a Taskless outage. Do not
+add `--strict` to a job with no token in a project that has runtime
+rules: it can never pass.
 
 Add this only when the user wants server-enforced rules in CI; the
 unauthenticated default remains fully supported. Also mention auth if

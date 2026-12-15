@@ -24,6 +24,7 @@ import { requireReconciledEngines } from "../rules/engine-gate";
 import { discoverRuntimeRules } from "../rules/runtime/discover";
 import { resolveRuleSelection, type RuleSelection } from "../rules/rule-filter";
 import { scanProject } from "../rules/scan-project";
+import { strictFailures } from "../rules/strict";
 import { summarizeFindings } from "../rules/summarize-findings";
 import type { CheckResult } from "../types/check";
 import { isCiEnvironment } from "../util/interactive";
@@ -296,6 +297,12 @@ export const checkCommand = defineCommand({
       type: "boolean",
       description:
         "Run runtime-rule check.ts without server verification (executes untrusted code)",
+      default: false,
+    },
+    strict: {
+      type: "boolean",
+      description:
+        "Fail when a rule did not run, such as runtime rules skipped while logged out",
       default: false,
     },
     timeout: {
@@ -677,7 +684,16 @@ export const checkCommand = defineCommand({
           ...dispatched.notices,
           ...(outOfDate === undefined ? [] : [outOfDate]),
         ];
-        for (const failure of dispatched.failures) warn(`Error: ${failure}`);
+        const strict = args.strict
+          ? strictFailures(
+              plan.skipped,
+              dispatched.outcomes,
+              selection?.runtime
+            )
+          : [];
+        for (const failure of [...dispatched.failures, ...strict]) {
+          warn(`Error: ${failure}`);
+        }
 
         let errorCount = 0;
         let warningCount = 0;
@@ -724,13 +740,20 @@ export const checkCommand = defineCommand({
         // ids that collide across engines. Each is a verified outcome, never a
         // degrade path, and a green run would say the rule is protecting the
         // repository when it did not run.
+        //
+        // `--strict` adds the skips that are otherwise only reported, for a
+        // pipeline that would rather fail than not know.
         const withheldForPlan = (plan.entitlement?.withheld.length ?? 0) > 0;
         const exitCode =
           dispatched.exitCode === 0 &&
-          (withheldForPlan || plan.failures.length > 0)
+          (withheldForPlan || plan.failures.length > 0 || strict.length > 0)
             ? 1
             : dispatched.exitCode;
-        const allFailures = [...plan.failures, ...dispatched.failures];
+        const allFailures = [
+          ...plan.failures,
+          ...dispatched.failures,
+          ...strict,
+        ];
 
         if (args.json) {
           const output = checkOutputSchema.parse({
