@@ -28,8 +28,8 @@
 ## 5. Layer 1 end-to-end and changeset
 
 - [x] 5.1 Write the changeset on this bottom branch: `patch` for `@taskless/cli`, saying the Vale binary now comes from `@vale-cli/vale-<platform>` and that the Vale release is unchanged.
-- [ ] 5.2 `pnpm build:next`, `npm pack` the CLI, install the tarball into a scratch directory with `pnpm` (isolated, `--ignore-scripts`), and run `taskless check` against a fixture with a Vale rule over a `.ts` file. Verified when a comment is reported, the same word in code is not, and no grammar-missing notice appears. Task 1.1 already shows the engine is the same bytes `main` runs.
-- [ ] 5.3 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`, all passing. Push layer 1 and open its PR.
+- [x] 5.2 `pnpm build:next`, `npm pack` the CLI, install the tarball into a scratch directory with `pnpm` (isolated, `--ignore-scripts`), and run `taskless check` against a fixture with a Vale rule over a `.ts` file. Verified when a comment is reported, the same word in code is not, and no grammar-missing notice appears. Task 1.1 already shows the engine is the same bytes `main` runs.
+- [x] 5.3 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`, all passing. Push layer 1 and open its PR.
 
 ## 6. Make the grammar release unattended (layer 2)
 
