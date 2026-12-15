@@ -24,10 +24,10 @@ be one version on macOS and another on Linux.
 
 ## Versioning
 
-Published versions are `<valeVersion>-<yyyymmddhhmmss>`, exactly as the
-`@taskless/vale-<os>-<cpu>` packages are, and the release workflow stamps all
-of them with one version in one run. `@taskless/cli` pins this package and the
-platform packages at that same exact version.
+Published versions are `<valeVersion>-<yyyymmddhhmmss>`: the Vale release the
+grammars came from, and when they were packaged. `@taskless/cli` pins this
+package exactly, next to Vale's own `@vale-cli/vale-<os>-<cpu>` packages at the
+same Vale release.
 
 The `version` field in the repository is the placeholder `0.0.0`. The release
 workflow overwrites it with the stamped version immediately before packing, and
@@ -37,13 +37,13 @@ the placeholder is never itself published.
 
 The modules are not stored in this repository. `.github/workflows/release-vale.yml`
 downloads each `grammar-<name>.zip` from the upstream Vale release, checks the
-archive's SHA256 against the digest committed in
-`.github/scripts/vale-manifest.json`, refuses to go further on a mismatch, and
-only then reads the one `.wasm` member out of it.
+archive's SHA256 against the digest GitHub recorded when the asset was uploaded,
+refuses to go further on a mismatch, and only then reads the one `.wasm` member
+out of it. Before publishing, it runs Vale's own binary for that release with
+the packed grammars over every kind of source file the CLI lints.
 
-Upstream's `vale_<version>_checksums.txt` does not cover these archives. Each
-committed digest is the one GitHub records for the release asset when it is
-uploaded, which anyone can read back from the releases API to check it.
+Upstream's `vale_<version>_checksums.txt` does not cover these archives, so the
+digests come from the releases API, where anyone can read them back.
 
 ## License
 

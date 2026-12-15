@@ -63,7 +63,7 @@ Runtime rules, the ones that look across files, are the exception. A runtime rul
 This repository is the source for three things that ship together:
 
 1. **The Taskless CLI**, published to npm as [`@taskless/cli`](https://www.npmjs.com/package/@taskless/cli).
-2. **The Vale platform packages**, `@taskless/vale-*`: the [Vale](https://vale.sh) executable for each supported OS and CPU, wrapped in an npm package so the CLI can run it with no download step.
+2. **The Vale grammar package**, `@taskless/vale-grammars`: the grammars [Vale](https://vale.sh) uses to read comments in source code, wrapped in an npm package so the CLI can use them with no download step.
 3. **The canonical Taskless skill**, the `SKILL.md` that agents (Claude Code and others) load to work with Taskless, plus the recipes it routes to.
 
 All of them publish from GitHub Actions through npm trusted publishing (OIDC). No npm token is stored anywhere in this repository.
@@ -72,12 +72,11 @@ All of them publish from GitHub Actions through npm trusted publishing (OIDC). N
 packages/
   cli/                       # @taskless/cli
     src/agent/               # recipes served by `taskless agent <topic>`
-  vale-<os>-<cpu>/           # @taskless/vale-* platform packages (six of them)
+  vale-grammars/             # @taskless/vale-grammars
 skills/
   taskless/SKILL.md          # the canonical Taskless skill
 .claude-plugin/              # Claude Code Plugin Marketplace manifest
 .github/
-  scripts/vale-manifest.json # pinned Vale release and its SHA256 digests
   workflows/                 # release, nightly, Vale, and validation pipelines
 scripts/                     # version, changelog, and skill-metadata helpers
 openspec/                    # specs and in-flight change proposals
@@ -111,29 +110,19 @@ The nightly's executable is also `taskless`, so it replaces the release when ins
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how nightlies are versioned and published, and for how to test against one without disturbing a release you already have installed.
 
-## 2. The Vale platform packages
+## 2. The Vale grammar package
 
-Taskless runs prose rules with [Vale](https://vale.sh). The CLI lists one npm package per platform as an optional dependency, and the package manager installs only the one matching the host. Nothing downloads at install time.
+Taskless runs prose rules with [Vale](https://vale.sh). Two kinds of package bring it in, and nothing downloads at install time:
 
-| Package                       | Platform             |
-| ----------------------------- | -------------------- |
-| `@taskless/vale-darwin-arm64` | macOS, Apple silicon |
-| `@taskless/vale-darwin-x64`   | macOS, Intel         |
-| `@taskless/vale-linux-arm64`  | Linux, 64-bit ARM    |
-| `@taskless/vale-linux-x64`    | Linux, x86-64        |
-| `@taskless/vale-win32-arm64`  | Windows, 64-bit ARM  |
-| `@taskless/vale-win32-x64`    | Windows, x86-64      |
+- **The binary** is Vale's own. The CLI lists `@vale-cli/vale-<os>-<cpu>` for macOS, Linux, and Windows on x64 and ARM64 as optional dependencies, and the package manager installs only the one matching the host. This repository doesn't publish it.
+- **The grammars** are `@taskless/vale-grammars`, published from here. Vale uses these tree-sitter grammars to find comments in source code, and since Vale 3.27.0 they ship apart from the binary. They are WebAssembly, the same bytes on every host, so there is one package rather than one per platform. The CLI names its directory to Vale through `VALE_GRAMMARS_PATH`.
 
-Each package holds the upstream `vale` binary, its MIT `LICENSE`, a README, and `package.json`. It has no JavaScript and no install script, so it works under package managers that refuse dependency build scripts.
+Two workflows keep them current:
 
-A seventh package, `@taskless/vale-grammars`, holds the tree-sitter grammars Vale uses to find comments in source code. Since Vale 3.27.0 they ship apart from the binary. They are WebAssembly, the same bytes on every host, so there is one package rather than one per platform, and the CLI names its directory to Vale through `VALE_GRAMMARS_PATH`.
+- **`release-vale.yml`** checks for a new Vale release every day. It downloads each grammar archive, verifies it against the SHA256 GitHub recorded for it, runs Vale's own binary with the packed grammars over every kind of source file the CLI lints, and publishes the package over OIDC as `<valeVersion>-<timestamp>`. Nobody has to approve it, because publishing changes nothing for a CLI user.
+- **`vale-upgrade.yml`** opens a pull request that moves the CLI's pins once the binaries and the grammars are both on npm for a newer release. That pull request is where a person reviews a new Vale.
 
-The binaries and grammars aren't committed. The pipeline works in two halves:
-
-- **`release-vale.yml`** watches upstream Vale releases. When one appears it opens a pull request that pins the new version, its six binary archive digests, and a digest for each grammar archive in `.github/scripts/vale-manifest.json`. After a person reviews and merges it, the workflow downloads each archive, verifies it against the committed digest, and publishes all seven packages over OIDC as one `<valeVersion>-<timestamp>`.
-- **`vale-upgrade.yml`** moves the CLI's pins onto the newly published set, as a separate pull request.
-
-The Vale packages are versioned outside Changesets, and publishing them changes nothing for a CLI user until the CLI's pins move. Each package's README covers versioning and provenance in detail.
+The package's [README](./packages/vale-grammars/README.md) covers versioning and provenance in detail.
 
 ## 3. The Taskless skill
 

@@ -2,12 +2,10 @@
 "use strict";
 
 /**
- * Tests for vale-gate.cjs — the decision that keeps an unrelated edit to
- * vale-manifest.json from publishing seven packages.
- *
- * The interesting cases are all "what does the registry already have", so the
- * registry is stubbed throughout and nothing here touches the network. The
- * committed manifest is only read.
+ * Tests for vale-gate.cjs. This decision is what stands between the daily
+ * schedule and a new package every day, and nobody reviews it at run time, so
+ * both directions are covered: publishing when it should not, and not
+ * publishing when it should. GitHub and npm are stubbed throughout.
  */
 
 const test = require("node:test");
@@ -16,147 +14,85 @@ const { mkdtempSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 
-const { coversVersion, planPublish, main } = require("./vale-gate.cjs");
+const { main } = require("./vale-gate.cjs");
 
-const MANIFEST = JSON.parse(
-  readFileSync(join(__dirname, "vale-manifest.json"), "utf8")
-);
-const PINNED = MANIFEST.valeVersion;
-const PACKAGES = [
-  ...MANIFEST.platforms.map((platform) => platform.package),
-  MANIFEST.grammars.package,
-];
+const DIGEST = "a".repeat(64);
+const GO = { name: "grammar-go.zip", digest: `sha256:${DIGEST}` };
+const BINARY = {
+  name: "vale_3.30.0_Linux_64-bit.tar.gz",
+  digest: `sha256:${DIGEST}`,
+};
+const PUBLISHED = ["3.28.1-20261130081000", "3.29.0-20261202070856"];
 
-/** A registry stub answering from a {package: [versions]} table. */
-const registry = (table) => async (packageName) => table[packageName] ?? [];
-
-const allPublished = () =>
-  Object.fromEntries(
-    PACKAGES.map((name) => [name, [`${PINNED}-20260101000000`]])
-  );
-
-test("coversVersion matches the bare version and this workflow's stamps", () => {
-  assert.equal(coversVersion(["3.17.1"], "3.17.1"), true);
-  assert.equal(coversVersion(["3.17.1-20260810000724"], "3.17.1"), true);
-  assert.equal(coversVersion([], "3.17.1"), false);
-  assert.equal(coversVersion(["3.17.0", "3.16.9"], "3.17.1"), false);
-});
-
-test("coversVersion does not treat a longer version as covering a shorter one", () => {
-  // Without the `-` separator, pinned "3.1" would read 3.1.1 as covered and a
-  // real upstream bump would be silently skipped.
-  assert.equal(coversVersion(["3.1.1"], "3.1"), false);
-  assert.equal(coversVersion(["3.17.10"], "3.17.1"), false);
-});
-
-test("publishes when nothing is on the registry yet (pre-bootstrap)", () => {
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: {},
-    forced: false,
-  });
-  assert.equal(plan.shouldPublish, true);
-  assert.equal(plan.reason, "missing");
-  assert.deepEqual(plan.missing, PACKAGES);
-});
-
-test("skips when every package already carries the pinned version", () => {
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: allPublished(),
-    forced: false,
-  });
-  assert.equal(plan.shouldPublish, false);
-  assert.equal(plan.reason, "already-published");
-  assert.deepEqual(plan.missing, []);
-});
-
-test("publishes when the set is only partially published", () => {
-  const published = allPublished();
-  delete published[PACKAGES[3]];
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: published,
-    forced: false,
-  });
-  assert.equal(plan.shouldPublish, true);
-  assert.deepEqual(plan.missing, [PACKAGES[3]]);
-});
-
-test("an explicit dispatch publishes even when everything is already out", () => {
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: allPublished(),
-    forced: true,
-  });
-  assert.equal(plan.shouldPublish, true);
-  assert.equal(plan.reason, "forced");
-});
-
-test("main writes should_publish=false when the version is already out", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "vale-gate-"));
-  const outputFile = join(directory, "output");
-  const previous = process.env.GITHUB_OUTPUT;
-  process.env.GITHUB_OUTPUT = outputFile;
-  try {
-    const plan = await main({ argv: [], published: registry(allPublished()) });
-    assert.equal(plan.shouldPublish, false);
-    assert.match(readFileSync(outputFile, "utf8"), /should_publish=false/);
-  } finally {
-    if (previous === undefined) delete process.env.GITHUB_OUTPUT;
-    else process.env.GITHUB_OUTPUT = previous;
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("main writes should_publish=true when --force is passed", async () => {
+async function run({
+  tag = "v3.30.0",
+  assets = [GO, BINARY],
+  published = PUBLISHED,
+  argv = [],
+} = {}) {
   const directory = mkdtempSync(join(tmpdir(), "vale-gate-"));
   const outputFile = join(directory, "output");
   const previous = process.env.GITHUB_OUTPUT;
   process.env.GITHUB_OUTPUT = outputFile;
   try {
     const plan = await main({
-      argv: ["--force"],
-      published: registry(allPublished()),
+      argv,
+      latestRelease: async (repository) => {
+        assert.equal(repository, "vale-cli/vale");
+        return { tag, assets };
+      },
+      published: async (name) => {
+        assert.equal(name, "@taskless/vale-grammars");
+        return published;
+      },
     });
-    assert.equal(plan.shouldPublish, true);
-    assert.match(readFileSync(outputFile, "utf8"), /should_publish=true/);
+    return { plan, output: readFileSync(outputFile, "utf8") };
   } finally {
     if (previous === undefined) delete process.env.GITHUB_OUTPUT;
     else process.env.GITHUB_OUTPUT = previous;
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+test("a new upstream release is published, with its recorded digests", async () => {
+  const { output } = await run();
+  assert.equal(
+    output,
+    [
+      "should_publish=true",
+      "vale_version=3.30.0",
+      `modules=[{"name":"go","sha256":"${DIGEST}"}]`,
+      "",
+    ].join("\n")
+  );
 });
 
-test("a 404 package reads as unpublished rather than failing the gate", async () => {
-  // fetchPublishedVersions maps 404 -> []; the stub models that contract.
-  const plan = await main({ argv: [], published: registry({}) });
-  assert.equal(plan.shouldPublish, true);
-  assert.deepEqual(plan.missing, PACKAGES);
+test("a release whose grammars are out publishes nothing", async () => {
+  const { output } = await run({ tag: "v3.29.0" });
+  assert.equal(output, "should_publish=false\nvale_version=3.29.0\n");
 });
 
-test("publishes when the binaries are out and the grammars are not", () => {
-  // Binaries without their grammars are not a published release: a CLI
-  // pinned to that set would read code comments by delimiters.
-  const table = allPublished();
-  delete table[MANIFEST.grammars.package];
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: table,
-    forced: false,
-  });
-  assert.equal(plan.shouldPublish, true);
-  assert.deepEqual(plan.missing, [MANIFEST.grammars.package]);
+test("upstream falling back to an older release publishes nothing", async () => {
+  const { plan } = await run({ tag: "v3.28.2" });
+  assert.equal(plan.shouldPublish, false);
 });
 
-test("publishes when the grammars are out and a binary is not", () => {
-  const table = allPublished();
-  delete table[MANIFEST.platforms[0].package];
-  const plan = planPublish({
-    manifest: MANIFEST,
-    publishedByPackage: table,
-    forced: false,
-  });
+test("--force republishes a release for a packaging fix", async () => {
+  const { plan } = await run({ tag: "v3.29.0", argv: ["--force"] });
   assert.equal(plan.shouldPublish, true);
-  assert.deepEqual(plan.missing, [MANIFEST.platforms[0].package]);
+  assert.deepEqual(plan.modules, [{ name: "go", sha256: DIGEST }]);
+});
+
+test("an asset with no recorded digest aborts", async () => {
+  await assert.rejects(
+    run({ assets: [GO, { name: "grammar-css.zip" }] }),
+    /grammar-css\.zip has no recorded sha256/
+  );
+});
+
+test("a release with no grammar archives aborts", async () => {
+  await assert.rejects(
+    run({ assets: [BINARY] }),
+    /publishes no grammar-\*\.zip assets/
+  );
 });

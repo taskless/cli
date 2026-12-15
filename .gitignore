@@ -24,7 +24,7 @@ node_modules/
 /.taskless/commands/
 /.claude/skills/taskless/
 
-# Vale platform-package tarballs (npm pack output from vale-prepare.cjs)
+# Vale grammar-package tarballs (npm pack output from vale-prepare.cjs)
 .vale-dist/
 
 # Nightly CLI tarball + the changeset status file it reads (nightly-pack.cjs).
