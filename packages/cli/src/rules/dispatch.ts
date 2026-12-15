@@ -66,6 +66,12 @@ export interface EngineOutcome {
    * code, or a broken engine reads as a clean run.
    */
   failure?: string;
+  /**
+   * The engine had rules to run and is absent from this machine, so none of
+   * them ran. Also in `notices`, since a plain run only advises; carried apart
+   * because `check --strict` fails on it and cannot pick it out of prose.
+   */
+  unavailable?: string;
 }
 
 export interface DispatchOptions {
@@ -270,6 +276,7 @@ async function runValeEngine(options: DispatchOptions): Promise<EngineOutcome> {
     engine: "vale",
     results: [],
     notices: collectNotices([...advisories, outcome.message]),
+    unavailable: outcome.message,
   };
 }
 

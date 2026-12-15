@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v14)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -27,16 +27,16 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `--diff[=<file>]`: scope to a diff ([Diff scope](#diff-scope)).
 - `--local`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
+- `--strict`: exit 1 when a rule did not run ([What runs](#what-runs)).
 - `--timeout=<seconds>`: per-runtime-check wall-clock bound (default 10).
 - `--preserve-logs` / `-l`: keep this run's directory under
   `.taskless/.run/` (the snapshot that ran, the engine configs, and
   `engine.log`, `sg.log`, `vale.log`, `runtime.log`) instead of removing it.
   Its path is printed on stderr, or returned as `runDirectory` under
   `--json`. Use it to debug a rule that behaves unexpectedly; the logs hold
-  matched source, so treat the directory like any local build output. It
-  survives later runs until the `keepUntil` in its `preserve` file, a
-  day out in unix milliseconds. Raise it to keep the directory longer, or
-  delete the file to let the next run remove it.
+  matched source. It survives a day, until the `keepUntil` (unix ms) in
+  its `preserve` file: raise it to keep the directory longer, or delete
+  the file to let the next run remove it.
 
 ## Steps
 
@@ -66,8 +66,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
 
    When runtime rules were present but not run (e.g. logged out), the
    JSON carries `"skipped": [{ "rule": "<name>", "reason": "…" }]`
-   alongside `success`/`results`. Surface it so CI can tell that runtime
-   rules did not execute. It never affects the exit code on its own; an
+   alongside `success`/`results`. Surface it. It affects the exit
+   code only under `--strict`; an
    accompanying `entitlement` with a non-empty `withheld` does (see
    [Withheld for the plan](#withheld-for-the-plan)), and so does a
    `failures` entry for an edited rule (see
@@ -123,8 +123,9 @@ in CI (diff-only scan), or after rule create/improve to validate.
    error-severity findings: `success: false` means at least one
    `severity: "error"` finding exists, runtime rules were withheld for
    the plan (check `entitlement`), or a rule was edited, copied from an
-   issued rule, or unaccounted for (check `failures` and `integrity`,
-   and see [A copied or renamed rule](#a-copied-or-renamed-rule))
+   issued rule, unaccounted for, or not run under `--strict` (check
+   `failures` and `integrity`, and see
+   [A copied or renamed rule](#a-copied-or-renamed-rule))
    (exit code 1); `success: true` with a non-empty `results` array
    means there are only
    warning/info/hint findings (exit code 0); `success: true` with an
@@ -144,8 +145,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `1`: Errors detected, scan failed, runtime rules withheld because
   the plan does not include them, an issued ast-grep or Vale rule was
   edited or copied under a new id, a rule was unaccounted for, two
-  engines share a rule id, a supplied path is outside the project, or a
-  `--rule` id names no rule
+  engines share a rule id, a supplied path is outside the project, a
+  `--rule` id names no rule, or a rule did not run under `--strict`
 
 ## Errors
 
@@ -183,9 +184,9 @@ logged in:
 - **Logged out, `--local`, no GitHub remote, or service
   unavailable**: nothing is verified. ast-grep and Vale rules run as they
   are on disk, runtime rules are **skipped** (reported, never run), and
-  the exit code is unaffected. `check` prints ONE notice saying the rules
-  were not verified and naming the fix: `%(TASKLESS_CLI)s auth login` (or
-  a `TASKLESS_TOKEN` secret in CI), dropping `--local`, the specific
+  the exit code is unaffected unless `--strict` is set. `check` prints
+  ONE notice saying the rules were not verified and naming the fix:
+  `%(TASKLESS_CLI)s auth login` (or a `TASKLESS_TOKEN` secret in CI), dropping `--local`, the specific
   remote problem, or the GitHub App installation. It prints whether or not
   the project has runtime rules, because the static rules ran unverified
   either way. Pass the fix on to the user rather than ignoring it.
@@ -193,6 +194,11 @@ logged in:
   call is made, logged in or not. Every rule of every engine runs,
   runtime included, behind a prominent warning. This is the only way to
   run runtime rules unverified.
+
+**`--strict`** exits 1 when a runtime rule is in `skipped`, whatever the
+reason, or when the machine has no Vale binary for the Vale rules. Each is
+named with its cause in `failures`. With `--rule`, only the named rules
+count. A static rule that ran unverified did run, so it does not count.
 
 `check` NEVER changes `.taskless/rules/`. An edited or missing rule is
 reported with the command that repairs it:

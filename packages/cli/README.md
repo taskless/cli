@@ -62,7 +62,8 @@ it adds or modifies, whole. Deleted files and files under `.taskless/` are
 skipped, and an empty diff checks nothing. Static rules need no login and make no network
 calls, so CI needs no secrets. Runtime rules (which execute code) only run once
 the server has verified their signature; otherwise they are reported as skipped
-and never change the exit code.
+and do not change the exit code. Pass `--strict` to fail instead when a rule did
+not run, which is what you want in a pipeline that sets `TASKLESS_TOKEN`.
 
 When `CI` is `true` or `1`, the human output prints only error-severity
 findings and ends with a count of the warnings, infos, and hints it left out.
