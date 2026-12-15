@@ -1,6 +1,6 @@
 # Topic: create-remote-rule     (CLI v%(CLI_VERSION)s / topic v12)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `create-remote-rule`. It helps you have the Taskless service

@@ -1,6 +1,6 @@
 # Topic: ci     (CLI v%(CLI_VERSION)s / topic v13)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Wire `%(TASKLESS_CLI)s check` into the user's existing CI so rules run

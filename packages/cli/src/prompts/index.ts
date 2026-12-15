@@ -6,18 +6,15 @@
 // rather than hitting ourselves. Both the type-checker and Vite map `.js` back
 // to this `.ts` source, so nothing else changes.
 import {
-  getRawRecipe,
+  getPieceMap,
+  getPieceText,
   getRecipe,
-  getRecipeSections,
-  getRecipeSlots,
-  getRenderedRecipe,
+  packageValues,
+  sharedFileNames,
   TASKLESS_CLI_MARKER,
   type RecipeOptions,
-  type RecipeSectionInfo,
-  type RecipeSlot,
-  type RawRecipeText,
-  type RecipeText,
 } from "./recipes.js";
+import type { PieceMap } from "./pieces.js";
 
 /**
  * Public entry for `@taskless/cli/prompts`.
@@ -124,41 +121,32 @@ export type PromptTopic = (typeof TOPICS)[number];
 /**
  * Options accepted by every prompt render function.
  *
- * Two of them let a host assemble a recipe from parts rather than restate
- * what it must ignore:
+ * `pieces` lets a host assemble a recipe from parts rather than restate what
+ * it must ignore. It has the shape of the recipe, which {@link listPieces}
+ * returns:
  *
- * - `slots` replaces a named passage (an extension point) with the host's
- *   own text, or transforms it with a function. {@link listPromptSlots}
- *   names a topic's slots and shows each one's text.
- * - `sections` prints only some `## ` sections. {@link listPromptSections}
- *   names them.
+ * ```ts
+ * getPrompt("create-sg-rule", {
+ *   pieces: {
+ *     header: "",
+ *     steps: { learnFormat: "**Learn the format** from the tool schema." },
+ *     fixtures: { caseSources: { caseLinters: "" } },
+ *     quirks: { findKind: (original) => withoutCommands(original) },
+ *     readingKinds: "",
+ *   },
+ * });
+ * ```
  *
- * Both are applied after the recipe renders, so a host's text is printed
- * verbatim. Neither changes anything when omitted: the text stays
- * byte-identical to the same options without them.
+ * A string replaces a piece, an empty one removes it, a function transforms
+ * the recipe's own text, and an object goes inside. Text is printed verbatim.
  */
 export type PromptOptions = RecipeOptions;
 
-/** {@link PromptOptions} for {@link getRawInstructions}, which fills no slots. */
-export type RawPromptOptions = Omit<PromptOptions, "slots" | "sections">;
+/** The type of {@link PromptOptions.variant}. */
+export type { RecipeVariant as PromptVariant } from "./recipes.js";
 
-/**
- * What a host supplies for one slot: the passage to print in its place, or a
- * function from the recipe's own passage to the one to print. An empty
- * result removes the passage. A slot over a numbered step keeps the step's
- * number, so the text is the step without it. A slot may sit inside another:
- * the inner one is filled first, and replacing the outer one replaces both.
- */
-export type { SlotContent as PromptSlot } from "./slots.js";
-
-/** Which sections {@link PromptOptions.sections} prints. */
-export type { SectionFilter as PromptSectionFilter } from "./sections.js";
-
-/** One slot of a topic, from {@link listPromptSlots}. */
-export type PromptSlotInfo = RecipeSlot;
-
-/** One section of a topic, from {@link listPromptSections}. */
-export type PromptSectionInfo = RecipeSectionInfo;
+/** What a host supplies for pieces, and what {@link listPieces} returns. */
+export type { PieceContent, PieceMap, Pieces } from "./pieces.js";
 
 /**
  * One command-line tool the CALLER measured on its host, for
@@ -179,102 +167,67 @@ export type { HostTool } from "./recipes.js";
  * {@link TOPICS} and the recipe files have diverged.
  */
 export function getPrompt(topic: PromptTopic, options?: PromptOptions): string {
-  return required(getRecipe(topic, forHost(options)), topic);
+  return getRecipe(topic, forHost(options)) ?? missing(topic);
 }
 
 /**
- * A prompt's text together with the sprintf variable names its template
- * contains. The names come from `sprintf-js`'s own parse, not from a pattern
- * match over the text.
- */
-export type Instructions = RecipeText;
-
-/**
- * Render a prompt and report which variables its template carries.
- *
- * `text` is byte-identical to {@link getPrompt} for the same arguments; the
- * addition is `variables`, which tells a consumer what this topic's template
- * was parameterized by without making them parse it.
- *
- * @throws when the topic has no canonical recipe in the build.
- */
-export function getInstructions(
-  topic: PromptTopic,
-  options?: PromptOptions
-): Instructions {
-  return required(getRenderedRecipe(topic, forHost(options)), topic);
-}
-
-/**
- * An unrendered prompt: {@link Instructions} plus `defaults`, the package's
- * value for each of its `variables`.
- */
-export type RawInstructions = RawRecipeText;
-
-/**
- * The **unrendered** template for a prompt, the variables it contains, and
- * the package's default value for each.
- *
- * Use this when the host knows a value the package cannot: which launcher the
- * reader will actually use, which package manager the target repository runs.
- * Render it with `sprintf-js`'s named-argument form, spreading `defaults`
- * first so the host supplies only what it overrides:
+ * The text of a recipe, of one of its pieces, or of a shared passage, to build
+ * a prompt from at any size.
  *
  * ```ts
- * const { text, defaults } = getRawInstructions("route");
- * const prompt = sprintf(text, {
- *   ...defaults,
- *   PACKAGE_MANAGER_DLX: "pnpm dlx",
- * });
+ * getPiece("create-sg-rule"); // the whole recipe
+ * getPiece("create-sg-rule", "quirks"); // one section's body
+ * getPiece("create-sg-rule", "fixtures/caseSources/caseLinters");
+ * getPiece("caseSources"); // a passage several recipes include
  * ```
  *
- * `defaults` covers every variable, including the version pins, the
- * custom-rule threshold and the invocation markers, so
- * `sprintf(text, defaults)` is {@link getPrompt}'s text for the same options.
- * The text is the source template verbatim, so its `%%` escapes are intact and
- * it is safe to render exactly once.
+ * A piece comes without what places it in its recipe: a section's heading, a
+ * step's number and indentation. Values are filled in as {@link getPrompt}
+ * fills them. With `raw` the text is the sprintf template instead, for a host
+ * that knows a value better than the package does:
  *
- * @throws when the topic has no canonical recipe in the build.
+ * ```ts
+ * sprintf(getPiece("route", "steps", true), { ...values, TASKLESS_CLI: "…" });
+ * ```
+ *
+ * @param file a name in {@link TOPICS}, or of a shared passage
+ * @param slot the piece's path, its names joined with `/`
+ * @throws on a name that does not exist, naming the ones that do.
  */
-export function getRawInstructions(
-  topic: PromptTopic,
-  options?: RawPromptOptions
-): RawInstructions {
-  return required(getRawRecipe(topic, forHost(options)), topic);
+export function getPiece(file: string, slot?: string, raw = false): string {
+  return getPieceText(knownFile(file), slot, raw, forHost()) ?? missing(file);
 }
 
 /**
- * The extension points a topic carries, in recipe order, each with the text
- * the recipe prints there for these options: what a `slots` function
- * receives, and what a string replaces.
+ * The names of every piece of a recipe or shared passage, nested the way
+ * {@link PromptOptions.pieces} addresses them. A piece with nothing named
+ * inside it is an empty object.
  *
- * Slot names are stable across releases the way exported topic names are. A
- * renamed or removed slot is a breaking change, and a host passing a name the
- * recipe no longer carries gets a throw rather than silently ignored text.
- *
- * @throws when the topic has no canonical recipe in the build.
+ * The names are stable across releases the way topic names are, and a host
+ * that passes one the recipe no longer carries gets a throw. A section is
+ * named for its heading, so rewording a heading renames it.
  */
-export function listPromptSlots(
-  topic: PromptTopic,
-  options?: RawPromptOptions
-): PromptSlotInfo[] {
-  return required(getRecipeSlots(topic, forHost(options)), topic);
+export function listPieces(file: string): PieceMap {
+  return getPieceMap(knownFile(file)) ?? missing(file);
 }
 
 /**
- * The `## ` sections a topic carries, in recipe order, by the names
- * {@link PromptOptions.sections} takes.
- *
- * Section names are the slugs of their headings, so a reworded heading
- * renames its section. Pin the ones a host depends on in its own tests.
- *
- * @throws when the topic has no canonical recipe in the build.
+ * The package's value for every `%(KEY)s` in the exported recipes, to render
+ * a raw {@link getPiece} with. Spread it first and override what the host
+ * knows better.
  */
-export function listPromptSections(
-  topic: PromptTopic,
-  options?: RawPromptOptions
-): PromptSectionInfo[] {
-  return required(getRecipeSections(topic, forHost(options)), topic);
+export const values: Readonly<Record<string, string>> = packageValues(
+  TOPICS,
+  forHost()
+);
+
+/** Refuse a file the package does not export, naming the ones it does. */
+function knownFile(file: string): string {
+  const known: readonly string[] = [...TOPICS, ...sharedFileNames()];
+  if (known.includes(file)) return file;
+  throw new Error(
+    `There is no prompt file "${file}". There are: ${known.join(", ")}.`
+  );
 }
 
 /**
@@ -284,7 +237,7 @@ export function listPromptSections(
  * for `taskless agent <topic>` and wrong here. A host that imported this
  * package never launched it, so a nightly's
  * `npx @taskless/cli-nightly@<version>` names a command its reader does not
- * have, and puts the version back into a `header: false` render whose whole
+ * have, and puts the version back into a render without its `header` piece, whose whole
  * point is a body that stays the same across CLI versions (taskless/cli#469).
  * A release build already rendered the marker, which is why the defect only
  * showed on a nightly.
@@ -294,18 +247,14 @@ function forHost(options: PromptOptions = {}): PromptOptions {
 }
 
 /**
- * Turn a missing topic into the same packaging-fault error {@link getPrompt}
- * raises. `getRecipe` keeps its `undefined` contract because the `agent`
- * command must tell an unknown topic apart from a failure; the public
- * accessors do not, because an unknown `PromptTopic` cannot type-check.
+ * Report a name the package exports with no recipe behind it. `getRecipe`
+ * returns `undefined` instead, because the `agent` command must tell an
+ * unknown topic apart from a failure.
  */
-function required<T>(value: T | undefined, topic: string): T {
-  if (value === undefined) {
-    throw new Error(
-      `No recipe is embedded for prompt topic "${topic}". This is a packaging fault: TOPICS lists a topic with no agent/${topic}.md behind it.`
-    );
-  }
-  return value;
+function missing(file: string): never {
+  throw new Error(
+    `No recipe is embedded for prompt topic "${file}". This is a packaging fault: TOPICS lists a topic with no agent/${file}.md behind it.`
+  );
 }
 
 /** Every exported topic as a render function, keyed by topic name. */

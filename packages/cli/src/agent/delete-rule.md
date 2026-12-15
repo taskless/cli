@@ -1,6 +1,6 @@
 # Topic: delete-rule     (CLI v%(CLI_VERSION)s / topic v6)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Remove a rule and its test cases from `.taskless/`. Does not

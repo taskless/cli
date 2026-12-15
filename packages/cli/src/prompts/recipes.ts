@@ -25,15 +25,24 @@ import {
   valePlaintextList,
 } from "../rules/capabilities";
 import {
+  applyPieces,
+  checkPieces,
+  expandIncludes,
+  parsePieces,
+  pieceMap,
+  pieceText,
+  type PieceMap,
+  type Pieces,
+} from "./pieces";
+import {
   parseRecipeSource,
   renderOutline,
   renderSection,
-  selectSections,
+  sectionSlug,
   splitSections,
+  unlinkMissing,
   type RecipeSource,
-  type SectionFilter,
 } from "./sections";
-import { applySlots, slotTexts, type SlotContent } from "./slots";
 
 // Agent recipe files embedded at build time via Vite import.meta.glob.
 // Filename convention: <topic>.md for the canonical recipe and
@@ -60,6 +69,25 @@ const recipeFiles: Record<string, string> = import.meta.glob("../agent/*.md", {
   eager: true,
 });
 
+// Prose more than one recipe prints, pulled in with
+// `<!-- include: caseSources -->`. The file's name is the piece's name.
+const sharedFiles: Record<string, string> = import.meta.glob(
+  "../agent/shared/*.md",
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }
+);
+
+/** Each shared file by name, without Vale's directives. */
+const sharedMap: ReadonlyMap<string, string> = new Map(
+  Object.entries(sharedFiles).map(([path, content]) => [
+    path.split("/").pop()?.replace(/\.md$/, "") ?? path,
+    stripValeDirectives(content),
+  ])
+);
+
 // Build three lookup maps:
 //   - recipeMap: "rule-create"           → canonical recipe text
 //   - anonymousMap: "rule-create"      → anonymous variant text (if exists)
@@ -81,7 +109,11 @@ function buildRecipeMaps(): {
     // The on-demand markers are lifted out here, beside the Vale directives,
     // so no rendering ever carries one. See `./sections.ts`.
     const recipe = parseRecipeSource(
-      stripValeDirectives(rawContent),
+      expandIncludes(
+        stripValeDirectives(rawContent),
+        sharedMap,
+        `${filename}.md`
+      ),
       `${filename}.md`
     );
     const [topic, variant] = filename.split(".", 2) as [string, string?];
@@ -220,19 +252,21 @@ export interface EnvironmentStep {
   command?: string;
 }
 
+/** A variant of a recipe, for {@link RecipeOptions.variant}. */
+export type RecipeVariant = "local";
+
 /** Options accepted by the shared render path. */
 export interface RecipeOptions {
   /**
-   * Select the `.anonymous` variant of the topic, falling back to the
-   * canonical recipe when the topic has no variant.
-   *
-   * @default false
+   * Select a variant of the topic, falling back to the canonical recipe when
+   * the topic has none. `local` is the recipe for working without the
+   * Taskless service (`<topic>.anonymous.md`).
    */
-  anonymous?: boolean;
+  variant?: RecipeVariant;
   /**
    * Select the topic's variant for one tool, named as `detect` reports it
    * (`create-legacy-rule` with `ruff` serves `create-legacy-rule.ruff.md`).
-   * Takes precedence over {@link anonymous}, and falls back the same way
+   * Takes precedence over {@link variant}, and falls back the same way
    * when the topic has no variant for that tool.
    */
   tool?: string;
@@ -267,52 +301,6 @@ export interface RecipeOptions {
    * @default "<taskless-cli>"
    */
   invocation?: string;
-  /**
-   * Render the steps that gather evidence by running this CLI, and the
-   * passages that name a recipe as a command to fetch.
-   *
-   * `false` replaces the evidence steps with a statement of what the caller
-   * must supply instead, and reduces a recipe citation to its topic name: the
-   * route's final step names the destination rather than its fetch command,
-   * and `See Also` lists topics rather than invocations.
-   *
-   * It exists because `invocation` cannot do this job: that option
-   * substitutes the BINARY NAME inside a command, so a consumer with no CLI
-   * setting it to a phrase renders `Run: <no CLI available> detect --json` — a
-   * malformed instruction rather than a clean absence, and worse than either
-   * honest answer.
-   *
-   * The evidence itself is not optional. A consumer that cannot run the
-   * commands still needs the linters, languages, rule styles, login state and
-   * owner, because the routing criteria are stated in terms of them. So this
-   * names what to supply rather than dropping the steps.
-   *
-   * @default true
-   */
-  mechanics?: boolean;
-  /**
-   * Include the `# Topic: <name> (CLI v<version> / topic vN)` first line.
-   * Suppressing it drops the CLI version from the text, which matters to
-   * an LLM consumer whose prompt-cache key would otherwise churn on every
-   * CLI publish.
-   *
-   * @default true
-   */
-  header?: boolean;
-  /**
-   * Add the fetch-time directive as the header block's second line: the
-   * text was resolved by the CLI when it was fetched, the next task fetches
-   * it again, and a session that saw an install or upgrade holds a stale
-   * skill until it reloads. The `agent` command asks for it, because what it
-   * serves IS a fetch. The prompts export does not, because a consumer
-   * embedding a recipe in its own prompt has no CLI to re-run, and the
-   * statement would be false there.
-   *
-   * Lives in the header block so `header: false` drops it with the version.
-   *
-   * @default false
-   */
-  directive?: boolean;
   /**
    * What the CLI measured about the Taskless environment when the recipe was
    * fetched, for the `ok` topic's passage. An empty `steps` means up to date.
@@ -357,19 +345,14 @@ export interface RecipeOptions {
    */
   linters?: string[];
   /**
-   * Passages a host supplies in place of the recipe's own, by slot name. See
-   * `./slots.ts`. A name the recipe does not carry throws. Omitting it, or
-   * passing `{}`, renders the recipe's own text.
+   * Parts of the recipe to replace, transform or remove, nested as the recipe
+   * nests them. See `./pieces.ts`. A name the recipe does not carry at that
+   * place throws.
    *
-   * Applied after the recipe is rendered, so the host's text is printed as
+   * Applied after the recipe is rendered, so a host's text is printed as
    * written and is never read as a template.
    */
-  slots?: Readonly<Record<string, SlotContent>>;
-  /**
-   * Which `## ` sections to print. See `selectSections` in `./sections.ts`.
-   * Omitting it prints every section.
-   */
-  sections?: SectionFilter;
+  pieces?: Pieces;
 }
 
 /**
@@ -383,193 +366,6 @@ export interface RecipeOptions {
  * - Agent-fill markers (e.g. `PACKAGE_MANAGER_DLX`) — rendered as
  *   `<lower-kebab-name>` so the consuming agent knows to substitute.
  */
-/**
- * What a step says when the caller supplies the evidence itself.
- *
- * Deliberately not an empty string: the step's following prose describes what
- * the evidence contains and the criteria below are stated in terms of it, so a
- * consumer that reads "nothing here" and moves on has lost the inputs rather
- * than the commands.
- */
-const SUPPLIED_DETECT = "The caller supplies this evidence, which names";
-const SUPPLIED_LOGIN = "The caller supplies";
-
-/**
- * The `Run:` block, ending in the connective the step's own prose continues
- * from.
- *
- * The connective is part of the substitution rather than of the template
- * because the prose depends on it grammatically: step 1 continues "…the
- * configured linters", which needs "This returns" before it, and step 2
- * continues "`loggedIn` and `ghOwner`", which needs a verb. Replacing only the
- * command left "This returns" dangling and "and note" as a fragment — a
- * malformed rendering, which is the defect this option exists to remove rather
- * than relocate.
- */
-function runBlock(
-  invocation: string,
-  command: string,
-  connective: string
-): string {
-  return `Run:\n   \`\`\`\n   ${invocation} ${command}\n   \`\`\`\n   ${connective}`;
-}
-
-/**
- * The route recipe's final step, as a whole numbered step including its title.
- *
- * The title is inside the substitution for the reason {@link hostToolsStep}
- * gives: "Name the command" is the part that is wrong for a caller with no
- * terminal, where the answer is the destination's topic name and a command
- * would be one more thing to strip back out (taskless/cli#469).
- */
-function nameDestinationStep(invocation: string | undefined): string {
-  if (invocation === undefined) {
-    return `**Name the destination.** Finish with the topic name of the
-recipe that authors this rule:
-\`\`\`
-create-vale-rule
-\`\`\`
-A destination that is not one of the topic names above is a category,
-and a category is not an answer.`;
-  }
-  return `**Name the command.** Finish by telling the user, or running, the
-exact fetch for the destination you chose:
-\`\`\`
-${invocation} agent create-vale-rule
-\`\`\`
-A destination that is not a runnable command is a category, and a
-category is not an answer.`;
-}
-
-/**
- * Where an authoring recipe's fixtures come from, shared by every recipe that
- * has the agent write them.
- *
- * One block rather than a paragraph per recipe because four recipes write
- * fixtures and the guidance is engine-agnostic; each recipe keeps its own
- * engine-specific cases (Vale near-misses, sg arity) beside it. Bucket names
- * stay out of it for the same reason: `valid` in sg, `pass/` everywhere else.
- *
- * Detection is reused before it is re-run because the common path is `route`
- * then `create-*-rule` in one task, and `route` has already read the linters.
- *
- * Three parts, printed as one list by each recipe, so a recipe can mark the
- * linters bullet as a slot of its own inside the `case-sources` slot.
- *
- * The linters are READ, never run. Running a linter or formatter over a
- * fixture invites a loop of fixing what it reports about the fixture rather
- * than about the rule, and a fragment can never come back clean.
- */
-const FIXTURE_SOURCES = `**Where the cases come from.** Readers take fixtures as examples of
-this repository's style, so a case the repository would reject in review
-costs the rule its credibility however correct the rule is. Real code
-also finds what the rule misses: invented cases follow your idea of how
-the construct is written, real ones follow how it is actually written.
-
-- **Copy before you invent.** Take each case from real code or prose in
-  the repository, trimmed to what the case needs, keeping its names.
-  A rule usually exists because the repository should not contain what
-  it flags, so the failing bucket often has no real instance. Then take
-  the nearest real code and change only the construct the rule flags,
-  borrowing names and values from elsewhere in the repository where the
-  code has no place for it. Invent a case outright only when nothing
-  nearby exists, and name the invented cases in your report.`;
-
-/**
- * The bullet on the repository's linters, the one part of the passage whose
- * evidence comes from a command.
- *
- * With mechanics off there is no command to name, and no promise that the
- * caller supplied anything either: a host may have no detection evidence, and
- * a bullet asserting it did contradicts the rest of that host's prompt. So it
- * says what to do with the evidence if it is there, and what to do without it.
- */
-function fixtureLintersBlock(invocation: string | undefined): string {
-  if (invocation === undefined) {
-    return `- **Write every case to the repository's linters.** Where you were
-  given the linters the repository runs, or their configuration, write
-  cases they would accept as source, even where that configuration
-  ignores the rules directory. Where you were given neither, follow the
-  style of the repository code you can see. Read a configuration, do not
-  run it: do not run a linter or formatter on a fixture.`;
-  }
-  return `- **Write every case to the repository's linters.**
-  Use the \`linters\` list from \`detect --json\`: reuse the output if
-  routing already ran it, otherwise run \`${invocation} detect --json\`.
-  For each linter that covers the rule's language, read its
-  configuration files among the \`evidence\` paths, and write cases it
-  would accept as source, even where its configuration ignores the rules
-  directory. Read them, do not run them: do not run a linter
-  or formatter on a fixture. Fixing what a tool reports about a fixture
-  is a loop that never ends and improves nothing about the rule.`;
-}
-
-/** The last bullet of the passage, engine-agnostic and host-agnostic. */
-const FIXTURE_VARIATION = `- **Vary only where the rule looks.** Outside the construct the rule
-  checks, every case in both buckets is code the repository would
-  accept: no placeholder or catch-all types such as
-  \`Record<string, never>\` or \`any\`, and no nesting a reviewer would
-  send back. A near-miss is still idiomatic. It differs from its failing
-  twin only on the rule's axis.`;
-
-/**
- * How a rule's fixtures are laid out and judged, shared by every recipe that
- * has the agent write or extend them.
- *
- * One block for every engine, because the contract is one contract: every
- * engine's case is a directory, judged by that engine's own check with the
- * case as its root. Three recipe-local copies of it would drift the way the
- * three fixture readers did before they became one. The new thing for an
- * author is the path rule for a scoped rule, so it is stated here, where every
- * recipe reaches it. Each recipe keeps what is its engine's own beside it.
- */
-function fixtureLayoutBlock(): string {
-  return `**How fixtures are laid out and judged.** Every rule, whatever its
-engine, keeps its cases beside it in \`tests/\`:
-
-\`\`\`
-<rule directory>/tests/pass/<case>/…   the rule must stay quiet here
-<rule directory>/tests/fail/<case>/…   the rule must fire here
-\`\`\`
-
-- **A case is a directory**, named for what it shows
-  (\`tests/fail/npx-latest/\`, not \`tests/fail/case-1/\`). It holds as many
-  files as the case needs. A file directly in \`pass/\` or \`fail/\`, or
-  anything in \`tests/\` besides those two, is refused by \`verify\`, and
-  so is a case with no file in it.
-- **Each case is run like a small repository.** \`verify\` runs the
-  engine's own check with the case directory as the project root, so the
-  rule's scope applies to the case exactly as it applies to real code. A
-  rule scoped to some paths needs its fixture at such a path inside the
-  case: a rule with \`files: [".github/workflows/*.yml"]\` reads
-  \`tests/fail/<case>/.github/workflows/ci.yml\`, and a bare
-  \`tests/fail/<case>/ci.yml\` is outside its scope. The project's
-  \`.gitignore\` applies inside a case too, so keep fixtures out of ignored
-  directory names such as \`dist/\` or \`build/\`.
-- **Firing is the whole test.** A \`fail/\` case passes when the rule reports
-  at least one finding in it, and a \`pass/\` case when it reports none.
-  Nothing about the line, the column, the message or the count is
-  asserted. Both buckets need at least one case.
-- **Every case must be read.** A case in which the rule read no file fails
-  in either bucket, because it shows nothing: \`verify\` says the case "was
-  never read". Either the scope excluded every file in it (move the file to
-  a path the scope admits), or the engine walked none of them (an ignored
-  path, an empty file, or an extension the engine does not read).
-- **To show the scope excludes a path, put the excluded file beside a
-  clean file the scope admits, in one \`pass/\` case.** A case holding
-  only excluded files is never read, so it fails however correct the
-  scope is. Being read is decided per case, so the clean file makes the
-  case read, and the case passes when the rule stays quiet on both. For an
-  ast-grep rule with \`files: ["src/**/*.ts"]\` and
-  \`ignores: ["src/generated/**"]\`, the case
-  \`tests/pass/excluded-paths/\` holds a clean \`src/clean.ts\` beside an
-  offending \`src/generated/a.ts\` and an offending \`scripts/a.ts\`.
-- **"The rule's scope excluded it"** means a \`fail/\` case fires once its
-  scope is removed, so the pattern is fine and the fixture's path is not.
-  Move the fixture to a path the scope admits, or widen the scope. Do not
-  edit the pattern.`;
-}
-
 /**
  * Indent every line after the first, so a multi-line block substituted into an
  * indented `%(KEY)s` is still the markdown unit it replaces.
@@ -590,7 +386,7 @@ function indentBlock(text: string, indent: string): string {
  * The variable names whose value depends on {@link RecipeOptions.hostTools}.
  *
  * Exported so a caller can ask a TEMPLATE whether detection is worth paying
- * for — `getRawRecipe(topic).variables` reports what sprintf's own parse
+ * for — `recipeVariables(topic)` reports what sprintf's own parse
  * found — instead of keeping a list of which topics use the mechanism, which
  * would go stale the first time a second recipe adopts one of these.
  */
@@ -692,61 +488,34 @@ run \`${invocation} agent ok\` again to confirm.${afterUser}${declined}`;
 }
 
 /**
- * One paragraph per linter that has a legacy recipe, in the order `route`
- * prints them. Each says what the tool is for and what step 1 always checks
- * there, which is the part an agent gets wrong without being told: a
- * catch-all rule is not found by searching for the request's subject.
+ * The linters `route` has a paragraph for, by the name `detect` reports, and
+ * the piece of its `legacyLinters` section that holds the paragraph.
  */
-const LEGACY_LINTER_GUIDE: ReadonlyArray<[string, string]> = [
-  [
-    "eslint",
-    `**ESLint** lints JavaScript and TypeScript and runs plugins. Always
-try a core rule first. \`no-restricted-syntax\` (an AST selector with
-your message) and \`no-restricted-imports\` are the catch-alls, with
-their \`@typescript-eslint/\` counterparts in a TypeScript repo. Then a
-plugin the repo already has installed.`,
-  ],
-  [
-    "biome",
-    `**Biome** lints JavaScript, TypeScript, JSON, and CSS with a large
-built-in rule set. Always check whether an existing rule makes the
-problem go away. \`noRestrictedImports\` and \`noRestrictedGlobals\`
-are the catch-alls.`,
-  ],
-  [
-    "oxlint",
-    `**Oxlint** lints JavaScript and TypeScript with a large built-in rule
-set, including many ESLint rules under the same names. Always check
-\`no-restricted-imports\` and \`no-restricted-globals\`, the catch-alls.
-It has no \`no-restricted-syntax\`.`,
-  ],
-  [
-    "ruff",
-    `**Ruff** lints Python with a large built-in rule set and has no
-custom-rule mechanism, so it never takes step 2. Always check
-\`banned-api\` (TID251) first: it bans an import or attribute with a
-message of your choosing, which covers most "never call X" requests.`,
-  ],
-  [
-    "pylint",
-    `**pylint** lints Python with a broad set of built-in messages. Always
-check them first, with the \`deprecated-modules\`,
-\`preferred-modules\`, and \`bad-functions\` options as the catch-alls.`,
-  ],
-  [
-    "flake8",
-    `**flake8** lints Python through plugins. Always check \`banned-modules\`
-from \`flake8-tidy-imports\` first, which bans a module with a message.
-It is a plugin package, so the repo may need to add it.`,
-  ],
-  [
-    "golangci-lint",
-    `**golangci-lint** runs a bundle of Go linters from one config. Always
-check \`forbidigo\` (bans identifiers by pattern, each with a message)
-and \`depguard\` (bans imports, each with a reason) first: they are the
-catch-alls, and a search for the request's subject will not surface them.`,
-  ],
-];
+const LEGACY_LINTER_PIECES: ReadonlyMap<string, string> = new Map([
+  ["eslint", "linterEslint"],
+  ["biome", "linterBiome"],
+  ["oxlint", "linterOxlint"],
+  ["ruff", "linterRuff"],
+  ["pylint", "linterPylint"],
+  ["flake8", "linterFlake8"],
+  ["golangci-lint", "linterGolangciLint"],
+]);
+
+/**
+ * The pieces the package itself leaves out: the paragraphs for linters a scan
+ * did not find. Nothing is left out when nobody scanned. A host that fills
+ * one of these pieces gets its own text whatever the scan said.
+ */
+function undetectedLinters(linters: string[] | undefined): Pieces {
+  if (linters === undefined) return {};
+  return {
+    legacyLinters: Object.fromEntries(
+      [...LEGACY_LINTER_PIECES]
+        .filter(([name]) => !linters.includes(name))
+        .map(([, piece]) => [piece, ""])
+    ),
+  };
+}
 
 /**
  * Detected tools that are not a legacy destination: formatters, which enforce
@@ -766,60 +535,45 @@ const NOT_A_LEGACY_HOST: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The linters `route` describes, as one block.
+ * What `route` says above its linter paragraphs, from the scan.
  *
- * `undefined` means nobody scanned, which renders every paragraph: a
- * consumer of `@taskless/cli/prompts` has no repository to describe, and
- * omitting a linter there would read as "this one does not apply".
+ * `undefined` means nobody scanned, which prints every paragraph: a consumer
+ * of `@taskless/cli/prompts` has no repository to describe, and omitting a
+ * linter there would read as "this one does not apply".
  *
- * A scan renders everything it found that can host a rule, with or without a
- * paragraph. A tool with no paragraph is named on one line and sent to the
- * generic recipe, because the ladder's first step applies to it all the same.
- * Leaving it out would tell the agent the repository does not run it.
+ * A detected tool with no paragraph is named here and sent to the generic
+ * recipe, because the ladder's first step applies to it all the same. Leaving
+ * it out would tell the agent the repository does not run it.
  */
-function legacyLintersBlock(
-  linters: string[] | undefined,
-  fetchPrefix: string | undefined
-): string {
-  const fetchFor = (name: string): string =>
-    fetchPrefix === undefined
-      ? `Fetch \`create-legacy-rule\` with tool \`${name}\`.`
-      : `Fetch \`${fetchPrefix}create-legacy-rule --tool=${name}\`.`;
-  const described = LEGACY_LINTER_GUIDE.filter(
-    ([name]) => linters === undefined || linters.includes(name)
-  );
-  const guided = new Set(LEGACY_LINTER_GUIDE.map(([name]) => name));
-  const unguided = (linters ?? []).filter(
-    (name) => !guided.has(name) && !NOT_A_LEGACY_HOST.has(name)
-  );
-  const unrecognized = `   \`detect\` recognizes a fixed list of tools, so this repository may run
-   others it does not know about.`;
-  if (described.length === 0 && unguided.length === 0) {
-    return `   \`detect\` found no linter here that can host a rule, so step 1 and
-   step 2 do not apply. Continue from step 3.
-
-${unrecognized}`;
+function legacyLintersBlock(linters: string[] | undefined): string {
+  if (linters === undefined) {
+    return "   Linters with a legacy recipe, and what step 1 always checks:";
   }
-  const sections: string[] = [];
-  if (described.length > 0) {
-    const heading =
-      linters === undefined
-        ? "   Linters with a legacy recipe, and what step 1 always checks:"
-        : "   The linters `detect` found here, and what step 1 always checks:";
-    const items = described.map(
-      ([name, paragraph]) =>
-        `   - ${indentBlock(`${paragraph}\n${fetchFor(name)}`, "     ")}`
-    );
-    sections.push(`${heading}\n\n${items.join("\n")}`);
+  const described = linters.some((name) => LEGACY_LINTER_PIECES.has(name));
+  const unguided = linters.filter(
+    (name) => !LEGACY_LINTER_PIECES.has(name) && !NOT_A_LEGACY_HOST.has(name)
+  );
+  const parts: string[] = [];
+  if (!described && unguided.length === 0) {
+    parts.push(`   \`detect\` found no linter here that can host a rule, so step 1 and
+   step 2 do not apply. Continue from step 3.`);
   }
   if (unguided.length > 0) {
     const names = unguided.map((name) => `\`${name}\``).join(", ");
-    const fetches = unguided.map((name) => fetchFor(name)).join(" ");
-    sections.push(`   Also detected here, with no guide of their own: ${names}. Steps 1 and
+    const fetches = unguided
+      .map((name) => `Fetch \`create-legacy-rule --tool=${name}\`.`)
+      .join(" ");
+    parts.push(`   Detected here, with no guide of their own: ${names}. Steps 1 and
    2 still apply to them. ${fetches}`);
   }
-  if (linters !== undefined) sections.push(unrecognized);
-  return sections.join("\n\n");
+  parts.push(`   \`detect\` recognizes a fixed list of tools, so this repository may run
+   others it does not know about.`);
+  if (described) {
+    parts.push(
+      "   The linters `detect` found here, and what step 1 always checks:"
+    );
+  }
+  return parts.join("\n\n");
 }
 
 /** The state a passage conditioned on one tool renders from. */
@@ -929,8 +683,7 @@ the repository and read it from there rather than into your context.
  * The review-comment entry in the onboard recipe's source list, as a whole
  * list item: pull requests through `gh`, or merge requests through `glab`.
  *
- * A WHOLE ITEM, connective included, for the reason written above
- * {@link runBlock}: the bullet's own marker and label are part of what changes
+ * A WHOLE ITEM, connective included: the bullet's own marker and label are part of what changes
  * between states, and a substitution that replaced only the sentence would
  * leave a bullet whose label contradicts its body. Every branch below is
  * valid markdown at the same nesting level.
@@ -1056,35 +809,15 @@ stays your judgement.`;
 }
 
 /**
- * The paragraph every recipe carries beneath its header, identical for every
- * topic except the invocation.
- *
- * The skill states this rule too, but an agent deep in a recipe copies the
- * recipe's own examples, and that is where chaining crept back in: zsh reads
- * an `echo ======` separator as equals expansion and drops the rest of the
- * line, and auto mode refuses a line that wraps the download-and-run command
- * in glue it cannot scope (taskless/cli#532). One template, so the wording
- * cannot drift between 27 files.
- *
- * With no invocation (`mechanics: false`) the rule still holds for whatever
- * runs the CLI, but names no command, for the reason `nameDestinationStep`
- * gives: a caller that asked for no invocations gets none.
+ * The end of the one-command-per-call rule (`shared/commandRule.md`) when the
+ * CLI runs through a project launcher. That is a path relative to the project
+ * root, so it only resolves from there, and the `cd` that would get there
+ * cannot share its line.
  */
-export function oneCommandPerCall(invocation?: string): string {
-  const start =
-    invocation === undefined ? "the Taskless invocation" : `\`${invocation}\``;
-  // A project launcher is a path relative to the project root, so it only
-  // resolves from there, and the `cd` that would get there cannot share its
-  // line.
-  const root =
-    invocation?.startsWith("./.taskless/bin/") === true
-      ? ` Run it from the directory that contains \`.taskless/\`; if your shell is elsewhere, \`cd\` there in a separate call first.`
-      : "";
-  return (
-    `Run each Taskless command as its own shell call. Start the line with ${start} ` +
-    `and chain nothing to it: no variable assignment, \`cd\`, \`mkdir\`, \`&&\`, \`;\`, pipe, redirect, or \`$(…)\`.${root} ` +
-    `Read its output from the call's result, and write any file this recipe asks for with your file tools.`
-  );
+function projectRootNote(invocation: string): string {
+  return invocation.startsWith("./.taskless/bin/")
+    ? ` Run it from the directory that contains \`.taskless/\`; if your shell is elsewhere, \`cd\` there in a separate call first.`
+    : "";
 }
 
 /**
@@ -1128,50 +861,14 @@ export function buildVariables(
     CUSTOM_RULE_THRESHOLD: String(CUSTOM_RULE_THRESHOLD),
     PACKAGE_MANAGER_DLX:
       options.packageManagerDlx ?? PACKAGE_MANAGER_DLX_MARKER,
-    // The two steps that gather evidence by running this CLI. Rendered as
-    // whole blocks rather than stripped afterwards, because the default must
-    // stay byte-identical to what `taskless agent route` has always printed
-    // and a post-strip cannot promise that.
-    DETECT_EVIDENCE:
-      options.mechanics === false
-        ? SUPPLIED_DETECT
-        : runBlock(resolveInvocation(options), "detect --json", "This returns"),
-    LOGIN_EVIDENCE:
-      options.mechanics === false
-        ? SUPPLIED_LOGIN
-        : runBlock(resolveInvocation(options), "info --json", "and note"),
-    // A recipe named as something to fetch. Written against the topic name in
-    // the source (`%(RECIPE_FETCH)screate-sg-rule`), so with mechanics off the
-    // citation reduces to the name itself rather than to a command whose
-    // binary the caller does not have.
-    RECIPE_FETCH:
-      options.mechanics === false ? "" : `${resolveInvocation(options)} agent `,
-    NAME_DESTINATION: indentBlock(
-      nameDestinationStep(
-        options.mechanics === false ? undefined : resolveInvocation(options)
-      ),
-      "   "
-    ),
-    // Substituted into a numbered fixture step, so indented to its body.
-    FIXTURE_LAYOUT: indentBlock(fixtureLayoutBlock(), "   "),
-    FIXTURE_SOURCES: indentBlock(FIXTURE_SOURCES, "   "),
-    FIXTURE_VARIATION: indentBlock(FIXTURE_VARIATION, "   "),
-    FIXTURE_LINTERS: indentBlock(
-      fixtureLintersBlock(
-        options.mechanics === false ? undefined : resolveInvocation(options)
-      ),
-      "   "
-    ),
     // Three steps, in descending order of how much the resolver actually
     // knows: the caller was told how the CLI was launched; the build is a
     // nightly/dev/self that knows what it is; nobody knows, so ask the agent.
     TASKLESS_CLI: resolveInvocation(options),
-    ONE_COMMAND_PER_CALL: oneCommandPerCall(
-      options.mechanics === false ? undefined : resolveInvocation(options)
-    ),
+    PROJECT_ROOT_NOTE: projectRootNote(resolveInvocation(options)),
     // Conditional blocks: one of a fixed set of whole passages, chosen by
     // state the CALLER measured. Substituted whole — bullet marker, step
-    // title, connective and all — for the reason `runBlock` documents above,
+    // title and all, so no fragment of it is left behind,
     // and never post-stripped, which could not promise the default rendering
     // is byte-for-byte the text a consumer with no host receives.
     SOURCE_PR_REVIEW: indentBlock(
@@ -1183,12 +880,7 @@ export function buildVariables(
       options.environment,
       resolveInvocation(options)
     ),
-    LEGACY_LINTERS: legacyLintersBlock(
-      options.linters,
-      options.mechanics === false
-        ? undefined
-        : `${resolveInvocation(options)} agent `
-    ),
+    LEGACY_LINTERS: legacyLintersBlock(options.linters),
   };
   if (content.includes("%(INPUT_SCHEMA)s")) {
     const schema = TOPIC_INPUT_SCHEMAS[topic];
@@ -1213,9 +905,8 @@ export function buildVariables(
  * library's grammar accepts that the pattern does not.
  *
  * THE RENDERED OUTPUT OF THIS PASS IS DISCARDED, and must be. sprintf collapses
- * an escaped `%%` to a literal `%` while parsing, irreversibly — text that has
- * been through it is no longer a valid template, so it can never be what
- * {@link getRawRecipe} hands back.
+ * an escaped `%%` to a literal `%` while parsing, irreversibly, so text that
+ * has been through it is no longer a valid template.
  */
 function collectVariables(template: string): string[] {
   const seen = new Set<string>();
@@ -1235,63 +926,25 @@ function collectVariables(template: string): string[] {
   return [...seen];
 }
 
-/** A recipe's text plus the sprintf variables its template contains. */
-export interface RecipeText {
-  text: string;
-  variables: string[];
-}
-
-/**
- * An unrendered recipe: {@link RecipeText} plus the package's own value for
- * every variable the template contains.
- */
-export interface RawRecipeText extends RecipeText {
-  /**
-   * What the package would substitute for each of `variables`, resolved from
-   * the same options. A host overrides only what it knows better:
-   * `sprintf(text, { ...defaults, ...hostValues })`. Rendering with these
-   * alone gives the text the rendered accessors return.
-   */
-  defaults: Record<string, string>;
-}
-
+/** A recipe template with its values in and its pieces in place. */
 function renderRecipe(
   content: string,
   topic: string,
   options: RecipeOptions = {}
 ): string {
-  return renderTemplate(applyCliInvocation(content), topic, options);
-}
-
-/**
- * Render an already-invocation-rewritten template. Split out from
- * {@link renderRecipe} so a caller that needs the rewritten template for
- * something else — {@link getRenderedRecipe}, which also reports the
- * template's variables — rewrites once and passes it in.
- */
-function renderTemplate(
-  template: string,
-  topic: string,
-  options: RecipeOptions = {}
-): string {
-  const rendered = applySlots(
-    sprintf(template, buildVariables(template, topic, options)),
-    options.slots,
-    topic
+  const template = applyCliInvocation(content);
+  const rendered = sprintf(template, buildVariables(template, topic, options));
+  const nodes = parsePieces(rendered, topic, sectionSlug);
+  const base = undetectedLinters(options.linters);
+  if (options.pieces === undefined) {
+    return applyPieces(rendered, nodes, {}, base);
+  }
+  checkPieces(options.pieces, nodes, topic);
+  return unlinkMissing(
+    applyPieces(rendered, nodes, options.pieces, base),
+    rendered
   );
-  const headed =
-    options.header === false
-      ? stripHeader(rendered)
-      : options.directive === true
-        ? addDirective(rendered, resolveInvocation(options))
-        : rendered;
-  return options.sections === undefined
-    ? headed
-    : selectSections(headed, options.sections, topic);
 }
-
-/** Every recipe opens with this marker on its first line. */
-const HEADER_PREFIX = "# Topic:";
 
 /**
  * The fetch-time directive, identical for every topic except the invocation.
@@ -1307,47 +960,22 @@ export function fetchTimeDirective(invocation: string): string {
 }
 
 /**
- * Insert the directive as line 2 of the header block. Anchored to the first
- * line like {@link stripHeader}, and a no-op on text that does not open with
- * the header, so a malformed recipe is served as-is rather than gaining a
- * directive above its first real line.
+ * The pieces of a recipe the CLI serves as a fetch: its header, with the
+ * fetch-time directive beneath. The prompts export does not add it, because a
+ * consumer embedding a recipe in its own prompt has no CLI to re-run.
  */
-function addDirective(content: string, invocation: string): string {
-  if (!content.startsWith(HEADER_PREFIX)) return content;
-  const firstBreak = content.indexOf("\n");
-  if (firstBreak === -1) return `${content}\n${fetchTimeDirective(invocation)}`;
-  return `${content.slice(0, firstBreak)}\n${fetchTimeDirective(invocation)}${content.slice(firstBreak)}`;
+export function fetchedPieces(
+  options: Pick<RecipeOptions, "invocation">
+): Pieces {
+  return {
+    header: (original) =>
+      `${original}\n${fetchTimeDirective(resolveInvocation(options))}`,
+  };
 }
 
 /**
- * Drop the leading header block from rendered recipe text: the `# Topic: …`
- * line, the fetch-time directive beneath it, and the single blank line that
- * separates the block from the body. Everything after that is returned
- * untouched, so the body of a header-less rendering is byte-identical to the
- * default rendering's body.
- *
- * The block is "everything up to the first blank line" rather than a fixed
- * line count, so the directive travels with the version line: a consumer
- * that suppresses the header wants a cache-stable prompt to embed in its own,
- * and an instruction to re-run a CLI is as wrong there as a version string.
- *
- * Deliberately anchored to the first line only. A `# Topic:` string later in
- * a recipe (inside a fenced example, say) is left alone, and a recipe that
- * somehow lacks the header is returned unchanged rather than losing its
- * first real line.
- */
-function stripHeader(content: string): string {
-  if (!content.startsWith(HEADER_PREFIX)) return content;
-  const blockEnd = content.indexOf("\n\n");
-  if (blockEnd === -1) return "";
-  return content.slice(blockEnd + 2);
-}
-
-/**
- * Look up an agent recipe topic from the embedded recipe map and return the rendered
- * text. Anonymous variants are preferred when `anonymous` is set and a
- * variant exists; otherwise the canonical recipe is returned. Returns
- * `undefined` when the topic is unknown.
+ * Look up an agent recipe topic from the embedded recipe map and return the
+ * rendered text, or `undefined` when the topic is unknown.
  */
 export function getRecipe(
   topic: string,
@@ -1358,7 +986,7 @@ export function getRecipe(
   return renderRecipe(source.content, topic, options);
 }
 
-/** The embedded source text for a topic, honoring the anonymous fallback. */
+/** The embedded source text for a topic, honoring the variant fallback. */
 function lookupRecipe(
   topic: string,
   options: RecipeOptions
@@ -1368,124 +996,89 @@ function lookupRecipe(
       ? undefined
       : toolMap.get(topic)?.get(options.tool);
   if (toolVariant !== undefined) return toolVariant;
-  return options.anonymous
+  return options.variant === "local"
     ? (anonymousMap.get(topic) ?? recipeMap.get(topic))
     : recipeMap.get(topic);
 }
 
 /**
- * The **unrendered** template for a topic, plus the variables it contains.
- *
- * `text` is the source recipe with the build-target invocation rewrite applied
- * and nothing else. The rewrite belongs here: it is build-target substitution
- * rather than templating, and omitting it would make the raw text render to
- * something the CLI never emits. Every `%(KEY)s` is left standing so a host
- * that knows a value this package cannot know — its own launcher, its own
- * package manager — can render the text itself.
- *
- * Returns `undefined` for an unknown topic, matching {@link getRecipe}. The
- * public accessors in `./index.ts` turn that into a throw.
+ * The template behind a topic or a shared file, with its markers still in it
+ * and the build-target invocation rewrite applied. `undefined` when there is
+ * neither by that name. A topic is kebab-case and a shared file camelCase.
  */
-export function getRawRecipe(
-  topic: string,
+function lookupTemplate(
+  file: string,
   options: RecipeOptions = {}
-): RawRecipeText | undefined {
-  const source = lookupRecipe(topic, options);
-  if (source === undefined) return undefined;
-  // Slot markers are removed and never filled here: a host's text would have
-  // to be escaped for sprintf, and the function form would receive template
-  // text rather than prose. The rendered accessors take `slots`.
-  const template = applySlots(
-    applyCliInvocation(source.content),
-    undefined,
-    topic
-  );
-  // `variables` describes the string we hand back, so it is collected from the
-  // post-strip text — not the full template. Every header line carries
-  // %(CLI_VERSION)s, so collecting before the strip would report a variable
-  // the returned `text` no longer contains.
-  const text = options.header === false ? stripHeader(template) : template;
-  const variables = collectVariables(text);
-  // Every variable has a package-side value, markers included: a marker is
-  // exactly what a host that supplies nothing would get from the rendered
-  // accessors, so leaving one out would only make the host re-derive it.
-  const resolved = buildVariables(text, topic, options);
-  const defaults: Record<string, string> = {};
-  for (const name of variables) {
-    const value = resolved[name];
-    if (value !== undefined) defaults[name] = value;
-  }
-  return { text, variables, defaults };
+): string | undefined {
+  const content = lookupRecipe(file, options)?.content ?? sharedMap.get(file);
+  return content === undefined ? undefined : applyCliInvocation(content);
 }
 
-/** A topic's rendered text plus the variables its template contains. */
-export function getRenderedRecipe(
-  topic: string,
-  options: RecipeOptions = {}
-): RecipeText | undefined {
-  const source = lookupRecipe(topic, options);
-  if (source === undefined) return undefined;
-  const template = applyCliInvocation(source.content);
-  // Variables come from the *template*, never from the rendered text — sprintf
-  // has already collapsed `%%` to a literal `%` there — but from the same slice
-  // of it that `text` reflects, so a header-less rendering does not report the
-  // header's %(CLI_VERSION)s.
-  const variableSource =
-    options.header === false ? stripHeader(template) : template;
-  return {
-    text: renderTemplate(template, topic, options),
-    variables: collectVariables(variableSource),
-  };
-}
-
-/** One slot a topic carries, and the text the function form receives. */
-export interface RecipeSlot {
-  name: string;
-  /** The recipe's own text for the slot, rendered with the same options. */
-  text: string;
+/** The shared files a recipe can include, each addressable by its name. */
+export function sharedFileNames(): string[] {
+  return [...sharedMap.keys()];
 }
 
 /**
- * The slots a topic carries, in order, with each one's own text rendered
- * from `options`. `undefined` for an unknown topic.
+ * The sprintf variables a topic's template contains, so a caller can tell
+ * which measurements its passages need. `undefined` for an unknown topic.
  */
-export function getRecipeSlots(
+export function recipeVariables(
   topic: string,
   options: RecipeOptions = {}
-): RecipeSlot[] | undefined {
-  const source = lookupRecipe(topic, options);
-  if (source === undefined) return undefined;
-  const template = applyCliInvocation(source.content);
-  return slotTexts(
-    sprintf(template, buildVariables(template, topic, options)),
-    topic
+): string[] | undefined {
+  const template = lookupTemplate(topic, options);
+  return template === undefined ? undefined : collectVariables(template);
+}
+
+/** The package's own value for every variable in some topics' templates. */
+export function packageValues(
+  topics: readonly string[],
+  options: RecipeOptions
+): Record<string, string> {
+  const names = new Set(
+    topics.flatMap((topic) => recipeVariables(topic) ?? [])
+  );
+  return Object.fromEntries(
+    Object.entries(buildVariables("", "", options)).filter(([name]) =>
+      names.has(name)
+    )
   );
 }
 
-/** One `## ` section of a topic. */
-export interface RecipeSectionInfo {
-  /** The name a section filter takes: the slug of its heading. */
-  name: string;
-  /** The heading's text. */
-  title: string;
-  /** Whether `taskless agent` serves it on request rather than by default. */
-  onDemand: boolean;
+/** The pieces of a topic or shared file, nested as it nests them. */
+export function getPieceMap(
+  file: string,
+  options: RecipeOptions = {}
+): PieceMap | undefined {
+  const template = lookupTemplate(file, options);
+  return template === undefined
+    ? undefined
+    : pieceMap(parsePieces(template, file, sectionSlug));
 }
 
-/** A topic's sections, in order. `undefined` for an unknown topic. */
-export function getRecipeSections(
-  topic: string,
+/**
+ * A topic, a shared file, or one piece of either, with no markers in it.
+ *
+ * `raw` is the source template: every `%(KEY)s` standing and every `%%`
+ * escape intact, so it renders with sprintf exactly once. Otherwise the
+ * values are in. A link to a section that is not in the text keeps its label.
+ */
+export function getPieceText(
+  file: string,
+  path: string | undefined,
+  raw: boolean,
   options: RecipeOptions = {}
-): RecipeSectionInfo[] | undefined {
-  const source = lookupRecipe(topic, options);
-  if (source === undefined) return undefined;
-  const { slots: _slots, sections: _sections, ...rest } = options;
-  const rendered = renderRecipe(source.content, topic, rest);
-  return splitSections(rendered).sections.map(({ name, title }) => ({
-    name,
-    title,
-    onDemand: source.onDemand.has(name),
-  }));
+): string | undefined {
+  const template = lookupTemplate(file, options);
+  if (template === undefined) return undefined;
+  const text = raw
+    ? template
+    : sprintf(template, buildVariables(template, file, options));
+  const nodes = parsePieces(text, file, sectionSlug);
+  return path === undefined
+    ? applyPieces(text, nodes)
+    : unlinkMissing(pieceText(text, nodes, path, file), text);
 }
 
 /**
@@ -1497,9 +1090,8 @@ export function getRecipeSections(
  * the file stays covered, which is only possible because a recipe is markdown.
  *
  * The directives are configuration, not content. Stripping happens HERE, where
- * the embedded files are read into the maps, rather than at any of the three
- * render entry points: one place to be correct, and `getRawRecipe` is covered
- * by the same stroke as the rendered paths.
+ * the embedded files are read into the maps, rather than at any of the render
+ * entry points: one place to be correct for rendered and raw text alike.
  *
  * The whole line goes, including its newline. Leaving a blank line behind
  * would change the markdown a reader sees, which would make the exclusion
@@ -1547,7 +1139,7 @@ export function getServedRecipe(
   const variant =
     options.tool !== undefined && toolMap.get(topic)?.has(options.tool) === true
       ? ` --tool=${options.tool}`
-      : options.anonymous === true && anonymousMap.has(topic)
+      : options.variant === "local" && anonymousMap.has(topic)
         ? " --local"
         : "";
   const topicFetch = `${resolveInvocation(options)} agent ${topic}${variant}`;

@@ -51,7 +51,7 @@ import {
 import { getCliVersion } from "../wizard/intro";
 
 import { getOnboardTrailer } from "./onboard";
-import { getServedRecipeText } from "../prompts/recipes";
+import { fetchedPieces, getServedRecipeText } from "../prompts/recipes";
 import {
   detectCliInvocation,
   getCliPrefix,
@@ -320,10 +320,11 @@ export const updateCommand = defineCommand({
       const telemetry = await getTelemetry(cwd);
       // The outline `agent update` serves, so the two spellings stay one
       // text: the walk, then the sections printed on request (taskless/cli#672).
+      const invocation = detectCliInvocation(processLauncherContext());
       const recipe = getServedRecipeText("update", {
-        anonymous: isLocalMode(args),
-        invocation: detectCliInvocation(processLauncherContext()),
-        directive: true,
+        variant: isLocalMode(args) ? "local" : undefined,
+        invocation,
+        pieces: fetchedPieces({ invocation }),
       });
       if (recipe === undefined) {
         console.error("No `update` recipe is bundled with this CLI.");

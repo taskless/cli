@@ -1,6 +1,6 @@
 # Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v14)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Check that a rule is well-formed (`validate`), then run its tests
@@ -97,9 +97,9 @@ Both commands answer in the same shape, one entry per rule:
   rule it names the silent traps the rule's shape matches, such as
   `$$$` beside a comma. Read it before `ok`, the same as `status`. The
   traps are described in
-  `%(RECIPE_FETCH)screate-sg-rule --section=quirks`,
-  `%(RECIPE_FETCH)screate-sg-rule --section=pattern-quirks` and
-  `%(RECIPE_FETCH)screate-sg-rule --section=relational-quirks`.
+  `%(TASKLESS_CLI)s agent create-sg-rule --section=quirks`,
+  `%(TASKLESS_CLI)s agent create-sg-rule --section=pattern-quirks` and
+  `%(TASKLESS_CLI)s agent create-sg-rule --section=relational-quirks`.
 - A trap notice repeats on every run until the rule changes. If you
   have checked that a trap cannot bite the rule, list its id under
   `metadata.taskless.acknowledge` in the rule file and it stops; the
@@ -147,7 +147,7 @@ What each engine is checked for:
 | `vale`    | style parses, `extends` and `message` present, `level` in vocabulary, and the rule's `.vale.ini` enables `<id>.<id>` under a matcher | each case under `tests/pass/` and `tests/fail/`, linted as its own root under the rule's matchers |
 | `runtime` | `check.ts` present, at least one capture rule in `captures/`                                                                         | each case under `tests/pass/` and `tests/fail/`, as the check's `root` |
 
-   %(FIXTURE_LAYOUT)s
+   <!-- include: fixtureLayout -->
 
 <!-- on-demand -->
 ## What a path means

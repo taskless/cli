@@ -1,6 +1,6 @@
 # Topic: improve-rule (local mode)     (CLI v%(CLI_VERSION)s / topic v8)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Iterate on an existing ast-grep rule **locally** without contacting
@@ -72,11 +72,9 @@ check it with `validate` and `verify` in a feedback loop.
 How step 5's cases are laid out and judged, then where to take them
 from.
 
-   %(FIXTURE_LAYOUT)s
+   <!-- include: fixtureLayout -->
 
-   %(FIXTURE_SOURCES)s
-   %(FIXTURE_LINTERS)s
-   %(FIXTURE_VARIATION)s
+   <!-- include: caseSources -->
 
 ## Important Notes
 

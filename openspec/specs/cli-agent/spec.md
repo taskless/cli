@@ -352,7 +352,7 @@ An automated check SHALL fail when a bare `` `taskless <subcommand>` `` invocati
 
 When `taskless agent <topic>` serves a recipe, the rendered text SHALL carry a fetch-time directive as the second line of its header block, directly beneath the `# Topic:` line and before the blank line that closes the block. The directive SHALL state that the CLI resolved the text at the moment it was fetched, that the next Taskless task fetches it again with `<invocation> agent <topic>` rather than reusing this copy, and that a session in which Taskless was installed or upgraded holds a stale skill until it is reloaded. It SHALL be identical for every topic except for the rendered invocation.
 
-The directive is added by the renderer on the `agent` command's request, not written into the recipe files. A recipe file SHALL keep its single-line `# Topic:` header, and a prompt rendered through `@taskless/cli/prompts` SHALL NOT carry the directive: that export exists for a consumer embedding the text in its own prompt, where an instruction to re-run a CLI may be false. `PromptOptions.header: false` SHALL strip the whole header block, directive included, whenever one is present.
+The `agent` command adds the directive to the recipe's `header` piece; it is not written into the recipe files. A recipe file SHALL keep its single-line `# Topic:` header, and a prompt rendered through `@taskless/cli/prompts` SHALL NOT carry the directive: that export exists for a consumer embedding the text in its own prompt, where an instruction to re-run a CLI may be false. Removing the `header` piece SHALL remove the whole header block, so a rendering without it carries neither the version nor the directive.
 
 #### Scenario: A served recipe opens with the directive
 
@@ -369,7 +369,7 @@ The directive is added by the renderer on the `agent` command's request, not wri
 
 #### Scenario: Header suppression removes the directive with the version
 
-- **WHEN** a recipe is rendered with the directive and `header: false`
+- **WHEN** a recipe is rendered with its `header` piece removed
 - **THEN** the result SHALL contain neither the `# Topic:` line, the CLI version, nor the directive
 - **AND** its body SHALL be byte-identical to the body of the default rendering
 
@@ -587,9 +587,9 @@ It SHALL emit the command's `cli_agent` intent event with `topic: "ok"`. The top
 
 ### Requirement: Every recipe states the one-command-per-call rule
 
-Every recipe file at `packages/cli/src/agent/<topic>.md`, except `feedback-invite.md`, SHALL carry the `%(ONE_COMMAND_PER_CALL)s` placeholder as its own paragraph directly beneath the `# Topic:` header line and its closing blank line, before `## Goal`. The renderer SHALL substitute one shared paragraph, identical for every topic except for the rendered invocation, which SHALL be the same value `%(TASKLESS_CLI)s` resolves to. The paragraph SHALL tell the agent to run each Taskless command as its own shell call, starting the line with the invocation and chaining nothing to it (no variable assignment, `cd`, `mkdir`, `&&`, `;`, pipe, redirect, or command substitution), to read output from the call's result, and to write any file a recipe asks for with its file tools.
+Every recipe file at `packages/cli/src/agent/<topic>.md`, except `feedback-invite.md`, SHALL include the shared passage `commandRule` (`<!-- include: commandRule -->`) as its own paragraph directly beneath the `# Topic:` header line and its closing blank line, before `## Goal`. The passage SHALL be one paragraph, identical for every topic except for the rendered invocation, which SHALL be the same value `%(TASKLESS_CLI)s` resolves to. The paragraph SHALL tell the agent to run each Taskless command as its own shell call, starting the line with the invocation and chaining nothing to it (no variable assignment, `cd`, `mkdir`, `&&`, `;`, pipe, redirect, or command substitution), to read output from the call's result, and to write any file a recipe asks for with its file tools.
 
-When rendered with `mechanics: false`, the paragraph SHALL name no invocation and SHALL say "the Taskless invocation" in its place, because a caller with no CLI receives no invocations. The paragraph SHALL sit outside the header block, so `header: false` SHALL NOT remove it. `feedback-invite.md` is exempt because it is never served alone: the survey gate appends it, without its header, beneath a recipe that already carries the paragraph. A recipe's own command examples SHALL follow the rule: no example the agent is told to run SHALL chain anything to a Taskless command. Text the agent writes into a file, such as a CI job or a git hook, is not a command the agent runs and is exempt.
+The paragraph is a piece, so a host with no CLI SHALL be able to remove or replace it. It SHALL sit outside the header block, so removing the `header` piece SHALL NOT remove it. `feedback-invite.md` is exempt because it is never served alone: the survey gate appends it, without its header, beneath a recipe that already carries the paragraph. A recipe's own command examples SHALL follow the rule: no example the agent is told to run SHALL chain anything to a Taskless command. Text the agent writes into a file, such as a CI job or a git hook, is not a command the agent runs and is exempt.
 
 #### Scenario: Every topic renders the paragraph
 
@@ -598,13 +598,14 @@ When rendered with `mechanics: false`, the paragraph SHALL name no invocation an
 
 #### Scenario: The paragraph survives header suppression
 
-- **WHEN** a recipe is rendered with `header: false`
+- **WHEN** a recipe is rendered with its `header` piece removed
 - **THEN** the text SHALL still contain the one-command-per-call paragraph
 
 #### Scenario: A caller with no CLI gets the rule without an invocation
 
-- **WHEN** a recipe is rendered with `mechanics: false`
-- **THEN** the paragraph SHALL say "the Taskless invocation" and SHALL NOT contain an invocation or the `<taskless-cli>` marker
+- **WHEN** a host with no CLI renders a recipe with its own text for the `commandRule` piece
+- **THEN** that text SHALL be printed in the paragraph's place, naming no invocation the host did not write
+- **AND** empty text SHALL remove the paragraph
 
 #### Scenario: A diff-scoped check is not a command substitution
 

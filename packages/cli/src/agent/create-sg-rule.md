@@ -1,32 +1,24 @@
 # Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v20)
 
-<!-- slot: command-rule -->
-%(ONE_COMMAND_PER_CALL)s
-<!-- /slot -->
+<!-- include: commandRule -->
 
 ## You are here
-<!-- slot: you-are-here -->
 This is `create-sg-rule`. It helps you write an ast-grep rule: a check
 over the structure of a single source file, authored on this machine.
-If that is not the kind of check you need, re-run `%(RECIPE_FETCH)sroute`
+If that is not the kind of check you need, re-run `%(TASKLESS_CLI)s agent route`
 and follow its decision rather than adapting this recipe.
-<!-- /slot -->
 
 ## Goal
-<!-- slot: goal -->
 Produce a verified ast-grep rule and its test cases, locally, without
 contacting the Taskless service. You derive the rule yourself, write it
 in the canonical on-disk shape, and check it with `validate` and
 `verify` in a feedback loop. The files match what the service writes,
 so every command treats them the same.
-<!-- /slot -->
 
 ## Preconditions
-<!-- slot: preconditions -->
 - `.taskless/` directory exists.
 - The agent can read/write files and run shell commands.
 - No auth required.
-<!-- /slot -->
 
 <!-- on-demand -->
 ## One rule, one directory
@@ -49,28 +41,28 @@ whole rule.
 
 ## Steps
 
-<!-- slot: learn-format -->
+<!-- slot: learnFormat -->
 1. **Learn the ast-grep rule format** from the upstream reference,
    https://ast-grep.github.io/guide/rule-config.html: fields, operators
    (`pattern`, `kind`, `regex`, `any`/`all`/`has`/`inside`/`not`) and
    meta-variables. Do not write a rule from memory.
 <!-- /slot -->
 
-<!-- slot: gather-cases -->
+<!-- slot: gatherCases -->
 2. **Gather and confirm the pattern**: code that should pass, code that
    should be flagged, the target language, and any exceptions. Search the
    codebase for real instances and confirm exclusions with the user.
 <!-- /slot -->
 
-<!-- slot: existing-rules -->
+<!-- slot: existingRules -->
 3. **Check for an existing rule that already covers this.** Scan
    `.taskless/rules/sg/` and read each rule's `message`, `note`, and
    `rule` fields. If one overlaps, show the user and ask whether they
-   would rather improve it, `%(RECIPE_FETCH)simprove-rule --local`
+   would rather improve it, `%(TASKLESS_CLI)s agent improve-rule --local`
    iterates a rule locally.
 <!-- /slot -->
 
-<!-- slot: write-rule -->
+<!-- slot: writeRule -->
 4. **Author the rule in the canonical shape.** Write the rule to
    `.taskless/rules/sg/<id>/<id>.yml`, where `<id>` is kebab-case and
    names both the directory and the file
@@ -97,7 +89,7 @@ whole rule.
    writing any tests. Most get past `validate` and then fail the whole
    scan or match less than they should.
 
-<!-- slot: write-tests -->
+<!-- slot: writeTests -->
 6. **Write the tests.** Write at least two cases in each bucket under
    `.taskless/rules/sg/<id>/tests/`. These paths are the same ones the
    service writes; do not invent a different layout. Read
@@ -109,7 +101,7 @@ whole rule.
    the rule can fire.
 <!-- /slot -->
 
-<!-- slot: run-checks -->
+<!-- slot: runChecks -->
 7. **Run the feedback loop.** Both commands take the rule's
    directory as their argument:
    ```
@@ -127,7 +119,7 @@ whole rule.
 <!-- slot: report -->
 8. **On success, report.** Show the rule directory and what is in it,
    plus a one-line summary of what the rule detects. Suggest
-   `%(RECIPE_FETCH)scheck` to validate against the broader codebase.
+   `%(TASKLESS_CLI)s agent check` to validate against the broader codebase.
 <!-- /slot -->
 
 <!-- slot: escalate -->
@@ -139,7 +131,7 @@ whole rule.
      generating via the Taskless service uses a generation and requires
      login.
    - Only after the user confirms, fetch
-     `%(RECIPE_FETCH)screate-remote-rule` and follow it. Do not call the
+     `%(TASKLESS_CLI)s agent create-remote-rule` and follow it. Do not call the
      service silently.
 <!-- /slot -->
 
@@ -149,15 +141,9 @@ whole rule.
 How step 6's cases are laid out and judged, then where to take them
 from, then what is particular to ast-grep's.
 
-   %(FIXTURE_LAYOUT)s
+   <!-- include: fixtureLayout -->
 
-   <!-- slot: case-sources -->
-   %(FIXTURE_SOURCES)s
-   <!-- slot: case-linters -->
-   %(FIXTURE_LINTERS)s
-   <!-- /slot -->
-   %(FIXTURE_VARIATION)s
-   <!-- /slot -->
+   <!-- include: caseSources -->
 
 Each case file takes the extension ast-grep parses as the rule's
 `language:` (`.ts` for `TypeScript`, `.tsx` for `Tsx`, `.yml` for
@@ -205,7 +191,7 @@ Every `regex`, at any depth, needs a `kind` beside it, or validation
 fails. That includes `constraints`, `utils`, and every `not`, `has`,
 `inside`, `any` and `all` sub-rule; see [Quirks](#quirks).
 
-<!-- slot: check-many-rules -->
+<!-- slot: checkManyRules -->
 Pass a directory above a rule and every rule beneath it is checked,
 one entry per rule in the report. `.taskless/rules/sg` covers every
 ast-grep rule; no argument at all covers the project.
@@ -254,7 +240,7 @@ SgLang`, so every other rule goes unreported too), and one it
 recognizes but that names the wrong parser reports nothing and looks
 like a clean codebase.
 
-<!-- slot: language-mistakes -->
+<!-- slot: languageMistakes -->
 Three more `language:` mistakes have their own entries under
 [Quirks](#quirks): copying a spelling from `detect --json`, treating
 `Tsx` as an alias of `TypeScript`, and expecting `Markdown` to see
@@ -285,7 +271,7 @@ sometimes what the author meant. Read it and decide.
 | quirk                                          | symptom                 | `validate` reports it       |
 |------------------------------------------------|-------------------------|-----------------------------|
 | a `regex` without a `kind`, at any depth       | refused by `validate`   | yes                         |
-<!-- slot: detect-language-row -->
+<!-- slot: detectLanguageRow -->
 | `language:` copied from `detect --json`        | config error, or notice | yes                         |
 <!-- /slot -->
 | `TypeScript` declared over `.tsx` files        | silent                  | only if `files:` names .tsx |
@@ -297,6 +283,7 @@ sometimes what the author meant. Read it and decide.
 | `has` or `inside` without `stopBy`             | silent                  | as a notice                 |
 | a `not` containing a bare metavariable         | silent                  | no                          |
 
+<!-- slot: acknowledgedNotices -->
 ### Acknowledging a notice
 
 A notice repeats on every `validate` run until the rule changes. Once
@@ -329,7 +316,9 @@ nothing else, so a second trap on the same rule still reports. An id
 that is not in the table draws a notice of its own. `validate --json`
 lists what was silenced under each rule's `acknowledged`, so a quiet
 rule can be told from one that never drew the notice.
+<!-- /slot -->
 
+<!-- slot: regexNeedsKind -->
 ### Every `regex`, at any depth, needs a `kind`
 
 This one is a Taskless rule, wider than ast-grep's own check. ast-grep
@@ -359,8 +348,9 @@ constraints:
 An `all:` with one branch that sets a `kind` counts too. A `kind`
 inside `not`, `has` or another relation does not, because it describes
 a different node.
+<!-- /slot -->
 
-<!-- slot: find-kind -->
+<!-- slot: findKind -->
 To find the kind, run `%(TASKLESS_CLI)s ast <file>` on a sample of
 the code and take the named node the regex should match. Under
 `constraints`, that is the node the metavariable captures, which is
@@ -370,7 +360,7 @@ the dump rather than guessing, and if the metavariable can capture
 several kinds, list them in a sibling `any:` as above.
 <!-- /slot -->
 
-<!-- slot: detect-language-quirk -->
+<!-- slot: detectLanguageQuirk -->
 ### `language:` copied from `detect --json`
 
 `detect --json` reports the *repository's* languages, in a different
@@ -380,6 +370,7 @@ spelling ast-grep does not recognize at all is a config error.
 Workaround: copy the spelling from the list in [Languages](#languages).
 <!-- /slot -->
 
+<!-- slot: tsxParser -->
 ### `Tsx` and `TypeScript` are two parsers, not aliases
 
 A rule that declares `TypeScript` does not read `.tsx` files at all,
@@ -388,7 +379,9 @@ it only when the rule's `files:` globs name `.tsx`; with no `files:`
 it cannot tell. Workaround:
 declare `Tsx` for `.tsx` files. A check that must cover both
 extensions is two rules, one per parser.
+<!-- /slot -->
 
+<!-- slot: markdownBlocks -->
 ### `Markdown` sees blocks only
 
 tree-sitter-markdown splits block and inline grammars and ast-grep
@@ -401,6 +394,7 @@ kind; naming one is a config error, and writing it as a pattern
 Workaround: a rule about the words inside a line belongs to Vale, not
 here. ast-grep also has no count and no absence assertion, so "every
 doc has an h1" is not expressible as an `sg` rule at any severity.
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Pattern quirks
@@ -409,6 +403,7 @@ The rest of the [Quirks](#quirks) table: the ones that come from how a
 pattern or a relational rule is written rather than from the language.
 The relational ones are under [Relational quirks](#relational-quirks).
 
+<!-- slot: separatorTrap -->
 ### `$$$` next to a comma (the separator trap)
 
 A `$$$` next to a comma does not mean "zero or more". The `,` in the
@@ -447,7 +442,9 @@ narrows the pattern. The two workarounds are not the same:
 This is upstream's intended behaviour (ast-grep/ast-grep#1365, closed
 as working-as-intended), not a bug waiting on a release: 0.45.2
 behaves identically, so there is no version to wait for.
+<!-- /slot -->
 
+<!-- slot: keywordKind -->
 ### A keyword is not a valid `kind`
 
 A concrete syntax tree prints keywords as nodes. For a constructor
@@ -466,7 +463,7 @@ named nodes. A CST printout shows both the same way, so reading one
 cannot tell you which names are valid kinds. This holds for every
 keyword, not only `readonly`.
 
-<!-- slot: keyword-kind-workaround -->
+<!-- slot: keywordKindWorkaround -->
 Workaround: read kinds off `%(TASKLESS_CLI)s ast <file>` instead, which
 prints named nodes only. A name that appears there is a usable kind, and
 a keyword never does.
@@ -490,7 +487,9 @@ Anchoring at the start keeps a `readonly` type (`x: readonly string[]`)
 and a parameter named `readonly` out. A decorator whose arguments
 contain whitespace (`@Inject(A, B)`) defeats the `\S+`; add a fixture
 for it if your codebase has one.
+<!-- /slot -->
 
+<!-- slot: awaitedGeneric -->
 ### An awaited generic call hides its callee
 
 ```ts
@@ -559,6 +558,7 @@ on this rule rewrites it along with the call.
 the callee with type arguments. If it never does (a Prisma
 `updateMany`, a logger), acknowledge `awaited-generic-callee`; see
 "Acknowledging a notice" under [Quirks](#quirks).
+<!-- /slot -->
 
 <!-- on-demand -->
 ## Relational quirks
@@ -567,6 +567,7 @@ The [Pattern quirks](#pattern-quirks) that come from a relational rule
 rather than a pattern: a relation that looks less far than it seems,
 and a `not` that excludes more than it seems.
 
+<!-- slot: siblingStopBy -->
 ### `follows` and `precedes` need `stopBy: end` to cross punctuation
 
 A sibling relation walks the immediate siblings, and in most grammars
@@ -583,7 +584,9 @@ rule:
 matches nothing, and the same rule with `stopBy: end` inside `follows`
 matches. If a sibling relation reports zero on input you believe should
 match, add `stopBy: end` before doubting the rest of the rule.
+<!-- /slot -->
 
+<!-- slot: descentStopBy -->
 ### `has` and `inside` look one level unless given `stopBy`
 
 Both default to `stopBy: neighbor`: `has` checks only the node's
@@ -608,7 +611,9 @@ the call does not find it.
 A relation that names a `field` is left alone, since a field already
 picks one direct child. If the direct child or parent is what you
 mean, say so with `stopBy: neighbor` and the notice goes away.
+<!-- /slot -->
 
+<!-- slot: bareMetavariableNot -->
 ### A `not` containing a bare metavariable excludes everything
 
 Writing "the name is not used in the initializer" as
@@ -635,22 +640,21 @@ this case the value:
 
 The general shape: when a `not` searches the same subtree that bound the
 metavariable, it always finds it.
+<!-- /slot -->
 
 ## Important Notes
 
-<!-- slot: local-notes -->
 - Do NOT make any HTTP requests to taskless.io on this path.
 - Do NOT write to `.taskless/rule-metadata/`. The CLI never writes it,
   and a local rule iterates by editing its files.
 - The feedback loop is the quality gate. A clean failure is a legitimate
   reason to escalate, but only with the user's confirmation (step 9).
-<!-- /slot -->
 
 <!-- on-demand -->
 ## See Also
 
-- `%(RECIPE_FETCH)sroute`: re-decide the destination
-- `%(RECIPE_FETCH)svalidate-rule`: the `validate` and `verify` commands step 7 calls
-- `%(RECIPE_FETCH)simprove-rule`: iterate on a rule that already exists
-- `%(RECIPE_FETCH)screate-remote-rule`: generate via the service (login)
-- `%(RECIPE_FETCH)scheck`: validate the new rule against the codebase
+- `%(TASKLESS_CLI)s agent route`: re-decide the destination
+- `%(TASKLESS_CLI)s agent validate-rule`: the `validate` and `verify` commands step 7 calls
+- `%(TASKLESS_CLI)s agent improve-rule`: iterate on a rule that already exists
+- `%(TASKLESS_CLI)s agent create-remote-rule`: generate via the service (login)
+- `%(TASKLESS_CLI)s agent check`: validate the new rule against the codebase

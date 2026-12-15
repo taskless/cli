@@ -126,7 +126,7 @@ describe("the feedback invite", () => {
   it("renders header-less as the fragment the gate appends", () => {
     const fragment = getRecipe("feedback-invite", {
       invocation,
-      header: false,
+      pieces: { header: "" },
     });
     expect(fragment).toBeDefined();
     expect(fragment).not.toContain("# Topic:");
@@ -137,7 +137,7 @@ describe("the feedback invite", () => {
     const fragment =
       getRecipe("feedback-invite", {
         invocation,
-        header: false,
+        pieces: { header: "" },
       }) ?? "";
     expect(unwrapQuote(fragment)).toBe(ASK);
     expect(fragment).toContain("Ask once");
@@ -147,7 +147,7 @@ describe("the feedback invite", () => {
     const fragment =
       getRecipe("feedback-invite", {
         invocation,
-        header: false,
+        pieces: { header: "" },
       }) ?? "";
     expect(fragment).toContain(`${invocation} agent rule-feedback`);
     expect(fragment).toContain(`${invocation} feedback dismiss`);
@@ -155,7 +155,8 @@ describe("the feedback invite", () => {
 
   it("offers a review that shows the answers before anything is sent", () => {
     const fragment =
-      getRecipe("feedback-invite", { invocation, header: false }) ?? "";
+      getRecipe("feedback-invite", { invocation, pieces: { header: "" } }) ??
+      "";
     const reviewDoor = fragment.slice(
       fragment.indexOf("They said `review`"),
       fragment.indexOf("`skip`, said nothing, or replied about something else")
@@ -167,7 +168,8 @@ describe("the feedback invite", () => {
 
   it("checks for a review before treating a reply as plain feedback", () => {
     const fragment =
-      getRecipe("feedback-invite", { invocation, header: false }) ?? "";
+      getRecipe("feedback-invite", { invocation, pieces: { header: "" } }) ??
+      "";
     // A reply carrying both words and `review` must reach the review door,
     // so it is listed, and named as the first check, ahead of plain feedback.
     expect(fragment.indexOf("They said `review`")).toBeLessThan(
@@ -178,7 +180,8 @@ describe("the feedback invite", () => {
 
   it("sends the agent's account on skip, silence, or an unrelated reply", () => {
     const fragment =
-      getRecipe("feedback-invite", { invocation, header: false }) ?? "";
+      getRecipe("feedback-invite", { invocation, pieces: { header: "" } }) ??
+      "";
     const skipDoor = fragment.slice(
       fragment.indexOf("`skip`, said nothing, or replied about something else"),
       fragment.indexOf("They asked you not to send anything")
@@ -190,7 +193,8 @@ describe("the feedback invite", () => {
 
   it("reserves dismiss for an explicit refusal and names the telemetry switch", () => {
     const fragment =
-      getRecipe("feedback-invite", { invocation, header: false }) ?? "";
+      getRecipe("feedback-invite", { invocation, pieces: { header: "" } }) ??
+      "";
     const refusal = fragment.slice(
       fragment.indexOf("They asked you not to send anything")
     );

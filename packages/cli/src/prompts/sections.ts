@@ -18,7 +18,7 @@
  * filesystem, the environment or `process`.
  */
 
-import { findSlots } from "./slots";
+import { parsePieces } from "./pieces";
 
 /**
  * The line an author writes directly above a `## ` heading to serve that
@@ -86,10 +86,10 @@ export function parseRecipeSource(source: string, file: string): RecipeSource {
     onDemand.add(sectionSlug(next.slice(SECTION_HEADING.length)));
   }
   const content = kept.join("\n");
-  // Slot markers stay in the source until rendering (see `./slots.ts`), but a
+  // Slot markers stay in the source until rendering (see `./pieces.ts`), but a
   // malformed one fails here, when the recipe is loaded, not when a host
-  // first asks for that slot.
-  findSlots(content, file);
+  // first asks for that piece.
+  parsePieces(content, file, sectionSlug);
   return { content, onDemand };
 }
 
@@ -231,49 +231,28 @@ export function renderSection(
   return `${body}\n\nThis is one section of a longer recipe. Its steps are printed by \`${topicFetch}\`, and another section by \`${fetch("<name>")}\`.\n`;
 }
 
-/** Which `## ` sections a host asks for. Names are section slugs. */
-export interface SectionFilter {
-  /** Print only these sections, in the recipe's order. */
-  include?: readonly string[];
-  /** Print every section but these. */
-  exclude?: readonly string[];
+/** The names of the `## ` sections a text has. A repeated one is listed once. */
+function sectionNames(text: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  let inFence = false;
+  for (const line of text.split("\n")) {
+    if (FENCE.test(line)) inFence = !inFence;
+    if (!inFence && line.startsWith(SECTION_HEADING)) {
+      names.add(sectionSlug(line.slice(SECTION_HEADING.length)));
+    }
+  }
+  return names;
 }
 
 /**
- * A rendered recipe with only the sections a host selected, for
- * `@taskless/cli/prompts`. The preamble before the first `## ` stays; a link
- * to a section left out keeps its label and loses the anchor, since the host
- * has no command to print it with. With no names given the text is returned
- * unchanged.
- *
- * A name the recipe does not have throws, with the names it does, so a host
- * that asks for a section a recipe has renamed hears about it.
+ * `text` with each link to a section that `whole` has and `text` does not
+ * reduced to its label, for `@taskless/cli/prompts`: a host that left a
+ * section out has no command to print it with.
  */
-export function selectSections(
-  text: string,
-  filter: SectionFilter,
-  topic: string
-): string {
-  const split = splitSections(text);
-  const names = new Set(split.sections.map(({ name }) => name));
-  for (const name of [...(filter.include ?? []), ...(filter.exclude ?? [])]) {
-    if (!names.has(name)) {
-      throw new Error(
-        `${topic} has no section "${name}". Its sections: ${[...names].join(", ")}.`
-      );
-    }
-  }
-  const include =
-    filter.include === undefined ? undefined : new Set(filter.include);
-  const exclude = new Set(filter.exclude);
-  const shown = split.sections.filter(
-    ({ name }) =>
-      (include === undefined || include.has(name)) && !exclude.has(name)
-  );
-  if (shown.length === split.sections.length) return text;
-  const printed = new Set(shown.map(({ name }) => name));
-  const body = [split.preamble, ...shown.map(({ text }) => text)].join("\n");
-  return body.replaceAll(SECTION_LINK, (link, label: string, name: string) =>
-    printed.has(name) ? link : label
+export function unlinkMissing(text: string, whole: string): string {
+  const printed = sectionNames(text);
+  const known = sectionNames(whole);
+  return text.replaceAll(SECTION_LINK, (link, label: string, name: string) =>
+    known.has(name) && !printed.has(name) ? label : link
   );
 }

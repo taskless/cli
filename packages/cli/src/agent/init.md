@@ -1,6 +1,6 @@
 # Topic: init     (CLI v%(CLI_VERSION)s / topic v16)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Install or update the Taskless skill in this project, and migrate the

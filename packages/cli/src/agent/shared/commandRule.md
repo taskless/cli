@@ -1,0 +1,1 @@
+Run each Taskless command as its own shell call. Start the line with `%(TASKLESS_CLI)s` and chain nothing to it: no variable assignment, `cd`, `mkdir`, `&&`, `;`, pipe, redirect, or `$(…)`.%(PROJECT_ROOT_NOTE)s Read its output from the call's result, and write any file this recipe asks for with your file tools.

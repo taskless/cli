@@ -1,11 +1,8 @@
-# Topic: route     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: route     (CLI v%(CLI_VERSION)s / topic v14)
 
-<!-- slot: command-rule -->
-%(ONE_COMMAND_PER_CALL)s
-<!-- /slot -->
+<!-- include: commandRule -->
 
 ## Goal
-<!-- slot: goal -->
 Turn "write me a rule that…" into one command to run. This is the front
 door for every rule-authoring request, and it makes one decision (which
 of five recipes authors this rule) from one reading of the evidence.
@@ -14,29 +11,34 @@ That single decision covers both halves that used to be asked
 separately: whether the rule can be built here, and which engine can
 express it. They are answered from the same signals, so they are
 answered together.
-<!-- /slot -->
 
 ## Preconditions
-<!-- slot: preconditions -->
 - A working repository the agent can read.
 - No auth required to route. Login state is an *input* to the decision,
   not a requirement of making it.
 - **Sent here by another recipe?** Its limits on asking win; see
   [Limits on asking](#limits-on-asking).
-<!-- /slot -->
 
 ## Steps
 
-<!-- slot: read-repository -->
-1. **Read the repository.** %(DETECT_EVIDENCE)s the configured linters, languages, and the repo's own
+<!-- slot: readRepository -->
+1. **Read the repository.** Run:
+   ```
+   %(TASKLESS_CLI)s detect --json
+   ```
+   This returns the configured linters, languages, and the repo's own
    rule styles. It is deterministic and offline. Use it as ground truth
    instead of guessing the repo's tooling. The scan is monorepo-aware, so
    evidence may carry a sub-package path. [Detect output](#detect-output)
    shows the output shape.
 <!-- /slot -->
 
-<!-- slot: read-login -->
-2. **Read the login state and the repository context.** %(LOGIN_EVIDENCE)s `loggedIn` and `ghOwner`. Do this now, not later: they change
+<!-- slot: readLogin -->
+2. **Read the login state and the repository context.** Run:
+   ```
+   %(TASKLESS_CLI)s info --json
+   ```
+   and note `loggedIn` and `ghOwner`. Do this now, not later: they change
    which destinations exist, so classifying first means classifying
    against a set that may be wrong.
 
@@ -53,7 +55,7 @@ answered together.
    whether local authoring can express the rule.
 <!-- /slot -->
 
-<!-- slot: state-evidence -->
+<!-- slot: stateEvidence -->
 3. **State the evidence before you name a destination.** Write one
    sentence: *"to decide this, you must look at ___."* Then a short
    rationale covering what `detect` showed, whether a linter the repo
@@ -70,14 +72,14 @@ answered together.
    and only here. The destination recipes describe their own scope and
    deliberately do not restate this table.
 
-   <!-- slot: engine-reach -->
+   <!-- slot: engineReach -->
    **Print what each engine can read before you decide.** It decides the
    destination, so do not route from memory of what an engine parses.
    Fetch [ast-grep reach](#ast-grep-reach), [Vale reach](#vale-reach),
    and, when `detect` reports a linter, [Legacy linters](#legacy-linters).
    <!-- /slot -->
 
-   <!-- slot: legacy-ladder -->
+   <!-- slot: legacyLadder -->
    **The legacy ladder comes first when `detect` reports a linter.** Stop
    at the first rung that solves the request:
 
@@ -93,7 +95,7 @@ answered together.
    [Legacy linters](#legacy-linters).
    <!-- /slot -->
 
-<!-- slot: destination-table -->
+<!-- slot: destinationTable -->
 | The rule is decided by… | Destination | Login |
 |---|---|---|
 | a rule a linter the repo already runs ships, or a new one there (the legacy ladder above) | `create-legacy-rule` | no |
@@ -108,14 +110,14 @@ answered together.
    common requests. When two destinations fit, read
    [When two destinations both fit](#when-two-destinations-both-fit).
 
-   <!-- slot: legacy-fallback -->
+   <!-- slot: legacyFallback -->
    **A language on neither list does not route to runtime by default.**
    Check `create-legacy-rule` first: the repo may already run a linter
    that ships a rule for it, which is a local destination with no login.
    Escalate only once nothing local can see the evidence.
    <!-- /slot -->
 
-<!-- slot: split-runtime -->
+<!-- slot: splitRuntime -->
 5. **Split the runtime row on login state.** Runtime rules execute code,
    so they run only against a server-verified signature:
    - **logged in** → `create-remote-rule`. Go there directly; no recipe
@@ -126,7 +128,7 @@ answered together.
    at all: see step 6.
 <!-- /slot -->
 
-<!-- slot: unknown-owner -->
+<!-- slot: unknownOwner -->
 6. **Drop remote generation when `ghOwner` is `[unknown]`.** Generation
    runs against a verifiable org, which comes from a GitHub `origin`.
    Without one the tier cannot complete, so it is not a destination and
@@ -145,7 +147,7 @@ answered together.
    `check` need no remote of any kind.
 <!-- /slot -->
 
-<!-- slot: offer-service -->
+<!-- slot: offerService -->
 7. **Offer the service only where it is a genuine choice.** When the
    rule is expressible locally, the user is logged in, **and** `ghOwner`
    is not `[unknown]`, present both and let them pick: a local rule you
@@ -159,8 +161,14 @@ answered together.
    [failure fallback](#failure-fallback-try-verify-escalate).
 <!-- /slot -->
 
-<!-- slot: name-destination -->
-8. %(NAME_DESTINATION)s
+<!-- slot: nameDestination -->
+8. **Name the command.** Finish by telling the user, or running, the
+   exact fetch for the destination you chose:
+   ```
+   %(TASKLESS_CLI)s agent create-vale-rule
+   ```
+   A destination that is not a runnable command is a category, and a
+   category is not an answer.
 <!-- /slot -->
 
 <!-- on-demand -->
@@ -226,6 +234,55 @@ The shape of the evidence step 1 reads:
 
 %(LEGACY_LINTERS)s
 
+   <!-- slot: linterEslint -->
+   - **ESLint** lints JavaScript and TypeScript and runs plugins. Always
+     try a core rule first. `no-restricted-syntax` (an AST selector with
+     your message) and `no-restricted-imports` are the catch-alls, with
+     their `@typescript-eslint/` counterparts in a TypeScript repo. Then a
+     plugin the repo already has installed.
+     Fetch `create-legacy-rule --tool=eslint`.
+   <!-- /slot -->
+   <!-- slot: linterBiome -->
+   - **Biome** lints JavaScript, TypeScript, JSON, and CSS with a large
+     built-in rule set. Always check whether an existing rule makes the
+     problem go away. `noRestrictedImports` and `noRestrictedGlobals`
+     are the catch-alls.
+     Fetch `create-legacy-rule --tool=biome`.
+   <!-- /slot -->
+   <!-- slot: linterOxlint -->
+   - **Oxlint** lints JavaScript and TypeScript with a large built-in rule
+     set, including many ESLint rules under the same names. Always check
+     `no-restricted-imports` and `no-restricted-globals`, the catch-alls.
+     It has no `no-restricted-syntax`.
+     Fetch `create-legacy-rule --tool=oxlint`.
+   <!-- /slot -->
+   <!-- slot: linterRuff -->
+   - **Ruff** lints Python with a large built-in rule set and has no
+     custom-rule mechanism, so it never takes step 2. Always check
+     `banned-api` (TID251) first: it bans an import or attribute with a
+     message of your choosing, which covers most "never call X" requests.
+     Fetch `create-legacy-rule --tool=ruff`.
+   <!-- /slot -->
+   <!-- slot: linterPylint -->
+   - **pylint** lints Python with a broad set of built-in messages. Always
+     check them first, with the `deprecated-modules`,
+     `preferred-modules`, and `bad-functions` options as the catch-alls.
+     Fetch `create-legacy-rule --tool=pylint`.
+   <!-- /slot -->
+   <!-- slot: linterFlake8 -->
+   - **flake8** lints Python through plugins. Always check `banned-modules`
+     from `flake8-tidy-imports` first, which bans a module with a message.
+     It is a plugin package, so the repo may need to add it.
+     Fetch `create-legacy-rule --tool=flake8`.
+   <!-- /slot -->
+   <!-- slot: linterGolangciLint -->
+   - **golangci-lint** runs a bundle of Go linters from one config. Always
+     check `forbidigo` (bans identifiers by pattern, each with a message)
+     and `depguard` (bans imports, each with a reason) first: they are the
+     catch-alls, and a search for the request's subject will not surface them.
+     Fetch `create-legacy-rule --tool=golangci-lint`.
+   <!-- /slot -->
+
 <!-- on-demand -->
 ## ast-grep reach
 
@@ -236,21 +293,15 @@ engine was bumped and a vendor-contract test is already red.
 
 **ast-grep (v%(AST_GREP_VERSION)s) parses:** %(AST_GREP_LANGUAGES)s.
 
-<!-- slot: language-spelling -->
 Those spellings are ast-grep's own and go into a rule's `language:`
-field verbatim. Nothing local validates that field, the vendored
-schema types it as a bare string with no enum, so the first thing
-with an opinion is the binary. It accepts some off-list aliases
-(`C++` and `cpp` both reach the Cpp parser), but a name it does not
+field verbatim. ast-grep accepts some off-list aliases (`C++` and
+`cpp` both reach the Cpp parser), but a name it does not
 know at all, like `C#` for `CSharp`, aborts config parsing and
 takes every other rule's report down with it. Copy from the list.
-<!-- /slot -->
 
-<!-- slot: workflow-language -->
 **A GitHub Actions workflow is `Yaml`, and `Yaml` is on that list.**
-A rule about `.github/workflows/*.yml` is an `sg` rule; sending it
-to runtime spends a login on a check that builds here.
-<!-- /slot -->
+A rule about `.github/workflows/*.yml` is an `sg` rule, not a
+runtime one: one file's tree decides it.
 
 **`Markdown` is on that list, and it is narrower than the name
 suggests.** tree-sitter-markdown splits its grammar in two, block
@@ -355,7 +406,7 @@ answers are one of these:
 - **Vale sees one document at a time.** "This term is spelled
   consistently ACROSS the docs directory" is a graph question, so it
   is runtime, even though it is entirely about prose.
-<!-- slot: trust-tier -->
+<!-- slot: trustTier -->
 - **Trust tier is not a destination.** `sg` and `vale` are both
   static-tier: inert data, always run, no login, no reconcile, no
   signing. Only runtime executes code. "Static vs runtime" is a
@@ -386,7 +437,7 @@ answers are one of these:
 <!-- on-demand -->
 ## When two destinations both fit
 
-<!-- slot: legacy-tie -->
+<!-- slot: legacyTie -->
 - **A linter the repo already runs AND a local Taskless rule both fit** →
   do not ask. The legacy ladder in step 4 decides: a rule the linter
   already ships wins, and so does a new one where the repo has %(CUSTOM_RULE_THRESHOLD)s or more
@@ -395,7 +446,7 @@ answers are one of these:
 - **A rule that seems to need two engines is usually two rules.** Split
   it and route each half, rather than forcing one engine to cover
   evidence it cannot see.
-<!-- slot: unclear-tie -->
+<!-- slot: unclearTie -->
 - **You genuinely cannot tell** → ask the user a clarifying question,
   unless a recipe that limits questions sent you here; then that recipe
   decides. Uncertainty is a reason to ask; it is never a reason to spend
@@ -412,7 +463,7 @@ fails against the user's cases:
 - State that generating via the service uses a generation and requires
   login.
 - Call the service only after the user confirms. On yes, fetch
-  `%(RECIPE_FETCH)screate-remote-rule`.
+  `create-remote-rule`.
 
 If a recipe that limits questions sent you here, do not ask for that
 confirmation; do what that recipe says instead.
@@ -434,14 +485,14 @@ will work.
   form that correlates statically, and to runtime when the equivalent
   check would have to normalize a captured value against a declaration
   elsewhere.
-<!-- slot: engine-availability -->
+<!-- slot: engineAvailability -->
 - **Engine reach and engine availability are two different questions.**
   The reach sections step 4 fetches say what each engine can *parse*;
   they say nothing about whether the binary resolved on this host. A
   language on the list is still unusable where the platform build is
   missing.
 <!-- /slot -->
-<!-- slot: ambiguous-engine -->
+<!-- slot: ambiguousEngine -->
 - **When it stays ambiguous, choose an engine whose availability you can
   assert, and say that is why.** There is no fixed fallback. `sg` and
   `vale` both ship as platform binaries, so either can be the missing one
@@ -449,7 +500,7 @@ will work.
   server-side the constraint is different again. A named default is
   wrong in whichever situation it failed to anticipate.
 <!-- /slot -->
-<!-- slot: stay-local -->
+<!-- slot: stayLocal -->
 - **Stay local when you reasonably can.** Reasonable confidence is
   enough to commit to a local rule, the failure fallback backstops a
   wrong-but-reasonable bet.
@@ -458,12 +509,14 @@ will work.
 <!-- on-demand -->
 ## See Also
 
-- `%(RECIPE_FETCH)screate-legacy-rule`: use a rule a linter the repo already runs ships
-- `%(RECIPE_FETCH)screate-sg-rule`: author a local ast-grep rule (no login)
-- `%(RECIPE_FETCH)screate-vale-rule`: author a local Vale rule (no login)
-- `%(RECIPE_FETCH)screate-runtime-rule`: the runtime tier, logged out
-- `%(RECIPE_FETCH)screate-remote-rule`: generate via the service (login)
-- `%(RECIPE_FETCH)scheck`: run every engine over the repo
+Fetch any of these with `%(TASKLESS_CLI)s agent <name>`:
+
+- `create-legacy-rule`: use a rule a linter the repo already runs ships
+- `create-sg-rule`: author a local ast-grep rule (no login)
+- `create-vale-rule`: author a local Vale rule (no login)
+- `create-runtime-rule`: the runtime tier, logged out
+- `create-remote-rule`: generate via the service (login)
+- `check`: run every engine over the repo
 
 <!-- on-demand -->
 ## Limits on asking

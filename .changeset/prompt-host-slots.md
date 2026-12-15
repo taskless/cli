@@ -2,6 +2,15 @@
 "@taskless/cli": patch
 ---
 
-`@taskless/cli/prompts` lets a host assemble a recipe from parts. `create-sg-rule`, `create-vale-rule` and `route` mark named slots, such as how the rule format is learned, where cases and evidence come from, and how the output is written and checked. A host replaces one with `slots: { "learn-format": "…" }` or transforms it with a function, and a slot over a numbered step keeps its number. `sections: { include | exclude }` prints only some sections. `listPromptSlots` and `listPromptSections` name what a topic carries. With neither option the text is unchanged.
+`@taskless/cli/prompts` breaks a recipe into named, nested pieces that a host can reuse, replace or remove. The header, each section, each marked passage and each shared passage is a piece. `getPrompt(topic, { pieces: { header: "", steps: { learnFormat: "…" }, readingKinds: "" } })` changes a recipe in place, with a string, a function, or an object that goes inside. `getPiece(file, slot?, raw?)` returns any piece on its own, `listPieces(file)` names them, and `values` renders raw text.
 
-Every passage in those three recipes that only a local agent can follow (a CLI command, a `.taskless/` path, `detect` output, the login state, a question to the user) sits in a slot or in a section a host can exclude, and a test keeps it that way. Slots may nest: `case-linters` replaces one bullet of `case-sources`. With `mechanics: false` the fixture guidance no longer says the caller supplied detection evidence.
+This replaces the Boolean options and the instruction accessors. To update:
+
+- `header: false` is `pieces: { header: "" }`.
+- `mechanics: false` is gone. Replace or remove the pieces that name a command.
+- `directive: true` is gone. Append to the header with a `header` function.
+- `anonymous: true` is `variant: "local"`.
+- `getInstructions(topic).text` is `getPrompt(topic)`.
+- `getRawInstructions(topic)` is `getPiece(topic, undefined, true)`, rendered with `values` where `defaults` was.
+
+Every passage in `create-sg-rule`, `create-vale-rule` and `route` that only a local agent can follow sits in a piece a host can remove, and a test keeps it that way. `route` now names other recipes by topic, with the command that fetches one given once.

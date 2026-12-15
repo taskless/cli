@@ -1,6 +1,6 @@
 # Topic: check     (CLI v%(CLI_VERSION)s / topic v13)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Run the applicable rules against the codebase and report matches. Two

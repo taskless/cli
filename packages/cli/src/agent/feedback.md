@@ -1,6 +1,6 @@
 # Topic: feedback     (CLI v%(CLI_VERSION)s / topic v3)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `feedback`. It helps you send the Taskless team feedback the user

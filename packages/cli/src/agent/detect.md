@@ -1,6 +1,6 @@
 # Topic: detect     (CLI v%(CLI_VERSION)s / topic v6)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Scan the working directory for the linters it configures, the

@@ -1,6 +1,6 @@
 # Topic: rule-feedback     (CLI v%(CLI_VERSION)s / topic v8)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `rule-feedback`. It helps you turn what a user just said about

@@ -1,6 +1,6 @@
 # Topic: onboard     (CLI v%(CLI_VERSION)s / topic v17)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## Goal
 Take a user who has just installed Taskless from zero rules to a
@@ -117,7 +117,7 @@ case for running them in CI.
     `%(TASKLESS_CLI)s agent report` to publish the report, with the
     runtime candidates from step 8. In parallel, follow `%(TASKLESS_CLI)s agent rule-feedback` as the
     respondent, reached from onboarding
-    (`%(RECIPE_FETCH)srule-feedback --section=reached-from-onboarding`):
+    (`%(TASKLESS_CLI)s agent rule-feedback --section=reached-from-onboarding`):
     answer from your own account of this session, ask the user nothing,
     and send it. If the report
     recipe refuses for too few rules, that is step 9's case.

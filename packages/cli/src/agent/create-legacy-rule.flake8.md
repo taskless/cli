@@ -1,6 +1,6 @@
 # Topic: create-legacy-rule (flake8)     (CLI v%(CLI_VERSION)s / topic v1)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `create-legacy-rule` for flake8. flake8's rules come from its

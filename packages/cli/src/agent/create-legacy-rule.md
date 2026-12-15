@@ -1,6 +1,6 @@
 # Topic: create-legacy-rule     (CLI v%(CLI_VERSION)s / topic v3)
 
-%(ONE_COMMAND_PER_CALL)s
+<!-- include: commandRule -->
 
 ## You are here
 This is `create-legacy-rule`. It solves a request with a linter the
