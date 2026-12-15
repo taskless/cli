@@ -14,6 +14,7 @@ would be quietly deciding which of the two to believe.
 | ---------------- | ------------------------------------ | ------------------------ |
 | Check types (12) | `'extends' key must be one of [...]` | yes                      |
 | Levels (3)       | `'level' must be one of [...]`       | yes                      |
+| Required fields  | `'<check>' needs '<name>'`           | yes                      |
 | Per-check fields | `has invalid keys: '<name>'`         | **no — membership only** |
 | Scope operands   | none; an unknown scope is silent     | **no — fixture probe**   |
 
@@ -25,18 +26,6 @@ rule the binary accepts — the too-strict direction, which the design ranks as
 the worse failure.
 
 ## Divergences
-
-### `scope: meta`
-
-Vale 3.31.0 documents this operand and it never fired, on any fixture probed (.md).
-
-**Consequence.** It is omitted from the vocabulary, so `validate` rejects it. A rule written from the documentation would otherwise load, run, and match nothing, with no error reported anywhere.
-
-### `scope: meta.class.title`
-
-Vale 3.31.0 documents this operand and it never fired, on any fixture probed (.md).
-
-**Consequence.** It is omitted from the vocabulary, so `validate` rejects it. A rule written from the documentation would otherwise load, run, and match nothing, with no error reported anywhere.
 
 ### `scope: frontmatter`
 
@@ -71,44 +60,75 @@ at expression:1:1; metric.scope: 'true' is not a scope; occurrence.action: expec
 
 ## Every scope probed
 
-| Operand             | Fixture | Documented | Verdict |
-| ------------------- | ------- | ---------- | ------- |
-| `text`              | `.md`   | yes        | fires   |
-| `code`              | `.md`   | yes        | fires   |
-| `raw`               | `.md`   | yes        | fires   |
-| `heading`           | `.md`   | yes        | fires   |
-| `heading.h1`        | `.md`   | yes        | fires   |
-| `heading.h2`        | `.md`   | yes        | fires   |
-| `heading.h3`        | `.md`   | yes        | fires   |
-| `heading.h4`        | `.md`   | yes        | fires   |
-| `heading.h5`        | `.md`   | yes        | fires   |
-| `heading.h6`        | `.md`   | yes        | fires   |
-| `heading.h7`        | `.md`   | no         | silent  |
-| `paragraph`         | `.md`   | yes        | fires   |
-| `sentence`          | `.md`   | yes        | fires   |
-| `list`              | `.md`   | yes        | fires   |
-| `blockquote`        | `.md`   | yes        | fires   |
-| `link`              | `.md`   | yes        | fires   |
-| `alt`               | `.md`   | yes        | fires   |
-| `summary`           | `.md`   | yes        | fires   |
-| `strong`            | `.md`   | yes        | fires   |
-| `emphasis`          | `.md`   | yes        | fires   |
-| `table`             | `.md`   | yes        | fires   |
-| `table.header`      | `.md`   | yes        | fires   |
-| `table.cell`        | `.md`   | yes        | fires   |
-| `table.caption`     | `.html` | yes        | fires   |
-| `table.row`         | `.md`   | no         | silent  |
-| `figure.caption`    | `.html` | yes        | fires   |
-| `meta`              | `.md`   | yes        | silent  |
-| `meta.class.title`  | `.md`   | yes        | silent  |
-| `frontmatter`       | `.md`   | no         | fires   |
-| `frontmatter.title` | `.md`   | no         | fires   |
-| `text.class.foo`    | `.html` | yes        | fires   |
-| `comment`           | `.js`   | yes        | fires   |
-| `comment.line`      | `.js`   | yes        | fires   |
-| `comment.block`     | `.js`   | yes        | fires   |
-| `comment.line`      | `.ts`   | yes        | fires   |
-| `comment.block`     | `.ts`   | yes        | fires   |
-| `doc(section)`      | `.md`   | yes        | fires   |
-| `fenced`            | `.md`   | no         | silent  |
-| `banana`            | `.md`   | no         | silent  |
+| Operand                           | Fixture | Documented | Verdict |
+| --------------------------------- | ------- | ---------- | ------- |
+| `text`                            | `.md`   | yes        | fires   |
+| `code`                            | `.md`   | yes        | fires   |
+| `raw`                             | `.md`   | yes        | fires   |
+| `heading`                         | `.md`   | yes        | fires   |
+| `heading.h1`                      | `.md`   | yes        | fires   |
+| `heading.h2`                      | `.md`   | yes        | fires   |
+| `heading.h3`                      | `.md`   | yes        | fires   |
+| `heading.h4`                      | `.md`   | yes        | fires   |
+| `heading.h5`                      | `.md`   | yes        | fires   |
+| `heading.h6`                      | `.md`   | yes        | fires   |
+| `heading.h7`                      | `.md`   | no         | silent  |
+| `paragraph`                       | `.md`   | yes        | fires   |
+| `sentence`                        | `.md`   | yes        | fires   |
+| `list`                            | `.md`   | yes        | fires   |
+| `blockquote`                      | `.md`   | yes        | fires   |
+| `link`                            | `.md`   | yes        | fires   |
+| `alt`                             | `.md`   | yes        | fires   |
+| `summary`                         | `.md`   | yes        | fires   |
+| `strong`                          | `.md`   | yes        | fires   |
+| `emphasis`                        | `.md`   | yes        | fires   |
+| `table`                           | `.md`   | yes        | fires   |
+| `table.header`                    | `.md`   | yes        | fires   |
+| `table.cell`                      | `.md`   | yes        | fires   |
+| `table.caption`                   | `.html` | yes        | fires   |
+| `table.row`                       | `.md`   | no         | silent  |
+| `figure.caption`                  | `.html` | yes        | fires   |
+| `meta`                            | `.md`   | yes        | fires   |
+| `meta.class.language`             | `.md`   | yes        | fires   |
+| `frontmatter`                     | `.md`   | no         | fires   |
+| `frontmatter.title`               | `.md`   | no         | fires   |
+| `text.class.foo`                  | `.html` | yes        | fires   |
+| `comment`                         | `.js`   | yes        | fires   |
+| `comment.line`                    | `.js`   | yes        | fires   |
+| `comment.block`                   | `.js`   | yes        | fires   |
+| `comment.line`                    | `.ts`   | yes        | fires   |
+| `comment.block`                   | `.ts`   | yes        | fires   |
+| `doc(section)`                    | `.md`   | yes        | fires   |
+| `raw & url`                       | `.md`   | yes        | fires   |
+| `raw & url.bare`                  | `.md`   | yes        | fires   |
+| `raw & html`                      | `.md`   | yes        | fires   |
+| `raw & math`                      | `.md`   | yes        | fires   |
+| `raw & info`                      | `.md`   | yes        | fires   |
+| `raw & label`                     | `.md`   | yes        | fires   |
+| `raw & delimiter`                 | `.md`   | yes        | fires   |
+| `raw & delimiter.single`          | `.md`   | yes        | fires   |
+| `raw & delimiter.double`          | `.md`   | yes        | fires   |
+| `raw & delimiter.triple`          | `.md`   | yes        | fires   |
+| `raw & footnote`                  | `.md`   | yes        | fires   |
+| `raw & footnote.reference`        | `.md`   | yes        | fires   |
+| `raw & footnote.definition`       | `.md`   | yes        | fires   |
+| `raw & emphasis.intraword`        | `.md`   | yes        | fires   |
+| `raw & strong.intraword`          | `.md`   | yes        | fires   |
+| `raw & link.inline`               | `.md`   | yes        | fires   |
+| `raw & link.autolink`             | `.md`   | yes        | fires   |
+| `raw & link.full`                 | `.md`   | yes        | fires   |
+| `raw & link.collapsed`            | `.md`   | yes        | fires   |
+| `raw & link.shortcut`             | `.md`   | yes        | fires   |
+| `raw & link.full.defined`         | `.md`   | yes        | fires   |
+| `raw & link.collapsed.defined`    | `.md`   | yes        | fires   |
+| `raw & link.shortcut.defined`     | `.md`   | yes        | fires   |
+| `raw & link.full.undefined`       | `.md`   | yes        | fires   |
+| `raw & link.collapsed.undefined`  | `.md`   | yes        | fires   |
+| `raw & link.shortcut.undefined`   | `.md`   | yes        | fires   |
+| `raw & link.definition`           | `.md`   | yes        | fires   |
+| `raw & link.definition.used`      | `.md`   | yes        | fires   |
+| `raw & link.definition.unused`    | `.md`   | yes        | fires   |
+| `raw & link.definition.duplicate` | `.md`   | yes        | fires   |
+| `raw & banana`                    | `.md`   | no         | silent  |
+| `fenced`                          | `.md`   | no         | silent  |
+| `banana`                          | `.md`   | no         | silent  |

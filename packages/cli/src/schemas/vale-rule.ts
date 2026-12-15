@@ -39,7 +39,7 @@
  *
  * ## Shape
  *
- * Two stages, in the order the binary itself works:
+ * Three stages, in the order the binary itself works:
  *
  * 1. **The header.** Vale reads `extends`, `message` and `level` literally,
  *    before it decodes anything else, and gives up if they are wrong. `scope`
@@ -47,12 +47,13 @@
  *    rather than a value. It is also, measured, read literally itself, which is
  *    why the set of literally-read keys is derived rather than assumed to be
  *    the header three.
- * 2. **The check's own fields**, as a `z.discriminatedUnion` on `extends`.
+ * 2. **The fields the check cannot load without**, looked up literally as well.
+ * 3. **The check's own fields**, as a `z.discriminatedUnion` on `extends`.
  *    That is Vale's `E201` class expressed as schema shape: a strict object per
  *    check type, so a field belonging to another one is rejected by the union
  *    rather than by hand-written branching.
  *
- * Stage 2 runs only if stage 1 passed, which reproduces the binary: an
+ * Each stage runs only if the one before it passed, which reproduces the binary: an
  * `extends` it does not recognize is reported on its own, because with no check
  * type there is no field table to check anything against.
  */
@@ -67,6 +68,8 @@ import {
   VALE_LEVELS,
   VALE_LITERAL_KEYS,
   VALE_PERMISSIVE_CHECKS,
+  VALE_RAW_SCOPE_OPERANDS,
+  VALE_REQUIRED_FIELDS,
   VALE_SCOPE_OPERANDS as DERIVED_SCOPE_OPERANDS,
   VALE_SCOPE_PREFIXES,
   VALE_VOCABULARY_VERSION,
@@ -119,8 +122,8 @@ export type ValeCheckType = (typeof VALE_CHECK_TYPES)[number];
 /**
  * The keys Vale reads literally, before the case-insensitive field decode.
  *
- * Measured, and wider than it looks. `Tokens:` and `ignoreCase:` are read
- * exactly as their lowercase spellings, but `EXTENDS:` fails with "Missing the
+ * Measured, and wider than it looks. `ignoreCase:` is read exactly as its
+ * lowercase spelling, but `EXTENDS:` fails with "Missing the
  * required 'extends' key" and `Message:` with the same for `message`.
  * `LEVEL: warning` is stranger still: it reaches the field decode as `level`,
  * which the header reader has already removed, so it comes back as
@@ -132,7 +135,7 @@ export type ValeCheckType = (typeof VALE_CHECK_TYPES)[number];
  * would have made `Scope: fenced` validate clean against a rule Vale refuses
  * to load. For `scope` it is worse than an equality of outcomes: the grammar
  * in {@link scopeMessages} is the only thing that ever inspects that value, and
- * a canonicalised `Scope` reaches stage 2 as a plain `z.unknown()` field.
+ * a canonicalised `Scope` reaches the last stage as a plain `z.unknown()` field.
  *
  * {@link canonicalKeys} reproduces the split, which is why these are named as
  * a set.
@@ -165,8 +168,7 @@ const TYPED_HEADER_KEYS = new Set<string>(VALE_HEADER_FIELDS);
  * loads, runs, and matches nothing — no error, anywhere, ever. It is also the
  * list with no oracle: `extends` and `level` enumerate themselves, and this
  * one has to be proposed and then measured, which is why the generator emits
- * `vale-vocabulary-report.md` alongside it. Two entries there are worth
- * knowing: `meta` and `meta.class.<kind>` are documented and never fire, and
+ * `vale-vocabulary-report.md` alongside it. One entry there is worth knowing:
  * `frontmatter` / `frontmatter.<key>` fire while being documented nowhere.
  */
 const SCOPE_OPERANDS = new Set<string>(DERIVED_SCOPE_OPERANDS);
@@ -199,6 +201,38 @@ const SCOPE_PREFIXES: readonly string[] = VALE_SCOPE_PREFIXES;
  * dependency to duplicate a check the binary already makes loudly.
  */
 const DOC_PREFIX = "doc(";
+
+/**
+ * What a block as written holds, readable only as `raw & <operand>`.
+ *
+ * New in Vale 3.30.0. Without `raw` in the same chain each of these matches
+ * nothing, silently, which is why they are not in {@link SCOPE_OPERANDS}.
+ */
+const RAW_SCOPE_OPERANDS = new Set<string>(VALE_RAW_SCOPE_OPERANDS);
+
+const scopeBase = (operand: string): string => operand.split(".", 1)[0] ?? "";
+
+/**
+ * Raw-side families Vale reads but cannot leave out.
+ *
+ * Measured on 3.31.0: `raw & ~url` is the block without its addresses, while
+ * `raw & ~delimiter`, `raw & ~footnote` and `raw & ~frontmatter` match nothing
+ * at all. Upstream's `narrowsRaw` (`internal/check/scope.go`) is why: negated,
+ * only an inline element or one of its `rawInlineScopes` narrows `raw`.
+ */
+const NOT_EXCLUDABLE_FROM_RAW: ReadonlySet<string> = new Set([
+  "delimiter",
+  "footnote",
+  "frontmatter",
+]);
+
+/** The families that narrow `raw` to a page's blocks, or to what they hold. */
+const RAW_NARROWING_BASES: ReadonlySet<string> = new Set([
+  ...VALE_RAW_SCOPE_OPERANDS.map((operand) => scopeBase(operand)),
+  "code",
+  "comment",
+  "frontmatter",
+]);
 
 /**
  * Operands, for the message `validate` shows an author.
@@ -281,7 +315,49 @@ function splitOutside(scope: string): string[] {
 
 const scopeVocabulary =
   `Accepted: ${VALE_SCOPE_OPERANDS.join(", ")} (each optionally prefixed ` +
-  `with "~", chained with "&", or given as a list).`;
+  `with "~", chained with "&", or given as a list). Only beside raw, as ` +
+  `"raw & url": ${VALE_RAW_SCOPE_OPERANDS.join(", ")}.`;
+
+interface ScopeTerm {
+  operand: string;
+  negated: boolean;
+}
+
+/** One `scope` string as its `&`-chained terms. */
+function scopeTerms(scope: string): ScopeTerm[] {
+  return splitOutside(scope).map((part) => {
+    const term = part.trim();
+    return {
+      operand: term.replace(/^~/, "").trim(),
+      negated: term.startsWith("~"),
+    };
+  });
+}
+
+const namesRaw = (terms: readonly ScopeTerm[]): boolean =>
+  terms.some(({ operand, negated }) => operand === "raw" && !negated);
+
+/**
+ * Whether a scope selects part of a page as written, in Vale's sense.
+ *
+ * A port of `narrowsRaw`. It matters to one rule: an `existence` check whose
+ * every scope does this needs no `tokens`, since what the scope selects is what
+ * it reports.
+ */
+function narrowsRaw(scope: string): boolean {
+  const terms = scopeTerms(scope);
+  return (
+    namesRaw(terms) &&
+    terms.some(({ operand, negated }) => {
+      if (operand.startsWith(DOC_PREFIX)) return true;
+      const base = scopeBase(operand);
+      return (
+        RAW_NARROWING_BASES.has(base) &&
+        !(negated && NOT_EXCLUDABLE_FROM_RAW.has(base))
+      );
+    })
+  );
+}
 
 /**
  * Check one `scope` string, which is a small grammar rather than a value.
@@ -303,14 +379,30 @@ const scopeVocabulary =
  */
 function scopeMessages(scope: string): string[] {
   const messages: string[] = [];
-  for (const part of splitOutside(scope)) {
-    const negated = part.trim().startsWith("~");
-    const operand = part.trim().replace(/^~/, "").trim();
+  const terms = scopeTerms(scope);
+  for (const { operand, negated } of terms) {
     if (operand === "") {
       messages.push(`scope: empty operand in "${scope}".`);
       continue;
     }
     if (isScopeOperand(operand)) continue;
+    if (RAW_SCOPE_OPERANDS.has(operand)) {
+      if (!namesRaw(terms)) {
+        messages.push(
+          `scope: "${operand}" is part of a page as written, so Vale ` +
+            `${PINNED_VALE_VERSION} reads it only beside raw. Write ` +
+            `"raw & ${negated ? "~" : ""}${operand}". Without raw it selects ` +
+            `nothing, and Vale does not report that.`
+        );
+      } else if (negated && NOT_EXCLUDABLE_FROM_RAW.has(scopeBase(operand))) {
+        messages.push(
+          `scope: "raw & ~${operand}" matches nothing. Vale ` +
+            `${PINNED_VALE_VERSION} can read ${operand} beside raw but cannot ` +
+            `leave it out, so the rule would load, run, and never fire.`
+        );
+      }
+      continue;
+    }
     messages.push(
       negated
         ? `scope: "~${operand}" negates a scope Vale ${PINNED_VALE_VERSION} does ` +
@@ -381,11 +473,11 @@ const valeHeaderSchema = z
     // oversight. `scope` is one of the keys Vale reads literally, so `Scope:`
     // is not a synonym for it: the binary fails the run with
     // `E201 has invalid keys: 'scope'`. {@link LITERAL_KEYS} keeps that
-    // spelling out of canonicalisation, so stage 2's strict object rejects it
+    // spelling out of canonicalisation, so the last stage's strict object rejects it
     // exactly as Vale does, and the grammar here never has to guess which
     // spelling it is looking at. Lowercasing it instead would be the worst of
     // both: a rule Vale refuses to load would validate clean, having reached
-    // stage 2 as a plain `z.unknown()` field with the grammar below skipped.
+    // the last stage as a plain `z.unknown()` field with the grammar below skipped.
     const { scope } = rule;
     if (scope === undefined) return;
     if (typeof scope !== "string" && !Array.isArray(scope)) {
@@ -408,11 +500,77 @@ const valeHeaderSchema = z
   });
 
 /**
+ * Whether a value counts as set for a required field. A port of Vale's `isSet`:
+ * nothing, and an empty string, list or map, do not. Zero and false do.
+ */
+function isSet(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.length > 0;
+  return typeof value !== "object" || Object.keys(value).length > 0;
+}
+
+/**
+ * The fields a check cannot load without, since Vale 3.31.0.
+ *
+ * Earlier releases loaded such a rule and either matched every character (an
+ * `existence` with no `tokens`) or never fired (a `substitution` with no
+ * `swap`). 3.31.0 fails the run with an `E201` instead, so one unfinished rule
+ * now suppresses every other Vale rule's findings.
+ *
+ * **Read off the raw keys, like the header.** Vale looks these up before its
+ * case-insensitive decode, so a rule whose only pattern is under `Tokens:`,
+ * which worked through 3.29.0, is a rule without `tokens`. Vale says only that
+ * the field is missing; the message here names the spelling, because the author
+ * is looking straight at the field they were told is absent.
+ *
+ * Its own stage because the binary works in this order too: a rule that fails
+ * here never reaches the field decode.
+ */
+const requiredFieldsSchema = z
+  .record(z.string(), z.unknown())
+  .check((context) => {
+    const rule = context.value;
+    const name = rule.extends as ValeCheckType;
+    const scopes = (
+      Array.isArray(rule.scope) ? rule.scope : [rule.scope]
+    ) as unknown[];
+    if (
+      name === "existence" &&
+      scopes.every((scope) => typeof scope === "string" && narrowsRaw(scope)) &&
+      scopes.length > 0
+    ) {
+      return;
+    }
+    for (const group of VALE_REQUIRED_FIELDS[name] ?? []) {
+      if (group.some((field) => isSet(rule[field]))) continue;
+      const wanted = group.map((field) => `'${field}'`).join(" or ");
+      const misspelled = Object.keys(rule).find(
+        (key) => !group.includes(key) && group.includes(key.toLowerCase())
+      );
+      context.issues.push({
+        code: "custom",
+        input: rule,
+        path: [misspelled ?? group[0] ?? name],
+        message:
+          (misspelled === undefined
+            ? `the ${name} check needs ${wanted}, with a value. `
+            : `the ${name} check needs ${wanted}, and '${misspelled}' does ` +
+              `not count: Vale ${PINNED_VALE_VERSION} reads a required field ` +
+              `in lower case only. Rename it to '${misspelled.toLowerCase()}'. `) +
+          `Vale reports this as E201 and reads one config for the whole run, ` +
+          `so it suppresses every other Vale rule's findings.`,
+      });
+    }
+  });
+
+/**
  * Lowercase every field name Vale would lowercase, and no others.
  *
  * Vale decodes a check's own fields through a case-insensitive map, so
- * `Tokens:` and `ignoreCase:` are read exactly as their lowercase spellings and
- * must not be reported as unrecognized. The three header keys are the
+ * `ignoreCase:` is read exactly as its lowercase spelling and must not be
+ * reported as unrecognized. A field the check REQUIRES is narrower than that,
+ * and {@link requiredFieldsSchema} has already settled it by this point. The three header keys are the
  * exception: they are read literally and removed before the field decode, so a
  * differently-cased spelling is left alone here and falls through to the strict
  * object below — which is what Vale does with `LEVEL: warning`, reporting
@@ -427,7 +585,7 @@ function canonicalKeys(rule: Record<string, unknown>): Record<string, unknown> {
   return canonical;
 }
 
-// --- Stage 2: the per-check field tables -------------------------------------
+// --- Stage 3: the per-check field tables -------------------------------------
 
 /**
  * Fields every strict check accepts, whatever it extends.
@@ -532,84 +690,78 @@ const CHECK_FIELDS = VALE_CHECK_FIELDS;
  * hand-written key walk. The members are spelled out rather than mapped over
  * {@link CHECK_FIELDS} so that each `z.literal` survives into {@link ValeRule}.
  */
+/** A comparison in a `metric` formula: upstream's `reTest`. */
+const FORMULA_TEST = /[<>]|[=!]=/;
+
 /**
- * Field shapes that crash the binary outright.
+ * Field shapes that end the run.
  *
  * These are not field-table facts, which is why they sit apart from the union:
  * every key involved is a legal field of its check. It is the *shape* that is
- * fatal. Measured against Vale 3.20.0, each of the shapes below ends the
- * process with a Go stack trace. The two `sequence` shapes fail while the rule
- * is compiled:
+ * fatal.
  *
- * ```
- * panic: interface conversion: interface {} is nil, not []interface {}
- * ```
+ * - A `sequence` whose `tokens` is not a list ends the process with a Go stack
+ *   trace: `panic: interface conversion: interface {} is string, not
+ *   []interface {}`. That is a wider blast radius than `E201`, which at least
+ *   names a file and a line: a panic names no rule and reports no findings.
+ *   (Leaving `tokens` out panicked too, until 3.31.0 made it a required field.)
+ * - A `metric` whose formula is compared with nothing is an `E201` since
+ *   3.30.0, and was a panic before it. What it can be compared with grew in the
+ *   same release: a `condition`, a `max`, a `min`, or the formula itself when
+ *   it is a test.
  *
- * and the `metric` shape fails later, while the rule runs on a document:
- *
- * ```
- * panic: interface conversion: interface {} is float64, not bool
- * ```
- *
- * Either is a wider blast radius than `E201`. An `E201` is at least a
- * diagnostic naming a file and a line; a panic is a stack trace with no rule
- * name in it, no findings for any rule, and nothing an author can act on. This
- * is the last place `validate` can say anything useful at all.
- *
- * It is also the reason a probe must never be trusted to a grep. A panic
+ * The panic is also the reason a probe must never be trusted to a grep. It
  * contains no `has invalid keys` string, so a probe looking for that phrase
  * scores a panicking rule as *accepted* — which is exactly how `sequence` came
- * to look like a check that validates nothing. It is strict; a tokenless
- * `sequence` rule simply never reaches the validation.
+ * to look like a check that validates nothing.
  */
 function fatalShapeMessages(
   rule: Record<string, unknown>
 ): { path: PropertyKey[]; message: string }[] {
   const fatal: { path: PropertyKey[]; message: string }[] = [];
 
-  if (rule.extends === "sequence") {
-    if (rule.tokens === undefined) {
-      fatal.push({
-        path: ["tokens"],
-        message:
-          "a sequence check needs 'tokens'. Without it Vale does not report " +
-          "an error — it panics, ending the run with a Go stack trace and no " +
-          "findings for any rule in the project.",
-      });
-    } else if (!Array.isArray(rule.tokens)) {
-      fatal.push({
-        path: ["tokens"],
-        message:
-          `a sequence check's 'tokens' must be a list, not ` +
-          `${typeof rule.tokens}. Vale panics on any other shape, ending the ` +
-          `run with a Go stack trace and no findings for any rule in the ` +
-          `project.`,
-      });
-    }
+  if (rule.extends === "sequence" && !Array.isArray(rule.tokens)) {
+    fatal.push({
+      path: ["tokens"],
+      message:
+        `a sequence check's 'tokens' must be a list, not ` +
+        `${typeof rule.tokens}. Vale panics on any other shape, ending the ` +
+        `run with a Go stack trace and no findings for any rule in the ` +
+        `project.`,
+    });
   }
 
-  if (rule.extends === "metric" && rule.formula !== undefined) {
-    // Structural, like the `sequence` arm above, because "was the key
-    // supplied" is the wrong question. Measured against 3.20.0, the panic
-    // follows the *value*: an absent `condition`, a `condition:` written with
-    // no value (YAML parses that to null, which is not `undefined`), and a
-    // blank string all reach the same panic. Other types are not this guard's
-    // business: `condition: 5`, a list, a map, or a bool fails the decode
-    // cleanly with an `E201`, which is a diagnostic an author can read.
-    const condition = rule.condition;
-    const unusable =
-      condition === undefined ||
-      condition === null ||
-      (typeof condition === "string" && condition.trim() === "");
-    if (unusable) {
+  if (rule.extends === "metric") {
+    // Structural, because "was the key supplied" is the wrong question:
+    // `condition:` with no value is null in YAML, and to Vale that and an empty
+    // string are the same as leaving the key out. A condition of nothing but
+    // spaces is different, and worse. Measured, it is never read as absent: the
+    // rule loads and never fires, or fails the run when a `max` is beside it.
+    const { condition, formula, max, min } = rule;
+    const absent = condition === undefined || condition === null;
+    const blank = typeof condition === "string" && condition.trim() === "";
+    const bounded =
+      (max !== undefined && max !== null) ||
+      (min !== undefined && min !== null) ||
+      (typeof formula === "string" && FORMULA_TEST.test(formula));
+    if ((absent || condition === "") && !bounded) {
       fatal.push({
         path: ["condition"],
         message:
-          "a metric check with a 'formula' also needs a 'condition' holding " +
-          "a comparison, such as '> 1'. An absent, empty, or blank one is " +
-          "the same thing to Vale: it panics on a formula it has nothing to " +
-          "compare, ending the run with a Go stack trace and no findings for " +
-          "any rule in the project.",
+          "a metric check needs something to hold its 'formula' to: a " +
+          "'condition' such as '> 1', a 'max' or a 'min', or a 'formula' " +
+          "that is itself a test, such as 'words > 10'. Vale reports this as " +
+          "E201 and reads one config for the whole run, so it suppresses " +
+          "every other Vale rule's findings.",
+      });
+    } else if (blank && condition !== "") {
+      fatal.push({
+        path: ["condition"],
+        message:
+          "a metric check's 'condition' is blank. Vale does not treat that as " +
+          "absent: the rule loads and never fires, or fails the run when a " +
+          "'max' or 'min' is beside it. Write a comparison, such as '> 1', or " +
+          "delete the key.",
       });
     }
   }
@@ -965,14 +1117,15 @@ const valeBodySchema = z
 export type ValeRule = z.infer<typeof valeBodySchema>;
 
 /**
- * The whole rule: header, then the check's own fields.
+ * The whole rule: header, required fields, then the check's own fields.
  *
- * `.pipe` is doing the sequencing — zod runs the second stage only if the first
+ * `.pipe` is doing the sequencing — zod runs a stage only if the one before it
  * produced no issues, which is exactly the binary's behavior. An `extends` Vale
  * does not know, a missing `message`, or a bad `level` is reported on its own,
  * because none of them leaves a field table to check against.
  */
 export const valeRuleSchema = valeHeaderSchema
+  .pipe(requiredFieldsSchema)
   .transform(canonicalKeys)
   .pipe(valeBodySchema);
 

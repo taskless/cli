@@ -65,6 +65,7 @@ export const VALE_COMMON_FIELDS = [
   "link",
   "message",
   "name",
+  "params",
   "scope",
   "tests",
 ] as const;
@@ -99,6 +100,7 @@ export const VALE_LITERAL_KEYS = [
   "level",
   "message",
   "name",
+  "params",
   "scope",
   "tests",
 ] as const;
@@ -134,7 +136,7 @@ export const VALE_CHECK_FIELDS = {
   occurrence: ["ignorecase", "max", "min", "token"],
   readability: ["grade", "metrics"],
   repetition: ["alpha", "exceptions", "ignorecase", "max", "tokens", "vocab"],
-  script: ["script"],
+  script: ["script", "setup", "timeout"],
   sequence: ["exceptions", "ignorecase", "tokens"],
   substitution: [
     "capitalize",
@@ -146,6 +148,30 @@ export const VALE_CHECK_FIELDS = {
     "vocab",
   ],
 } as const;
+
+/**
+ * The fields each check fails to load without, as the binary names them.
+ *
+ * A check needs one key from EVERY group. The keys are looked up on the raw
+ * mapping, before the case-insensitive decode, so `Tokens:` does not satisfy
+ * `tokens`, and a value that is empty does not count as set. A check that is
+ * absent requires nothing.
+ */
+export const VALE_REQUIRED_FIELDS: Readonly<
+  Record<string, readonly (readonly string[])[]>
+> = {
+  capitalization: [["match"]],
+  conditional: [["first"], ["second"]],
+  consistency: [["either", "options"]],
+  existence: [["tokens", "raw"]],
+  metric: [["formula"]],
+  occurrence: [["token"], ["max", "min"]],
+  readability: [["metrics"], ["grade"]],
+  repetition: [["tokens"]],
+  script: [["script"]],
+  sequence: [["tokens"]],
+  substitution: [["swap"]],
+};
 
 /**
  * The `scope` operands measured firing on a fixture carrying their construct.
@@ -173,6 +199,7 @@ export const VALE_SCOPE_OPERANDS = [
   "heading.h6",
   "link",
   "list",
+  "meta",
   "paragraph",
   "raw",
   "sentence",
@@ -186,6 +213,45 @@ export const VALE_SCOPE_OPERANDS = [
 ] as const;
 
 /**
+ * Operands that exist only beside `raw`: what a block as written holds.
+ *
+ * `raw & url` reads each address a page writes. `url` on its own matches
+ * nothing, so a consumer must check that `raw` is in the same chain.
+ */
+export const VALE_RAW_SCOPE_OPERANDS = [
+  "delimiter",
+  "delimiter.double",
+  "delimiter.single",
+  "delimiter.triple",
+  "emphasis.intraword",
+  "footnote",
+  "footnote.definition",
+  "footnote.reference",
+  "html",
+  "info",
+  "label",
+  "link.autolink",
+  "link.collapsed",
+  "link.collapsed.defined",
+  "link.collapsed.undefined",
+  "link.definition",
+  "link.definition.duplicate",
+  "link.definition.unused",
+  "link.definition.used",
+  "link.full",
+  "link.full.defined",
+  "link.full.undefined",
+  "link.inline",
+  "link.shortcut",
+  "link.shortcut.defined",
+  "link.shortcut.undefined",
+  "math",
+  "strong.intraword",
+  "url",
+  "url.bare",
+] as const;
+
+/**
  * Scope families whose tail is author-supplied and cannot be enumerated.
  *
  * `frontmatter.title` names a key in the document's own front matter;
@@ -195,6 +261,7 @@ export const VALE_SCOPE_OPERANDS = [
 export const VALE_SCOPE_PREFIXES = [
   "doc(",
   "frontmatter.",
+  "meta.class.",
   "text.class.",
 ] as const;
 
@@ -205,20 +272,6 @@ export const VALE_SCOPE_PREFIXES = [
  * can render them and a reviewer cannot miss them in a diff.
  */
 export const VALE_DIVERGENCES = [
-  {
-    subject: "scope: meta",
-    finding:
-      "Vale 3.31.0 documents this operand and it never fired, on any fixture probed (.md).",
-    consequence:
-      "It is omitted from the vocabulary, so `validate` rejects it. A rule written from the documentation would otherwise load, run, and match nothing, with no error reported anywhere.",
-  },
-  {
-    subject: "scope: meta.class.title",
-    finding:
-      "Vale 3.31.0 documents this operand and it never fired, on any fixture probed (.md).",
-    consequence:
-      "It is omitted from the vocabulary, so `validate` rejects it. A rule written from the documentation would otherwise load, run, and match nothing, with no error reported anywhere.",
-  },
   {
     subject: "scope: frontmatter",
     finding: "This operand fired and Vale 3.31.0 documents it nowhere.",

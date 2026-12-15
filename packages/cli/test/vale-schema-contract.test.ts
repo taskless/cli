@@ -279,7 +279,7 @@ withVale("Vale schema contract", () => {
         const { valid, errors } = validateValeRule(
           "demo",
           parseYaml(
-            `extends: ${check}\nmessage: "x"\nlevel: warning\ntests:\n  - name: a\n    input: x\n    want: ""\n`
+            `extends: ${check}\nmessage: "x"\nlevel: warning\ntokens: [a]\ntests:\n  - name: a\n    input: x\n    want: ""\n`
           )
         );
         expect(valid, check).toBe(false);
@@ -321,6 +321,30 @@ withVale("Vale schema contract", () => {
       expect(errors.join("\n")).toContain("occurrence");
       expect(errors.join("\n")).toContain("E201");
     });
+  });
+});
+
+describe("a missing required field says what to write", () => {
+  it("names the field, and the spelling when only the case is wrong", () => {
+    const missing = validateValeRule(
+      "demo",
+      parseYaml('extends: existence\nmessage: "x"\n')
+    );
+    expect(missing.errors.join("\n")).toContain("needs 'tokens' or 'raw'");
+
+    const capitalised = validateValeRule(
+      "demo",
+      parseYaml('extends: substitution\nmessage: "x"\nSwap:\n  a: b\n')
+    );
+    expect(capitalised.errors.join("\n")).toContain("Rename it to 'swap'");
+  });
+
+  it("points a raw-side scope at the chain it needs", () => {
+    const { errors } = validateValeRule(
+      "demo",
+      parseYaml('extends: existence\nmessage: "x"\nscope: ~url\ntokens: [a]\n')
+    );
+    expect(errors.join("\n")).toContain('Write "raw & ~url"');
   });
 });
 
@@ -419,7 +443,9 @@ describe("advisories are said, not refused", () => {
   it("reads the key case-insensitively, as Vale decodes it", () => {
     const { advisories } = validateValeRule(
       "demo",
-      parseYaml('extends: existence\nmessage: "x"\nRaw:\n  - a\n  - b\n')
+      parseYaml(
+        'extends: existence\nmessage: "x"\ntokens: [c]\nRaw:\n  - a\n  - b\n'
+      )
     );
     expect(advisories).toHaveLength(1);
   });
@@ -538,7 +564,7 @@ describe("a backreference in a swap key is rejected", () => {
     const { valid, errors } = validateValeRule(
       "demo",
       parseYaml(
-        'extends: existence\nmessage: "x"\nlevel: error\nswap:\n' +
+        'extends: existence\nmessage: "x"\nlevel: error\ntokens: [a]\nswap:\n' +
           "  '(\\w+) \\1': X\n"
       )
     );
@@ -556,7 +582,7 @@ describe("a backreference in a swap key is rejected", () => {
     const { valid, errors } = validateValeRule(
       "demo",
       parseYaml(
-        'extends: consistency\nmessage: "x"\nlevel: error\nswap:\n' +
+        'extends: consistency\nmessage: "x"\nlevel: error\neither: {a: b}\nswap:\n' +
           "  '(\\w+) \\1': X\n"
       )
     );
@@ -609,6 +635,21 @@ function parse(entry: ValeCorpusEntry): unknown {
 }
 
 /** A minimal rule of `check` carrying one field that belongs to no check. */
+/** What each check cannot load without, so that only the probed key is wrong. */
+const REQUIRED: Readonly<Record<string, string>> = {
+  capitalization: "match: $title\n",
+  conditional: "first: a\nsecond: b\n",
+  consistency: "either:\n  a: b\n",
+  existence: "tokens: [a]\n",
+  metric: 'formula: words\ncondition: "> 1"\n',
+  occurrence: "token: a\nmax: 1\n",
+  readability: "metrics: [Gunning Fog]\ngrade: 1\n",
+  repetition: "tokens: [a]\n",
+  script: "script: 'matches := []'\n",
+  sequence: "tokens:\n  - pattern: a\n",
+  substitution: "swap:\n  a: b\n",
+};
+
 function unknownField(check: string): string {
-  return `extends: ${check}\nmessage: "x"\nbananafield: true\n`;
+  return `extends: ${check}\nmessage: "x"\n${REQUIRED[check] ?? ""}bananafield: true\n`;
 }

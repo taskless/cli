@@ -1,4 +1,4 @@
-# Topic: update     (CLI v%(CLI_VERSION)s / topic v24)
+# Topic: update     (CLI v%(CLI_VERSION)s / topic v25)
 
 %(ONE_COMMAND_PER_CALL)s
 
@@ -767,6 +767,44 @@ and `.markdoc` were read as plain prose and now get the same
 treatment, which also removes findings inside Markdoc code fences.
 
 `.dita` and `.xml` still need a converter and are still left out.
+
+<!-- on-demand -->
+## Migrating to 0.14.1
+
+Vale moves from 3.29.0 to 3.31.0. **Check the Vale rules before you
+run anything else.** A rule Vale used to load can now fail, and one
+failing rule stops every Vale rule in the project from reporting.
+
+**Each check now has fields it must carry, in lower case.** Run
+`%(TASKLESS_CLI)s validate .taskless/rules/vale`; it names each rule,
+the field and the fix. Two cases come up:
+
+- **The field is there with a capital**, such as `Tokens:` or `Swap:`.
+  Rename it to lower case. The rule then reports as it did before.
+- **The field is missing or empty.** The rule was not doing its job
+  before: without a pattern it matched everything or nothing. Finish
+  it, or delete it. Do not fill in a placeholder to get past the
+  error.
+
+| check | needs |
+|-------|-------|
+| `existence` | `tokens` or `raw` |
+| `substitution` | `swap` |
+| `capitalization` | `match` |
+| `occurrence` | `token`, and `max` or `min` |
+| `repetition`, `sequence` | `tokens` |
+| `conditional` | `first` and `second` |
+| `consistency` | `either` or `options` |
+| `readability` | `metrics` and `grade` |
+| `metric` | `formula`, and a `condition`, `max` or `min` unless the formula is a test |
+| `script` | `script` |
+
+A key written twice in one rule is also refused now. Delete one.
+
+**New, and nothing to migrate:** `metric` takes `max` and `min`, any
+rule takes `params`, and `raw & url`, `raw & html` and similar scopes
+read one part of the markup. See
+`%(TASKLESS_CLI)s agent create-vale-rule`.
 
 <!-- on-demand -->
 ## Errors

@@ -280,6 +280,10 @@ const CONVERTER_TIER_PREFIX = "converter:";
  * extensions, so each one still needs `internal/core/format.go` read and the
  * extension probed before a row is added.
  *
+ * 3.29.0 → 3.31.0 MOVED NOTHING. `FormatByExtension` is unchanged between the
+ * two, and the files added under `internal/lint/` split up blocks Vale already
+ * read rather than reading a new format.
+ *
  * 3.27.0 → 3.29.0 BROUGHT ELEVEN ROWS INTO THE MARKUP TIER, SIX OF THEM OUT
  * OF THE CONVERTER TIER. Vale now reads AsciiDoc (`adoc_convert.go`) and
  * reStructuredText (`rst_convert.go`) in process and embeds `typst2vast`, so
