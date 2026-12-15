@@ -22,7 +22,7 @@ export const TASKLESS_DIRECTORY = ".taskless";
  * Vale supports XML and DITA upstream (and, before 3.29.0, AsciiDoc,
  * reStructuredText and Typst; before 3.18.0, MDX), but not on its own. For
  * those formats it shells out to an external program to convert the source into
- * something it can lint, and the `@taskless/vale-*` platform packages ship the
+ * something it can lint, and the `@vale-cli/vale-*` platform packages ship the
  * Vale binary as pure payload with none of those programs alongside it. On a
  * host without the converter the conversion fails, and Vale does not degrade:
  * it prints one `E100` object (`dita not found; it's needed to read DITA`) on
@@ -84,7 +84,7 @@ export const TASKLESS_DIRECTORY = ".taskless";
  * parser, and if that parser shells out, an extension missing from the table is
  * a crash rather than a plain-text read. Vale 3.18.0 is the live example — it
  * adds Typst, which parses through `typst2vast`, so `.typ` stops being the
- * plaintext read it is today and upgrading the `@taskless/vale-*` packages
+ * plaintext read it is today and upgrading the `@vale-cli/vale-*` packages
  * without re-measuring would reintroduce exactly this bug under a new
  * extension. Re-measure the whole table on every bump; the per-extension cases
  * in `vale-vendor-contract.test.ts` are how.

@@ -311,7 +311,7 @@ describe("runEngines when Vale is unavailable", () => {
     vi.spyOn(binary, "findValeBinary").mockReturnValue({
       path: undefined,
       source: undefined,
-      tried: ["@taskless/vale-darwin-arm64", "PATH"],
+      tried: ["@vale-cli/vale-darwin-arm64", "PATH"],
     });
 
     const cwd = makeMixedProject();

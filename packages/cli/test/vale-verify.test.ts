@@ -554,7 +554,7 @@ describe("verifyValeRules without a binary", () => {
     vi.spyOn(binary, "findValeBinary").mockReturnValue({
       path: undefined,
       source: undefined,
-      tried: ["@taskless/vale-darwin-arm64", "PATH"],
+      tried: ["@vale-cli/vale-darwin-arm64", "PATH"],
     });
 
     // Both buckets, or the rule short-circuits on incomplete fixtures and Vale

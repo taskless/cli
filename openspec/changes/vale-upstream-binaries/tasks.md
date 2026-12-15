@@ -7,14 +7,14 @@
 
 ## 2. Switch the CLI's pins and resolver (layer 1)
 
-- [ ] 2.1 In `packages/cli/package.json`, replace the six `@taskless/vale-<platform>` optional dependencies with `@vale-cli/vale-<platform>` at exactly `3.29.0`, and leave `@taskless/vale-grammars` at `3.29.0-20261202070856`. Run `pnpm install` and verify `pnpm-lock.yaml` resolves the six upstream names and none of ours.
-- [ ] 2.2 Set `VALE_BINARY.packagePrefix` to `@vale-cli/vale` in `src/rules/vale/binary.ts`, and rewrite its docblock to say why the naming already fits. Verify `pnpm build && pnpm cli check` runs the Vale engine on this repo with no "Vale binary not found" notice.
-- [ ] 2.3 Add a `platform-binary.test.ts` case that pins the candidate package names for Linux and win32 under the new prefix, with no `-gnu`/`-msvc` suffix. Verified by the test passing, and failing when `toolchainSuffix` is flipped.
-- [ ] 2.4 Update comments that name `@taskless/vale-*` as the binary's source in `capabilities.ts`, `constraints.ts`, `platform-binary.ts`, `vale/formats.ts`, `vale/grammars.ts`, `node/runtimes/index.ts` and `install/pinned-cli.ts`. Verify with `git grep -n "@taskless/vale-" packages/cli/src`, which should show only grammar references.
+- [x] 2.1 In `packages/cli/package.json`, replace the six `@taskless/vale-<platform>` optional dependencies with `@vale-cli/vale-<platform>` at exactly `3.29.0`, and leave `@taskless/vale-grammars` at `3.29.0-20261202070856`. Run `pnpm install` and verify `pnpm-lock.yaml` resolves the six upstream names and none of ours.
+- [x] 2.2 Set `VALE_BINARY.packagePrefix` to `@vale-cli/vale` in `src/rules/vale/binary.ts`, and rewrite its docblock to say why the naming already fits. Verify `pnpm build && pnpm cli check` runs the Vale engine on this repo with no "Vale binary not found" notice.
+- [x] 2.3 Add a `platform-binary.test.ts` case that pins the candidate package names for Linux and win32 under the new prefix, with no `-gnu`/`-msvc` suffix. Verified by the test passing, and failing when `toolchainSuffix` is flipped.
+- [x] 2.4 Update comments that name `@taskless/vale-*` as the binary's source in `capabilities.ts`, `constraints.ts`, `platform-binary.ts`, `vale/formats.ts`, `vale/grammars.ts`, `node/runtimes/index.ts` and `install/pinned-cli.ts`. Verify with `git grep -n "@taskless/vale-" packages/cli/src`, which should show only grammar references.
 
 ## 3. Pin alignment and tests (layer 1)
 
-- [ ] 3.1 Rewrite the Vale case in `engine-version-consistency.test.ts` per design D4: upstream pins equal `VALE_VERSION`, the grammar pin is `VALE_VERSION` or a stamp of it, and no `@taskless/vale-<platform>` pin remains. Verify the test passes, then fails when one upstream pin is hand-edited to `3.30.0`.
+- [x] 3.1 Rewrite the Vale case in `engine-version-consistency.test.ts` per design D4: upstream pins equal `VALE_VERSION`, the grammar pin is `VALE_VERSION` or a stamp of it, and no `@taskless/vale-<platform>` pin remains. Verify the test passes, then fails when one upstream pin is hand-edited to `3.30.0`.
 - [ ] 3.2 Update `vale-vendor-contract.test.ts`, `vale-grammars.test.ts`, `vale-run.test.ts`, `vale-verify.test.ts` and `vale-orchestration.test.ts` wherever they name the platform packages. Verified by `pnpm --filter @taskless/cli test` passing with the vendor contract block for 3.29.0 unchanged.
 - [ ] 3.3 Update the `update` recipe (`src/agent/update.md`) where it describes where Vale comes from, and regenerate `assets/reference.json` (`pnpm --filter @taskless/cli reference`). Verified by `reference.test.ts` passing.
 

@@ -98,11 +98,11 @@
     "@ast-grep/cli-win32-arm64-msvc": "0.51.3",
     "@ast-grep/cli-win32-ia32-msvc": "0.51.3",
     "@ast-grep/cli-win32-x64-msvc": "0.51.3",
-    "@taskless/vale-darwin-arm64": "3.29.0-20261202070856",
-    "@taskless/vale-darwin-x64": "3.29.0-20261202070856",
-    "@taskless/vale-linux-arm64": "3.29.0-20261202070856",
-    "@taskless/vale-linux-x64": "3.29.0-20261202070856",
-    "@taskless/vale-win32-arm64": "3.29.0-20261202070856",
-    "@taskless/vale-win32-x64": "3.29.0-20261202070856"
+    "@vale-cli/vale-darwin-arm64": "3.29.0",
+    "@vale-cli/vale-darwin-x64": "3.29.0",
+    "@vale-cli/vale-linux-arm64": "3.29.0",
+    "@vale-cli/vale-linux-x64": "3.29.0",
+    "@vale-cli/vale-win32-arm64": "3.29.0",
+    "@vale-cli/vale-win32-x64": "3.29.0"
   }
 }

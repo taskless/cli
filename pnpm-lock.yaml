@@ -166,24 +166,24 @@ importers:
       '@ast-grep/cli-win32-x64-msvc':
         specifier: 0.51.3
         version: 0.51.3
-      '@taskless/vale-darwin-arm64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
-      '@taskless/vale-darwin-x64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
-      '@taskless/vale-linux-arm64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
-      '@taskless/vale-linux-x64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
-      '@taskless/vale-win32-arm64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
-      '@taskless/vale-win32-x64':
-        specifier: 3.29.0-20261202070856
-        version: 3.29.0-20261202070856
+      '@vale-cli/vale-darwin-arm64':
+        specifier: 3.29.0
+        version: 3.29.0
+      '@vale-cli/vale-darwin-x64':
+        specifier: 3.29.0
+        version: 3.29.0
+      '@vale-cli/vale-linux-arm64':
+        specifier: 3.29.0
+        version: 3.29.0
+      '@vale-cli/vale-linux-x64':
+        specifier: 3.29.0
+        version: 3.29.0
+      '@vale-cli/vale-win32-arm64':
+        specifier: 3.29.0
+        version: 3.29.0
+      '@vale-cli/vale-win32-x64':
+        specifier: 3.29.0
+        version: 3.29.0
 
   packages/vale-darwin-arm64: {}
 
@@ -894,38 +894,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@taskless/vale-darwin-arm64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-2qOHUYFGGbYN2NKbUVrTPilGC2VbkkAdVul4HPZoRqDHLhokhhlCkZxgmt2RZSO+ZV0IoqQinY+no3/80EobLA==}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@taskless/vale-darwin-x64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-Tq8obDrxNOYLSjCJn8jxbqQHwzW4ZcomrVVoeHYR13yrOSJk7joWRJaOrzlSKGVkmObqry9oEqWM1bX+AqXAXw==}
-    cpu: [x64]
-    os: [darwin]
-
   '@taskless/vale-grammars@3.29.0-20261202070856':
     resolution: {integrity: sha512-ySvPsgO/VjfWyB8jvt5gW79Q26ViomTEoqkGAeKKfVWyWVyrcUj2t6LwC5ZUJJ9vqEkQujbAUTqYIztaAuronQ==}
-
-  '@taskless/vale-linux-arm64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-3Bs575BSJFKv05YZy3+xoV9eTte+nSy/SaL0aqkdQVInJ53FXR8ldxedNib90rBiykgJvmkAz5FKFEzh9vKyFg==}
-    cpu: [arm64]
-    os: [linux]
-
-  '@taskless/vale-linux-x64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-bP0u6YekPbdxJSvtys14VYO5EZwck0Ul2P+2GCSIC196BOoDunLSWzyZa6OcBIq13Sjodb38wUKNgRGAHTw+Lg==}
-    cpu: [x64]
-    os: [linux]
-
-  '@taskless/vale-win32-arm64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-yedhupVU2JZu1Y7NzXJfWKM574XxygJIleoBhUaGEO5wGfT+e5PspQbs3hojb/B0aufy9e8fk13ma+Kxqqhf2Q==}
-    cpu: [arm64]
-    os: [win32]
-
-  '@taskless/vale-win32-x64@3.29.0-20261202070856':
-    resolution: {integrity: sha512-8kBVU6QmUiVCSFu7eOndisxXuLzSO4yp9h82iHe0aD6ePO2ZkuHtFIvESFpqfrubufYZiM4nrgAvDaEyJammkQ==}
-    cpu: [x64]
-    os: [win32]
 
   '@tybys/wasm-util@0.10.4':
     resolution: {integrity: sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A==}
@@ -1117,6 +1087,36 @@ packages:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
     resolution: {integrity: sha512-nAB74NfSNKknqQ1RrYj6uz8FcXEomu/MATJZxh/x+BArzN2U3JbOYC0APYzUIGhVY3m5hRxA8VPNdPBoG8txlA==}
+    cpu: [x64]
+    os: [win32]
+
+  '@vale-cli/vale-darwin-arm64@3.29.0':
+    resolution: {integrity: sha512-7CStV4tK/3HAe6g+ecQhFj+5DUqODhv33tgWfDDW1+C4/ZxPJ/0qCD4hb6/TyUWFm3nGgGuHoi6mgoGeZyMWJQ==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@vale-cli/vale-darwin-x64@3.29.0':
+    resolution: {integrity: sha512-LRJNfWY5RzM+qgZLNB4xcaFEw2HFEGlKR0Yrw06p0uiG92MF7ZlFPuD231J4mTNYAYyi/xGQ+yLd5mUGnrniFw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@vale-cli/vale-linux-arm64@3.29.0':
+    resolution: {integrity: sha512-gQ0xTVbwenMrxY9yZ3zlaK2i9OvZ4DVUV/2K+m2rvV7u4kfJCgLUQmfeFtLOxAjqJxlid8IfhOp4U0wQK3vc4g==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@vale-cli/vale-linux-x64@3.29.0':
+    resolution: {integrity: sha512-kdylEcnRx45gjZ6uY/Z9nnT/cXk/y8xiOWRvsRrH3B+zqMYoo3qecrBivSD+G1DXoL2fSDPojED3irHu8iRxig==}
+    cpu: [x64]
+    os: [linux]
+
+  '@vale-cli/vale-win32-arm64@3.29.0':
+    resolution: {integrity: sha512-YV9d02Otkq2/0YdJYch3npi10shqfadbUTIqUfXWWVhd++WwCVRueRmFz7eTMisVEQhVzc7mfQigcnHJy6da6g==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@vale-cli/vale-win32-x64@3.29.0':
+    resolution: {integrity: sha512-iWZ53omWN7ZramARAgONYaNdId+OpuNKWVIftNsHdh30IxsWFcnp11vkru277dVaTn/3OYnGDLaCKjFpY/7Oow==}
     cpu: [x64]
     os: [win32]
 
@@ -3382,25 +3382,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@taskless/vale-darwin-arm64@3.29.0-20261202070856':
-    optional: true
-
-  '@taskless/vale-darwin-x64@3.29.0-20261202070856':
-    optional: true
-
   '@taskless/vale-grammars@3.29.0-20261202070856': {}
-
-  '@taskless/vale-linux-arm64@3.29.0-20261202070856':
-    optional: true
-
-  '@taskless/vale-linux-x64@3.29.0-20261202070856':
-    optional: true
-
-  '@taskless/vale-win32-arm64@3.29.0-20261202070856':
-    optional: true
-
-  '@taskless/vale-win32-x64@3.29.0-20261202070856':
-    optional: true
 
   '@tybys/wasm-util@0.10.4':
     dependencies:
@@ -3585,6 +3567,24 @@ snapshots:
     optional: true
 
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
+    optional: true
+
+  '@vale-cli/vale-darwin-arm64@3.29.0':
+    optional: true
+
+  '@vale-cli/vale-darwin-x64@3.29.0':
+    optional: true
+
+  '@vale-cli/vale-linux-arm64@3.29.0':
+    optional: true
+
+  '@vale-cli/vale-linux-x64@3.29.0':
+    optional: true
+
+  '@vale-cli/vale-win32-arm64@3.29.0':
+    optional: true
+
+  '@vale-cli/vale-win32-x64@3.29.0':
     optional: true
 
   '@vitest/expect@3.2.4':

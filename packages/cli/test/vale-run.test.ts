@@ -70,7 +70,7 @@ describe("runVale when the binary is missing", () => {
     vi.spyOn(binary, "findValeBinary").mockReturnValue({
       path: undefined,
       source: undefined,
-      tried: ["@taskless/vale-darwin-arm64", "node_modules/.bin", "PATH"],
+      tried: ["@vale-cli/vale-darwin-arm64", "node_modules/.bin", "PATH"],
     });
 
     const outcome = await runVale({ cwd: process.cwd() });
@@ -543,7 +543,7 @@ describe("ValeRunOutcome.blocking", () => {
     vi.spyOn(binary, "findValeBinary").mockReturnValue({
       path: undefined,
       source: undefined,
-      tried: ["@taskless/vale-darwin-arm64", "node_modules/.bin", "PATH"],
+      tried: ["@vale-cli/vale-darwin-arm64", "node_modules/.bin", "PATH"],
     });
 
     expect(await runVale({ cwd: process.cwd() })).toMatchObject({
