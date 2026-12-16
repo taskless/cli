@@ -149,7 +149,8 @@ export const reportCommand = defineCommand({
       }
 
       const now = new Date();
-      const report = assembleReport(await buildDraft(cwd), facts, now);
+      const draft = await buildDraft(cwd);
+      const report = assembleReport(draft, facts, now);
 
       const issues = reportSchemaIssues(report);
       if (issues.length > 0) {
@@ -169,6 +170,7 @@ export const reportCommand = defineCommand({
 
       const summary = renderSummary({
         report,
+        unmeasured: draft.unmeasured,
         url: published.url,
         expiresAt: published.expiresAt,
         record,

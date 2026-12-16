@@ -17,6 +17,15 @@ function result(ruleId: string, file: string): CheckResult {
   };
 }
 
+/** ast-grep's own hint about a directive that suppresses nothing. */
+function unusedSuppression(file: string): CheckResult {
+  return {
+    ...result("unused-suppression", file),
+    severity: "hint",
+    message: "Unused 'ast-grep-ignore' directive.",
+  };
+}
+
 const sg = (id: string): CountedRule => ({ id, engine: "sg" });
 const vale = (id: string): CountedRule => ({ id, engine: "vale" });
 
@@ -111,5 +120,65 @@ describe("countFindings", () => {
       measured: false,
       reason: "results named rules the report does not have: renamed",
     });
+  });
+
+  it("ignores ast-grep's unused-suppression hints and keeps the counts", () => {
+    const measurement = countFindings({
+      cwd,
+      rules: [sg("a"), sg("b")],
+      failures: [],
+      results: [
+        unusedSuppression("src/x.ts"),
+        result("a", "src/x.ts"),
+        unusedSuppression("src/only-a-hint.ts"),
+      ],
+    });
+    expect(measurement).toEqual({
+      measured: true,
+      perRule: new Map([
+        ["a", { violations: 1, files: 1 }],
+        ["b", { violations: 0, files: 0 }],
+      ]),
+      findings: { violations: 1, files: 1 },
+    });
+  });
+
+  it("still refuses another unknown rule id beside the hints", () => {
+    const measurement = countFindings({
+      cwd,
+      rules: [sg("a")],
+      failures: [],
+      results: [unusedSuppression("src/x.ts"), result("renamed", "src/y.ts")],
+    });
+    expect(measurement).toEqual({
+      measured: false,
+      reason: "results named rules the report does not have: renamed",
+    });
+  });
+
+  it("counts a user's own rule named unused-suppression, without the hints", () => {
+    const measurement = countFindings({
+      cwd,
+      rules: [sg("unused-suppression")],
+      failures: [],
+      results: [
+        result("unused-suppression", "src/x.ts"),
+        unusedSuppression("src/y.ts"),
+      ],
+    });
+    expect(measurement).toMatchObject({
+      measured: true,
+      findings: { violations: 1, files: 1 },
+    });
+  });
+
+  it("refuses a rule whose body id is unused-suppression but whose directory is not", () => {
+    const measurement = countFindings({
+      cwd,
+      rules: [sg("a")],
+      failures: [],
+      results: [result("unused-suppression", "src/x.ts")],
+    });
+    expect(measurement.measured).toBe(false);
   });
 });

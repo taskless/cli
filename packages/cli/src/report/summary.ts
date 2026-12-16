@@ -73,15 +73,46 @@ function surfacedLine(report: ReportV1): string {
   return `Raised in review from ${from} to ${to}: ${plural(comments, "comment", "comments")} across ${plural(prs, "pull request", "pull requests")}.`;
 }
 
+/**
+ * What the rules found, or that it was not counted and why.
+ *
+ * Never silent: a report without counts reads as one whose rules found
+ * nothing unless the summary says otherwise. The reason is the draft's when
+ * the scan was not countable, and the legacy rules' when the facts added some.
+ */
+function findingsLine(
+  report: ReportV1,
+  unmeasured: string | undefined
+): string {
+  const { findings, rules } = report;
+  if (findings !== undefined) {
+    return `Found in the code today: ${plural(findings.violations, "problem", "problems")} in ${plural(findings.files, "file", "files")}.`;
+  }
+  const reasons: string[] = [];
+  if (unmeasured !== undefined) {
+    // An engine failure can carry the engine's own multi-line output.
+    reasons.push(unmeasured.replaceAll(/\s+/g, " ").trim());
+  }
+  const legacy = rules.filter((rule) => rule.tier === "legacy");
+  if (legacy.length > 0) {
+    reasons.push(
+      `the CLI does not run rules written into another linter: ${legacy.map((rule) => rule.id).join(", ")}`
+    );
+  }
+  const why = reasons.length === 0 ? "" : ` (${reasons.join("; ")})`;
+  return `Found in the code today: not counted${why}. The report shows no problem counts.`;
+}
+
 export function renderSummary(options: {
   report: ReportV1;
+  /** The draft's reason for having no counts, when it has none. */
+  unmeasured?: string;
   url: string;
   expiresAt: string;
   record: string;
   invocation: string;
 }): string {
-  const { report, url, expiresAt, record, invocation } = options;
-  const { findings } = report;
+  const { report, unmeasured, url, expiresAt, record, invocation } = options;
   const lines = [
     "Taskless report published",
     "",
@@ -90,11 +121,7 @@ export function renderSummary(options: {
       (rule) => `  - ${rule.title} (${tierLabel(rule)})${evidenceSuffix(rule)}`
     ),
     "",
-    ...(findings === undefined
-      ? []
-      : [
-          `Found in the code today: ${plural(findings.violations, "problem", "problems")} in ${plural(findings.files, "file", "files")}.`,
-        ]),
+    findingsLine(report, unmeasured),
     surfacedLine(report),
     "",
     `View it: ${url}`,
