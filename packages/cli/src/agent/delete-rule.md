@@ -1,4 +1,4 @@
-# Topic: delete-rule     (CLI v%(CLI_VERSION)s / topic v6)
+# Topic: delete-rule     (CLI v%(CLI_VERSION)s / topic v7)
 
 <!-- include: commandRule -->
 
@@ -24,8 +24,7 @@ picking one.
 ## Steps
 
 1. **Identify the rule.** If the user named one, use it. Otherwise,
-   list the engine directories under `.taskless/rules/` and ask which
-   rule. Confirm the user's intent, deletion is destructive.
+   run `%(TASKLESS_CLI)s rule list --json` and ask which rule. Confirm the user's intent, deletion is destructive.
 
 2. **Invoke the CLI.** Run:
    ```
