@@ -1,4 +1,4 @@
-# Topic: improve-rule     (CLI v%(CLI_VERSION)s / topic v14)
+# Topic: improve-rule     (CLI v%(CLI_VERSION)s / topic v15)
 
 <!-- include: commandRule -->
 
@@ -37,8 +37,7 @@ If the user wants the local-only flow (no API call), fetch
    tell the user to upgrade the CLI.
 
 2. **Identify the rule to improve.** If the user named one, use it.
-   Otherwise, list the rule directories under `.taskless/rules/<engine>/`
-   and ask which one. Read the existing rule files so you can summarize
+   Otherwise, run `%(TASKLESS_CLI)s rule list --json` and ask which one. Read the existing rule files so you can summarize
    what the rule does.
 
 3. **Take the rule id from the directory name.** It is the `<id>` in

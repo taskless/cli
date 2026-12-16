@@ -28,7 +28,8 @@ import {
   requestErrorText,
   type Delivered,
 } from "../rules/generate";
-import { RULES_DIRECTORY } from "../rules/layout";
+import { listRuleIds } from "../rules/engines";
+import { ENGINES, RULES_DIRECTORY, TASKLESS_DIRECTORY } from "../rules/layout";
 import { unsupportedMessage } from "../rules/unsupported";
 import {
   inputSchema as createInputSchema,
@@ -38,6 +39,7 @@ import {
   inputSchema as improveInputSchema,
   outputSchema as improveOutputSchema,
 } from "../schemas/rules-improve";
+import { outputSchema as listOutputSchema } from "../schemas/rules-list";
 import { outputSchema as metaOutputSchema } from "../schemas/rules-meta";
 import { outputSchema as recoverOutputSchema } from "../schemas/rules-recover";
 import { outputSchema as revisionsOutputSchema } from "../schemas/rules-revisions";
@@ -960,12 +962,75 @@ const revisionsCommand = defineCommand({
   },
 });
 
+const listCommand = defineCommand({
+  meta: {
+    name: "list",
+    description: "List the rules in this project",
+  },
+  args: {
+    dir: { type: "string", description: "Working directory" },
+    json: { type: "boolean", description: "Output as JSON", default: false },
+    ...localModeFlags("Accepted for compatibility; list is purely local"),
+  },
+  async run({ args }) {
+    const cwd = resolve(args.dir ?? process.cwd());
+
+    // An older scaffold keeps rules where this CLI does not look, so listing
+    // one would answer "no rules" for a project that has some.
+    try {
+      await ensureSchema(cwd, "refuse");
+    } catch (error) {
+      if (!(error instanceof CLIError)) throw error;
+      if (args.json) {
+        writeJsonError(error.code ?? "INTERNAL_ERROR", error.message);
+      } else {
+        console.error(`Error: ${error.message}`);
+      }
+      process.exitCode = 1;
+      throw new CLIError(error.message, error.code, { reported: true });
+    }
+
+    const rules = [];
+    for (const engine of ENGINES) {
+      for (const ruleId of await listRuleIds(cwd, engine)) {
+        rules.push({
+          ruleId,
+          engine,
+          path: `${TASKLESS_DIRECTORY}/${RULES_DIRECTORY}/${engine}/${ruleId}`,
+        });
+      }
+    }
+
+    if (args.json) {
+      console.log(
+        JSON.stringify(listOutputSchema.parse({ success: true, rules }))
+      );
+      return;
+    }
+    if (rules.length === 0) {
+      console.log(
+        `No rules found under ${TASKLESS_DIRECTORY}/${RULES_DIRECTORY}/.`
+      );
+      return;
+    }
+    const idWidth = Math.max(...rules.map((rule) => rule.ruleId.length));
+    const engineWidth = Math.max(...ENGINES.map((engine) => engine.length));
+    for (const { ruleId, engine, path } of rules) {
+      console.log(
+        `${ruleId.padEnd(idWidth)}  ${engine.padEnd(engineWidth)}  ${path}`
+      );
+    }
+  },
+});
+
 export const ruleCommand = defineCommand({
   meta: {
     name: "rule",
-    description: "Manage Taskless rules",
+    description:
+      "List, create, improve, delete, restore or roll back Taskless rules",
   },
   subCommands: {
+    list: listCommand,
     create: createCommand,
     improve: improveCommand,
     meta: metaCommand,

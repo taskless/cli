@@ -55,6 +55,7 @@ git diff --no-ext-diff --no-color main...HEAD \
   | ./.taskless/bin/cli.mjs check --diff                        # PR-only scan
 ./.taskless/bin/cli.mjs check --json                            # machine-readable
 ./.taskless/bin/cli.mjs check --json --summary                  # per-rule counts only
+./.taskless/bin/cli.mjs rule list                               # the rules in this project
 ```
 
 `--diff` reads a unified diff on stdin (or `--diff=<file>`) and checks every file
