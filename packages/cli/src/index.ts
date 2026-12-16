@@ -32,6 +32,7 @@ import {
   shouldLaunchWizard,
   wizardBlocker,
 } from "./util/interactive";
+import { unknownCommandMessage } from "./util/unknown-command";
 import { spacedValueFlagMessage } from "./util/value-flags";
 import { showResolvedUsage } from "./util/help";
 import { getCliPrefix } from "./util/package-manager";
@@ -201,6 +202,25 @@ async function requireRecordedVersionForRun(
   }
 }
 
+/**
+ * Refuse a command the CLI does not have: one JSON envelope on stdout under
+ * `--json`, otherwise the reason on stderr and the usage of the command that
+ * was reached on stdout. Thrown with its code, so `cli_error` records a usage
+ * error rather than an internal one.
+ */
+async function requireKnownCommand(rawArguments: string[]): Promise<void> {
+  const message = await unknownCommandMessage(main, rawArguments);
+  if (message === undefined) return;
+  if (rawArguments.includes("--json")) {
+    writeJsonError("INVALID_INPUT", message);
+  } else {
+    console.error(`Error: ${message}`);
+    await showResolvedUsage(main, rawArguments);
+  }
+  process.exitCode = 1;
+  throw new CLIError(message, "INVALID_INPUT", { reported: true });
+}
+
 // main loop to run cli and make every attempt to shut down gracefully
 // Every flag value is inside its token (`--dir=<path>`), so citty's subcommand
 // resolution, which takes the first token not starting with `-`, never mistakes
@@ -230,6 +250,9 @@ try {
     const spaced = await spacedValueFlagMessage(main, rawArguments);
     if (spaced === undefined) {
       await requireRecordedVersionForRun(rawArguments);
+      // After the version gate: the version the project records may have a
+      // command this one does not, and the gate names that version.
+      await requireKnownCommand(rawArguments);
       await runCommand(main, { rawArgs: rawArguments });
     } else {
       if (rawArguments.includes("--json")) {

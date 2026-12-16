@@ -41,14 +41,21 @@ export async function resolveCommandChain<T extends ArgsDef = ArgsDef>(
   const chain = [command];
   for (const name of splitRawArguments(rawArguments).positionals) {
     const subCommands = await resolveValue(command.subCommands);
-    const child = subCommands
-      ? await resolveValue(subCommands[name])
-      : undefined;
+    // An own-property test, so `constructor` is a typo and not a command.
+    const child =
+      subCommands && Object.hasOwn(subCommands, name)
+        ? await resolveValue(subCommands[name])
+        : undefined;
     if (!child) break;
     command = child;
     chain.push(command);
   }
   return chain;
+}
+
+/** The subcommands `command` defines, in the order it defines them. */
+export async function subCommandNames(command: CommandDef): Promise<string[]> {
+  return Object.keys((await resolveValue(command.subCommands)) ?? {});
 }
 
 /**
