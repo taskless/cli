@@ -321,6 +321,7 @@ const findingsFor = (source: string) =>
         JSON.parse(line) as {
           ruleId: string;
           severity: string;
+          message: string;
           text: string;
           note: unknown;
         }
@@ -1569,6 +1570,9 @@ withSg("ast-grep vendor contract", () => {
         ["unused-suppression", "hint"],
       ]);
       expect(findings[1]?.note).toBeNull();
+      // `report/findings.ts` matches this wording to keep the hints out of a
+      // report's counts. If it changes here, change it there.
+      expect(findings[1]?.message).toBe("Unused 'ast-grep-ignore' directive.");
     });
   });
 

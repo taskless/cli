@@ -22,6 +22,25 @@ export type Measurement =
   | { measured: true; perRule: Map<string, Findings>; findings: Findings }
   | { measured: false; reason: string };
 
+/**
+ * Whether a result is ast-grep's own hint about an `ast-grep-ignore` comment
+ * that suppresses nothing, rather than a match of any rule.
+ *
+ * Told apart by the message as well as the id, because
+ * `unused-suppression` is also a name a user's rule may have: ast-grep reports
+ * that rule's matches and its own hints under the one id. A rule that has the
+ * id keeps its matches, and one whose directory is named something else is
+ * still unattributed. If ast-grep rewords the hint, reports go back to
+ * unmeasured rather than to a wrong count, and the vendor contract test fails.
+ */
+function isUnusedSuppressionHint(result: CheckResult): boolean {
+  return (
+    result.source === "ast-grep" &&
+    result.ruleId === "unused-suppression" &&
+    result.message === "Unused 'ast-grep-ignore' directive."
+  );
+}
+
 export function countFindings(options: {
   cwd: string;
   rules: CountedRule[];
@@ -53,6 +72,9 @@ export function countFindings(options: {
   const allFiles = new Set<string>();
   const unattributed = new Set<string>();
   for (const result of results) {
+    // Any repository with its own ast-grep setup has these, since a directive
+    // naming a rule Taskless does not run suppresses nothing here.
+    if (isUnusedSuppressionHint(result)) continue;
     const ruleFiles = files.get(result.ruleId);
     if (ruleFiles === undefined) {
       // ast-grep reports under the `id:` in the rule body. When that differs

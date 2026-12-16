@@ -840,9 +840,13 @@ function ruleWithEvidence(
   };
 }
 
-function summaryOf(draft: ReportDraft): string {
+function summaryOf(
+  draft: ReportDraft,
+  facts: ReportFacts = factsFor(["a", "b", "c"])
+): string {
   return renderSummary({
-    report: assembleReport(draft, factsFor(["a", "b", "c"])),
+    report: assembleReport(draft, facts),
+    unmeasured: draft.unmeasured,
     url: "https://tskl.es/r/abc",
     expiresAt: "2026-11-12T00:00:00Z",
     record: "2026-10-13_142200.json",
@@ -968,12 +972,45 @@ describe("renderSummary", () => {
     expect(summary).not.toContain("reviews");
   });
 
-  it("states no problem count it does not have", () => {
-    const summary = summaryOf(
-      draftOf(["a", "b", "c"].map((id) => localRule(id)))
+  it("says the count is missing, and why when the draft knows", () => {
+    const rules = ["a", "b", "c"].map((id) => localRule(id));
+    expect(summaryOf(draftOf(rules))).toContain(
+      "\nFound in the code today: not counted. The report shows no problem counts.\nRaised in review"
     );
-    expect(summary).not.toContain("Found in the code today");
-    expect(summary).toContain("Raised in review");
+    // An engine's multi-line output stays on the one line.
+    expect(
+      summaryOf(
+        draftOf(rules, {
+          unmeasured: "the scan did not complete: boom\n  at x",
+        })
+      )
+    ).toContain(
+      "\nFound in the code today: not counted (the scan did not complete: boom at x). The report shows no problem counts.\nRaised in review"
+    );
+  });
+
+  it("names the legacy rules that withdrew the counts", () => {
+    const summary = summaryOf(
+      draftOf(
+        ["a", "b", "c"].map((id) => localRule(id, { violations: 1, files: 1 })),
+        { findings: { violations: 3, files: 1 } }
+      ),
+      factsFor(["a", "b", "c"], {
+        legacy: [
+          {
+            id: "eslint-rule",
+            title: "No default exports",
+            explain: "Holding it keeps review on design instead of style.",
+            surfaced: { prs: 1, reviewComments: 1 },
+            tool: "eslint",
+            language: "TypeScript",
+          },
+        ],
+      })
+    );
+    expect(summary).toContain(
+      "Found in the code today: not counted (the CLI does not run rules written into another linter: eslint-rule)."
+    );
   });
 });
 
@@ -1280,6 +1317,20 @@ describe("taskless report", () => {
     expect(draft.missing).toContain("rules[alpha]");
   });
 
+  it("keeps the counts when a directive suppresses nothing", async () => {
+    // A directive for a rule Taskless does not run, as any repository with its
+    // own ast-grep setup has. ast-grep answers with a hint of its own.
+    await writeFile(
+      join(cwd, "three.ts"),
+      "// ast-grep-ignore: their-own-rule\nconst a = 1;\n"
+    );
+    const { stdout, exitCode } = await run(["report"]);
+    expect(exitCode).toBe(0);
+    const draft = JSON.parse(stdout) as ReportDraft;
+    expect(draft.unmeasured).toBeUndefined();
+    expect(draft.findings).toEqual({ violations: 4, files: 2 });
+  });
+
   it("publishes, records, summarizes, and deletes", async () => {
     const fake = await fakeTsklEs((request, base) =>
       request.method === "POST"
@@ -1458,7 +1509,7 @@ describe("taskless report", () => {
     // The counting and estimating guidance is on demand (#672); --full prints it.
     const { stdout, exitCode } = await run(["agent", "report", "--full"]);
     expect(exitCode).toBe(0);
-    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v12\)/m);
+    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v13\)/m);
     const flat = stdout.replaceAll(/\s+/g, " ");
     const counting = flat.slice(flat.indexOf("## Counting evidence"));
     expect(counting).toContain(
