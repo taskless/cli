@@ -312,14 +312,17 @@ subheading, a list, a fenced block and a link:
 - *Block structure works.* `document`, `section`, `atx_heading`,
   `setext_heading`, `fenced_code_block`, `list_item` and
   `paragraph` all match, and headings discriminate by level:
-  `# $T` matches only the h1, `## $T` only the h2.
+  `# $T` matches only the h1, `## $T` only the h2. The finding is the
+  marker alone, though, and `$T` binds nothing; `create-sg-rule` has
+  the kind form that reports the whole heading.
 - *Everything inside a line does not.* A paragraph's contents are
   one opaque `inline` node. There is no `link` node, no `emphasis`,
   no `strong_emphasis`. `kind: link` does not quietly find nothing:
   it is a config error (`Kind 'link' is invalid`) that exits 8 and
   takes every other rule's report down with it, the same shape as
-  `C#` above. The quiet version is the pattern form, where
-  `[$T]($U)` parses, runs, and matches nothing forever.
+  `C#` above. The pattern form, `[$T]($U)`, runs and matches by
+  punctuation alone: any line with brackets before parentheses,
+  links or not, with nothing bound.
 - So "no bare URLs", "link text must not read 'click here'", "no
   bold inside a heading" feel structural and are not `sg` rules.
   The evidence is words inside a line, which is Vale's.
