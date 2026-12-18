@@ -1,5 +1,46 @@
 # @taskless/cli
 
+## 0.14.1
+
+[Compare with v0.14.0](https://github.com/taskless/cli/compare/v0.14.0...v0.14.1)
+
+### Patch Changes
+
+- a81dc1c: Update the bundled ast-grep to 0.51.4 (from 0.51.3). Only `Markdown` rules report differently. A heading pattern such as `# $T` now reports just the `#` and binds nothing to `$T`. An inline pattern such as `[$T]($U)`, which used to match nothing, now matches any line with the same punctuation in the same order, whether or not it holds a link. `taskless agent update` names both, and `taskless agent create-sg-rule` gives a kind-based heading rule that reports the whole heading.
+- 6d0719d: Publish the ast-grep rule JSON Schema as `@taskless/cli/ast-grep-rule-schema`, importable from a Worker. `astGrepRuleJsonSchema` is the schema `validate` applies, with the `sg-regex-needs-kind` constraint as `if`/`then`; `upstreamAstGrepRuleJsonSchema` is ast-grep's own schema verbatim, for tooling that cannot read `if`/`then`, and `findRegexWithoutKind` checks the constraint it drops. `withTasklessConstraints` adds the constraints to a schema, and `AST_GREP_VERSION` names the ast-grep release both come from.
+- 939bb66: The ast-grep rule schema now comes from one zod schema, generated from ast-grep's `rule.json` with every upgrade. `validate` parses with it, and the JSON Schemas `@taskless/cli/ast-grep-rule-schema` publishes are compiled from it with ast-grep's definition names intact. The entry also publishes the zod schemas (`astGrepRuleSchema` with the Taskless constraints, `upstreamAstGrepRuleSchema` without) and the `AstGrepRule`, `SerializableRule` and `Relation` types.
+- f8cc719: A logged-in `taskless check` reports each run to the organization the token belongs to, so it can see what its rules catch. The report holds the `check --json` `summary` (finding counts per rule, by severity and file count), the rule count, the exit code and duration, the commit and branch, whether the run was in CI, and whether `--diff` or `--rule` narrowed it. It never holds a path, code, or a finding's message. It is not telemetry, so `TASKLESS_TELEMETRY_DISABLED` and `"telemetry": false` do not stop it; logged out, or with `--local`, nothing is sent. Sending is best-effort and bounded to a few seconds: a failure never changes `check`'s output or exit code.
+- c01fb2d: `taskless check --strict` exits 1 when a rule did not run. Without it, runtime rules skipped because the run is logged out, the Taskless service is unreachable, or the rule was not verified are reported and leave the exit code at 0, and so are Vale rules on a machine with no Vale binary. With it, each is named in the output and in `failures` under `--json`. Use it in a pipeline that sets `TASKLESS_TOKEN`, so a missing secret fails the job instead of passing it. Static rules that ran unverified do not count as skipped, and the default is unchanged.
+- 0e85ff0: `@taskless/cli/prompts` breaks a recipe into named, nested pieces that a host can reuse, replace or remove. The header, each section, each marked passage and each shared passage is a piece. `getPrompt(topic, { pieces: { header: "", steps: { learnFormat: "…" }, readingKinds: "" } })` changes a recipe in place, with a string, a function, or an object that goes inside. `getPiece(file, slot?, raw?)` returns any piece on its own, `listPieces(file)` names them, and `values` renders raw text.
+
+  This replaces the Boolean options and the instruction accessors. To update:
+  - `header: false` is `pieces: { header: "" }`.
+  - `mechanics: false` is gone. Replace or remove the pieces that name a command.
+  - `directive: true` is gone. Append to the header with a `header` function.
+  - `anonymous: true` is `variant: "local"`.
+  - `getInstructions(topic).text` is `getPrompt(topic)`.
+  - `getRawInstructions(topic)` is `getPiece(topic, undefined, true)`, rendered with `values` where `defaults` was.
+
+  Every passage in `create-sg-rule`, `create-vale-rule` and `route` that only a local agent can follow sits in a piece a host can remove, and a test keeps it that way. `route` now names other recipes by topic, with the command that fetches one given once.
+
+- 1137ff3: `taskless report` keeps its problem counts in a repository that has unused `ast-grep-ignore` comments. ast-grep answers such a comment with an `unused-suppression` hint of its own, including when the comment names a rule Taskless does not run, and one hint used to drop every count from the report. The hints are no longer counted or treated as an unknown rule.
+
+  When a report does have no counts, the summary printed after publishing now says so, and why when the reason is known, instead of leaving the line out.
+
+- 88902c0: `taskless rule list` prints the rules in a project: each rule's id, its engine, and its directory. With `--json` it prints `{ success, rules: [{ ruleId, engine, path }] }`, and `path` is what `validate` and `verify` take. It reads the disk only, so it needs no login or network. A project with no rules gets an empty list, and one whose `.taskless/` is older than the CLI is told to run `init`.
+- 790bfa7: A command the CLI does not have, such as `taskless rule bogus`, is now reported as a usage error. The message names the commands that do exist, the usage of the command you reached is printed, and `--json` gets an `INVALID_INPUT` envelope on stdout. It used to print only ``Unknown command `bogus` ``, with nothing on stdout even under `--json`. A command group run with no command, such as `taskless rule`, is answered the same way. The exit code is still 1.
+- f3d6d01: Update the bundled Vale to 3.31.0.
+
+  **Check your Vale rules when you upgrade.** Vale now refuses a rule that is missing a field its check needs, such as `tokens` on an `existence` rule, and reads those fields in lower case only, so `Tokens:` no longer counts. One refused rule stops every Vale rule in the project from reporting. `taskless validate .taskless/rules/vale` names the field and the fix, and `taskless agent update` has the full list under "Migrating to 0.14.1".
+
+  `validate` now also accepts what Vale 3.30 and 3.31 added: `max` and `min` on a `metric` rule, `params` on any rule, `setup` and `timeout` on a `script` rule, the `meta` scopes, and scopes that read one part of the markup, such as `raw & url`.
+
+- 2abd74b: Update the bundled Vale to 3.32.0.
+
+  No Vale rule needs to change. A `spelling` rule no longer reports identifiers inside code comments. `validate` now accepts `scope: comment.doc`, new in this release, which selects documentation comments such as `/**` in JavaScript or `///` in Rust. A `metric` formula can also count writing habits such as `semicolons`, `em_dashes` and `contractions`.
+
+- 2b05a6f: The bundled Vale now comes from Vale's own npm packages, `@vale-cli/vale-<os>-<cpu>`, instead of the `@taskless/vale-<os>-<cpu>` copies this project used to publish. The Vale release is unchanged and the binaries are byte-identical, so rules report what they did before. If your registry or firewall allows packages by name, allow the `@vale-cli` scope. `@taskless/vale-grammars` is still ours and is still installed.
+
 ## 0.14.0
 
 [Compare with v0.13.8](https://github.com/taskless/cli/compare/v0.13.8...v0.14.0)
