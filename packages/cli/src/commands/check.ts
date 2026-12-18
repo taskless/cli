@@ -380,9 +380,12 @@ export const checkCommand = defineCommand({
     // asked for `--summary`. One place builds both, so the early returns
     // below cannot disagree with a full scan about which keys a run carries.
     const summaryOnly = Boolean(args.summary);
-    const findingsFields = (results: CheckResult[]) => ({
+    const findingsFields = (
+      results: CheckResult[],
+      summary = summarizeFindings(cwd, results)
+    ) => ({
       ...(summaryOnly ? {} : { results }),
-      summary: summarizeFindings(cwd, results),
+      summary,
     });
 
     // Set when a scan actually runs; drives cli_check_completed with counts
@@ -759,22 +762,14 @@ export const checkCommand = defineCommand({
           ...dispatched.failures,
           ...strict,
         ];
-        runFacts = {
-          exitCode,
-          ruleCount: scanCounts.ruleCount,
-          // Computed on every run, `--summary` and `--json` or not: it is the
-          // same object `check --json` prints as `summary`.
-          summary: summarizeFindings(cwd, results),
-          scope: {
-            diff: diffSource !== undefined,
-            rules: requestedRules.length > 0,
-          },
-        };
+        // Computed once, on every run, `--summary` and `--json` or not: the
+        // printed `summary` and the run report's are the same object.
+        const summary = summarizeFindings(cwd, results);
 
         if (args.json) {
           const output = checkOutputSchema.parse({
             success: exitCode === 0,
-            ...findingsFields(results),
+            ...findingsFields(results, summary),
             ...(plan.skipped.length > 0 ? { skipped: plan.skipped } : {}),
             ...(allFailures.length > 0 ? { failures: allFailures } : {}),
             // BOTH sources. `plan.notices` carries the repair diagnostics —
@@ -791,7 +786,7 @@ export const checkCommand = defineCommand({
           });
           console.log(JSON.stringify(output));
         } else if (summaryOnly) {
-          console.log(formatSummaryText(summarizeFindings(cwd, results)));
+          console.log(formatSummaryText(summary));
           if (preserve) {
             console.error(`Run directory kept: ${runDirectory}`);
           }
@@ -819,6 +814,18 @@ export const checkCommand = defineCommand({
         if (exitCode !== 0) {
           process.exitCode = exitCode;
         }
+        // Set only once the output is written and the exit code is final, so
+        // a throw while writing (reported as a failed scan) sends nothing
+        // rather than a report that disagrees with what the run printed.
+        runFacts = {
+          exitCode,
+          ruleCount: scanCounts.ruleCount,
+          summary,
+          scope: {
+            diff: diffSource !== undefined,
+            rules: requestedRules.length > 0,
+          },
+        };
       } catch (error) {
         const message = `Error: ${error instanceof Error ? error.message : String(error)}`;
         // A `CLIError` already carries the code an agent branches on, and
