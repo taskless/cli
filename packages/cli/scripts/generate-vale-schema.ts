@@ -88,6 +88,8 @@ const REPORT_PATH = resolve(
 const { findValeBinary } = await import("../src/rules/vale/binary.js");
 const { VALE_VERSION } = await import("../src/rules/capabilities.js");
 const { asValeConfigError } = await import("../src/rules/vale/map.js");
+const { findValeGrammars } = await import("../src/rules/vale/grammars.js");
+const { valeEnvironment } = await import("../src/rules/vale/run.js");
 
 const resolution = findValeBinary();
 if (resolution.path === undefined) {
@@ -97,6 +99,25 @@ if (resolution.path === undefined) {
   );
 }
 const VALE = resolution.path;
+
+/**
+ * The pinned grammars, named to every probe exactly as `check` names them.
+ *
+ * Without them Vale reads source comments by their delimiters, which finds
+ * `comment.line` and `comment.block` but never marks a comment as
+ * documentation, so `comment.doc` (3.32.0) measured silent and was refused by
+ * `validate` while `check` honored it. A missing package is fatal for the same
+ * reason the binary is: the generator would describe a Vale nobody runs.
+ */
+const GRAMMARS = findValeGrammars();
+if (GRAMMARS.path === undefined) {
+  throw new Error(
+    `no pinned Vale grammars (tried ${GRAMMARS.tried.join(", ")}), so source ` +
+      "scopes would be probed on a path `check` never takes. Run `pnpm " +
+      "install` in packages/cli and retry."
+  );
+}
+const VALE_ENV = valeEnvironment(GRAMMARS.path);
 
 {
   const probe = spawnSync(VALE, ["--version"], { encoding: "utf8" });
@@ -193,7 +214,7 @@ function probe(
         "--",
         `doc.${extension}`,
       ],
-      { cwd, encoding: "utf8" }
+      { cwd, encoding: "utf8", env: VALE_ENV }
     );
 
     const stdout = result.stdout ?? "";
@@ -1129,6 +1150,13 @@ const SCOPE_CANDIDATES: readonly ScopeCandidate[] = [
     ext: "ts",
     documented: true,
     note: "the same operand in the TypeScript tier.",
+  },
+  {
+    operand: "comment.doc",
+    fixture: "/**\n * bogus doc\n */\nfunction f() {}\n",
+    ext: "js",
+    documented: true,
+    note: "new in Vale 3.32.0: a comment its language marks as documentation, such as `/**` in JavaScript.",
   },
   {
     operand: "doc(section)",

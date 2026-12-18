@@ -7,6 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { parse as yamlParse } from "yaml";
 
 import { findValeBinary } from "../src/rules/vale/binary";
+import { findValeGrammars } from "../src/rules/vale/grammars";
+import { valeEnvironment } from "../src/rules/vale/run";
 import { VALE_VERSION } from "../src/rules/capabilities";
 import {
   VALE_CHECK_TYPES,
@@ -95,7 +97,9 @@ function runOne(rule: string, control: string, extension: string): ValeVerdict {
         "--",
         `doc.${extension}`,
       ],
-      { cwd, encoding: "utf8" }
+      // The pinned grammars, as `check` names them. Without them Vale reads
+      // source comments by their delimiters, and `comment.doc` never fires.
+      { cwd, encoding: "utf8", env: valeEnvironment(findValeGrammars().path) }
     );
 
     // `--no-exit` suppresses the exit code Vale returns merely for *finding*

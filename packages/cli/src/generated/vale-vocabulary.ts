@@ -186,6 +186,7 @@ export const VALE_SCOPE_OPERANDS = [
   "code",
   "comment",
   "comment.block",
+  "comment.doc",
   "comment.line",
   "emphasis",
   "figure.caption",

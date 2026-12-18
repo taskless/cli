@@ -98,6 +98,7 @@ at expression:1:1; metric.scope: 'true' is not a scope; occurrence.action: expec
 | `comment.block`                   | `.js`   | yes        | fires   |
 | `comment.line`                    | `.ts`   | yes        | fires   |
 | `comment.block`                   | `.ts`   | yes        | fires   |
+| `comment.doc`                     | `.js`   | yes        | fires   |
 | `doc(section)`                    | `.md`   | yes        | fires   |
 | `raw & url`                       | `.md`   | yes        | fires   |
 | `raw & url.bare`                  | `.md`   | yes        | fires   |

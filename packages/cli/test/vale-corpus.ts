@@ -340,6 +340,15 @@ const SCOPES: ValeCorpusEntry[] = [
     control: "/*\n simply block\n*/\nconst x = 1;\n",
     ext: "js",
   },
+  // New in Vale 3.32.0. Only the grammar marks a comment as documentation: the
+  // delimiter fallback Vale uses without one finds the comment but never the
+  // `doc`, so this row measures nothing unless the pinned grammars are named.
+  {
+    name: "scope/comment.doc",
+    scope: "comment.doc",
+    control: "/**\n * simply documented\n */\nfunction f() {}\n",
+    ext: "js",
+  },
   // The same two operands one tier over. `comment.*` is the only family whose
   // membership depends on which parser the extension routes to, so a row that
   // only ever asks JavaScript is asserting less than it looks like it is —

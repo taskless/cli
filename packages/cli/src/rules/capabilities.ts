@@ -280,6 +280,13 @@ const CONVERTER_TIER_PREFIX = "converter:";
  * extensions, so each one still needs `internal/core/format.go` read and the
  * extension probed before a row is added.
  *
+ * 3.31.0 → 3.32.0 MOVED NOTHING. `FormatByExtension` is unchanged. Of the
+ * three files added under `internal/lint/`, `directives.go` and `pagemap.go`
+ * serve scripts and page data, and `code/delimited.go` reads a source file's
+ * comments by their delimiters when its grammar is missing (before, Vale
+ * skipped the file). The CLI always names the pinned grammars, so `check`
+ * never takes that path.
+ *
  * 3.29.0 → 3.31.0 MOVED NOTHING. `FormatByExtension` is unchanged between the
  * two, and the files added under `internal/lint/` split up blocks Vale already
  * read rather than reading a new format.

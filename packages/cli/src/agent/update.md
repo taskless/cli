@@ -1,4 +1,4 @@
-# Topic: update     (CLI v%(CLI_VERSION)s / topic v25)
+# Topic: update     (CLI v%(CLI_VERSION)s / topic v26)
 
 <!-- include: commandRule -->
 
@@ -771,7 +771,7 @@ treatment, which also removes findings inside Markdoc code fences.
 <!-- on-demand -->
 ## Migrating to 0.14.1
 
-Vale moves from 3.29.0 to 3.31.0. **Check the Vale rules before you
+Vale moves from 3.29.0 to 3.32.0. **Check the Vale rules before you
 run anything else.** A rule Vale used to load can now fail, and one
 failing rule stops every Vale rule in the project from reporting.
 
@@ -805,10 +805,17 @@ A key written twice in one rule is also refused now. Delete one.
 it has never matched anything. Use `paragraph` or `sentence` for a rule
 about prose.
 
-**New, and nothing to migrate:** `metric` takes `max` and `min`, any
-rule takes `params`, and `raw & url`, `raw & html` and similar scopes
-read one part of the markup. See
-`%(TASKLESS_CLI)s agent create-vale-rule`.
+**A `spelling` rule reports less in source comments.** Vale 3.32.0
+no longer spells identifiers in code comments, so a finding on a
+function or variable name inside a comment goes away. Nothing to
+change.
+
+**New, and nothing to migrate:** `metric` takes `max` and `min`, and
+its formula can count `semicolons`, `em_dashes`, `contractions` and similar
+habits; any rule takes `params`; `raw & url`, `raw & html` and similar
+scopes read one part of the markup; and `comment.doc` selects
+documentation comments, such as `/**` in JavaScript or `///` in Rust.
+See `%(TASKLESS_CLI)s agent create-vale-rule`.
 
 **ast-grep moves from 0.51.3 to 0.51.4, and only `Markdown` rules
 change.** Find them with `grep -rl 'language: Markdown'
