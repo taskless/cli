@@ -95,11 +95,14 @@ function startMockServer(
 }
 
 /**
- * Every call except the identity lookup, which resolves the org subject and is
- * not a data route: the assertion is that nothing but reconcile touched rules.
+ * Every call except the identity lookup, which resolves the org subject, and
+ * the run report sent after the run: neither is a data route, and the
+ * assertion is that nothing but reconcile touched rules.
  */
 function dataCalls(server: MockServer): string[] {
-  return server.paths.filter((path) => !path.endsWith("/whoami"));
+  return server.paths.filter(
+    (path) => !path.endsWith("/whoami") && !path.endsWith("/runs")
+  );
 }
 
 const ENGINES: Record<string, string> = {

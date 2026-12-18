@@ -113,6 +113,12 @@ CI included.
 
 With any of these set, no client is created and no network request is made.
 
+Separately, a logged-in `check` reports each run to your organization: finding
+counts per rule, the exit code, the commit and branch, and whether it ran in CI,
+never a path, code, or message. That is the organization's own record, not
+telemetry, so the settings above do not affect it. Logged out, or with
+`--local`, nothing is sent.
+
 </details>
 
 ---

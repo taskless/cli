@@ -96,9 +96,10 @@ export interface ActingOrg {
  */
 export async function resolveActingOrg(
   cwd: string,
-  token: string
+  token: string,
+  options: { signal?: AbortSignal } = {}
 ): Promise<ActingOrg> {
-  const whoami = await fetchWhoami(token);
+  const whoami = await fetchWhoami(token, options);
   if (whoami && whoami.orgs.length > 0) {
     const org = await resolveCurrentOrg(cwd, whoami.orgs);
     if (org) {
