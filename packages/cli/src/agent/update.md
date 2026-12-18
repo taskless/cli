@@ -810,6 +810,20 @@ rule takes `params`, and `raw & url`, `raw & html` and similar scopes
 read one part of the markup. See
 `%(TASKLESS_CLI)s agent create-vale-rule`.
 
+**ast-grep moves from 0.51.3 to 0.51.4, and only `Markdown` rules
+change.** Find them with `grep -rl 'language: Markdown'
+.taskless/rules/sg`; if there are none, nothing here applies.
+
+- **A heading pattern such as `# $T` reports only the `#`.** It still
+  fires on the same headings, but the finding is the marker and `$T`
+  is empty, so a message or `fix` that uses `$T` loses it. Rewrite the
+  rule in the kind form `%(TASKLESS_CLI)s agent create-sg-rule` gives
+  for headings, which reports the whole heading again.
+- **An inline pattern such as `[$T]($U)` or `**$B**` now reports.** It
+  used to match nothing. It now matches any line holding the same
+  punctuation in the same order, real link or not, and binds nothing.
+  Such a rule never worked; delete it, or rewrite it as a Vale rule.
+
 <!-- on-demand -->
 ## Errors
 

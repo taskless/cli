@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v20)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v21)
 
 <!-- include: commandRule -->
 
@@ -275,7 +275,8 @@ sometimes what the author meant. Read it and decide.
 | `language:` copied from `detect --json`        | config error, or notice | yes                         |
 <!-- /slot -->
 | `TypeScript` declared over `.tsx` files        | silent                  | only if `files:` names .tsx |
-| an inline construct named in a `Markdown` rule | config error, or silent | the `kind:` form only       |
+| an inline construct named in a `Markdown` rule | config error, or noise  | the `kind:` form only       |
+| `# $T` in a `Markdown` rule                    | matches `#` only        | no                          |
 | `$$$` next to a comma                          | silent                  | as a notice                 |
 | a keyword named as a `kind`                    | config error            | yes                         |
 | a callee rule over `await f<T>(...)`           | silent                  | as a notice                 |
@@ -384,16 +385,16 @@ extensions is two rules, one per parser.
 <!-- slot: markdownBlocks -->
 ### `Markdown` sees blocks only
 
-tree-sitter-markdown splits block and inline grammars and ast-grep
-exposes only the block tree, so `atx_heading`, `setext_heading`,
+ast-grep exposes only tree-sitter-markdown's block grammar, so
+`atx_heading`, `setext_heading`,
 `fenced_code_block`, `list_item`, `paragraph`, `section` and
 `document` are real kinds and everything inside a line is one opaque
 `inline` node. There is no `link`, `emphasis` or `strong_emphasis`
-kind; naming one is a config error, and writing it as a pattern
-(`[$T]($U)`) matches nothing forever with no error at all.
-Workaround: a rule about the words inside a line belongs to Vale, not
-here. ast-grep also has no count and no absence assertion, so "every
-doc has an h1" is not expressible as an `sg` rule at any severity.
+kind; naming one is a config error. As a pattern, `[$T]($U)` matches
+any line with that punctuation in order, link or not. A rule about
+the words inside a line belongs to Vale. ast-grep has no count or
+absence assertion either, so "every doc has an h1" is not an `sg`
+rule at any severity.
 <!-- /slot -->
 
 <!-- on-demand -->
@@ -402,6 +403,31 @@ doc has an h1" is not expressible as an `sg` rule at any severity.
 The rest of the [Quirks](#quirks) table: the ones that come from how a
 pattern or a relational rule is written rather than from the language.
 The relational ones are under [Relational quirks](#relational-quirks).
+
+<!-- slot: markdownHeadingPattern -->
+### A `Markdown` heading pattern reports the marker, not the heading
+
+`# $T` matches every h1 and only h1s, but the finding is the `#`
+alone and `$T` binds nothing, so a message or `fix` that uses `$T` is
+empty.
+For a heading of one level, name the kinds instead. This reports the
+whole heading and binds its text:
+
+```yaml
+rule:
+  kind: atx_heading
+  all:
+    - has:
+        kind: atx_h1_marker
+    - has:
+        kind: inline
+        pattern: $T
+```
+
+Use `atx_h2_marker` and so on for the other levels. A pattern with
+literal heading text and no metavariable (`# Changelog`) still matches
+the whole heading.
+<!-- /slot -->
 
 <!-- slot: separatorTrap -->
 ### `$$$` next to a comma (the separator trap)

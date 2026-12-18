@@ -73,6 +73,7 @@ const PIECES: Record<string, PieceMap> = {
       markdownBlocks: {},
     },
     patternQuirks: {
+      markdownHeadingPattern: {},
       separatorTrap: {},
       keywordKind: { keywordKindWorkaround: {} },
       awaitedGeneric: {},

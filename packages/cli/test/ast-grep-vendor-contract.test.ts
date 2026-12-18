@@ -627,13 +627,17 @@ withSg("ast-grep vendor contract", () => {
       // drops the backticks around each variant and the `severity:` prefix.
       // `validate` rejects this severity against the schema before ast-grep
       // sees it, so no user reads this text through Taskless.
+      //
+      // WORDING CHANGED BACK AT 0.51.4, vocabulary and order unchanged.
+      // serde-saphyr 3 (ast-grep/ast-grep#3146) restores the backticks around
+      // each variant; the `severity:` prefix stays gone.
       const cwd = project({
         rules: { "no-eval": rule("no-eval", "catastrophe") },
         sources: evalSource,
       });
       const result = scan(cwd);
       expect(result.stderr).toContain(
-        "unknown variant `catastrophe`, expected one of off, hint, info, warning, error"
+        "unknown variant `catastrophe`, expected one of `off`, `hint`, `info`, `warning`, `error`"
       );
     });
 
@@ -1020,8 +1024,41 @@ withSg("ast-grep vendor contract", () => {
         .map((line) => (JSON.parse(line) as { text: string }).text.trim());
 
     it("discriminates heading level, so `# $T` is not `## $T`", () => {
-      expect(matchTexts("  pattern: '# $T'")).toEqual(["# Title"]);
-      expect(matchTexts("  pattern: '## $T'")).toEqual(["## Section"]);
+      // NARROWED AT 0.51.4. Through 0.51.3 `# $T` matched the whole heading
+      // and bound `$T` to its text. ast-grep/ast-grep#3115 lets a
+      // metavariable stand in Markdown's inline grammar, and a heading whose
+      // content is only a metavariable now reduces to its marker: the match
+      // is the `#` alone and `$T` binds nothing. Level still discriminates.
+      // The recipes route a heading rule to the kind form pinned below.
+      expect(matchTexts("  pattern: '# $T'")).toEqual(["#"]);
+      expect(matchTexts("  pattern: '## $T'")).toEqual(["##"]);
+    });
+
+    it("matches a whole heading of one level by kind, and binds its text", () => {
+      // The form `create-sg-rule.md` gives for a heading rule. It reports the
+      // whole heading, which `# $T` no longer does.
+      const h1 = scanMarkdown(
+        [
+          "  kind: atx_heading",
+          "  all:",
+          "    - has:",
+          "        kind: atx_h1_marker",
+          "    - has:",
+          "        kind: inline",
+          "        pattern: $T",
+        ].join("\n")
+      )
+        .stdout.split("\n")
+        .filter((line) => line !== "")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              text: string;
+              metaVariables: { single: Record<string, { text: string }> };
+            }
+        );
+      expect(h1.map((m) => m.text.trim())).toEqual(["# Title"]);
+      expect(h1[0]?.metaVariables.single["T"]?.text).toBe("Title");
     });
 
     it("collapses a line's contents into one opaque `inline` node", () => {
@@ -1046,12 +1083,48 @@ withSg("ast-grep vendor contract", () => {
       expect(outcome.stderr).toContain("Kind `link` is invalid");
     });
 
-    it("accepts an inline-shaped PATTERN and matches nothing, silently", () => {
-      // The quiet half of the same gap, and the reason the recipes say this
-      // out loud: no error, no finding, exit 0.
-      const outcome = scanMarkdown("  pattern: '[$T]($U)'");
-      expect(outcome.status).toBe(0);
-      expect(outcome.stdout.trim()).toBe("");
+    it("matches an inline-shaped PATTERN by punctuation alone, binding nothing", () => {
+      // The other half of the same gap. Through 0.51.3 `[$T]($U)` parsed, ran
+      // and matched nothing, silently. ast-grep/ast-grep#3115 made it match:
+      // the pattern reduces to the tokens `[`, `]`, `(` and `)` in that order
+      // inside one `inline` node, with the metavariables dropped. So it finds
+      // the line holding a link, AND a line that merely has brackets before
+      // parentheses, and binds neither `$T` nor `$U`. Still no rule about a
+      // link, now noisy where it was silent; the recipes still route it to
+      // Vale.
+      const cwd = project({
+        rules: { md: markdownRule("  pattern: '[$T]($U)'") },
+        sources: {
+          "docs/a.md": [
+            "A [link](https://example.com) here.",
+            "",
+            "A [bracket] then (paren), no link.",
+            "",
+            "A (paren) then [bracket].",
+            "",
+          ].join("\n"),
+        },
+      });
+      const outcome = scan(cwd);
+      // 1, findings at error severity: a scan that ran, not one that failed.
+      expect(outcome.status).toBe(1);
+      const matches = outcome.stdout
+        .split("\n")
+        .filter((line) => line !== "")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              text: string;
+              metaVariables?: { single: Record<string, unknown> };
+            }
+        );
+      expect(matches.map((m) => m.text.trim())).toEqual([
+        "A [link](https://example.com) here.",
+        "A [bracket] then (paren), no link.",
+      ]);
+      for (const m of matches) {
+        expect(m.metaVariables?.single ?? {}).toEqual({});
+      }
     });
   });
 
