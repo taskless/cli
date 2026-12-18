@@ -6,6 +6,7 @@ import { getApiBaseUrl } from "./config";
 import { parseRefusal, stripControlCharacters, type Refusal } from "./refusal";
 import { buildLauncherPackage, LAUNCHER_PACKAGES } from "../install/launcher";
 import { resolveRunEnvironment } from "../util/adoption-dimensions";
+import type { CheckSummary } from "../schemas/check";
 import { isRecord } from "../util/is-record";
 import { CLI_VERSION, CLI_VERSION_HEADER } from "../version";
 
@@ -641,11 +642,100 @@ export function reconcileRules(
 
 export type WhoamiResult = OkBody<"/cli/api/v2/whoami", "get">;
 
-/** Identity and organizations for the token. */
-export function whoami(token: string): Promise<V2Outcome<WhoamiResult, never>> {
+/**
+ * Identity and organizations for the token. `signal` bounds a caller that
+ * cannot wait, such as the best-effort run report.
+ */
+export function whoami(
+  token: string,
+  options: { signal?: AbortSignal } = {}
+): Promise<V2Outcome<WhoamiResult, never>> {
   const client = createV2Client(token);
   return settle<WhoamiResult, never>(
-    () => client.GET("/cli/api/v2/whoami"),
+    () =>
+      client.GET(
+        "/cli/api/v2/whoami",
+        options.signal === undefined ? {} : { signal: options.signal }
+      ),
+    [] as readonly never[],
+    acceptObject
+  );
+}
+
+// --- Run log ---
+
+/**
+ * The body of `POST /cli/api/v2/runs` (taskless/taskless#772): what one
+ * authenticated `check` found, as counts.
+ *
+ * Declared here until the vendored schema is refreshed, as reconcile's
+ * `environment` is, and for the same reason: the operation is published by
+ * `/cli/api/v2/__schema`, and re-vendoring to pick it up is its own change.
+ * Once it is vendored, derive this from `paths` and delete the declaration.
+ */
+export interface RunReportBody {
+  orgId?: string | number;
+  repositoryUrl: string;
+  /** Made once per run and reused on a retry, so the service stores it once. */
+  runId: string;
+  cliVersion: string;
+  environment: { ci: boolean; provider?: string };
+  git?: { commit?: string; branch?: string };
+  scope?: { diff?: boolean; rules?: boolean };
+  exitCode: number;
+  durationMs?: number;
+  ruleCount: number;
+  summary: CheckSummary;
+}
+
+export interface RunReportResult {
+  runId: string;
+  /** False when a run with this id was already stored. */
+  recorded: boolean;
+}
+
+/**
+ * Record one `check` run with the organization.
+ *
+ * Every non-`200` is an `unavailable` or `unauthorized` outcome rather than a
+ * documented code: the only caller ignores all of them, since a run report can
+ * never change what `check` printed or how it exited. Sent through `fetch`
+ * rather than the typed client because the operation is not in the vendored
+ * schema yet; the base URL and headers are the client's own.
+ */
+export function reportRun(
+  token: string,
+  body: RunReportBody,
+  options: { signal?: AbortSignal } = {}
+): Promise<V2Outcome<RunReportResult, never>> {
+  const baseUrl = getApiBaseUrl().replace(/\/cli\/?$/, "");
+  return settle<RunReportResult, never>(
+    async () => {
+      const response = await fetch(
+        new Request(`${baseUrl}/cli/api/v2/runs`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            [CLI_VERSION_HEADER]: CLI_VERSION,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+          ...(options.signal === undefined ? {} : { signal: options.signal }),
+        })
+      );
+      const text = await response.text();
+      if (response.ok) {
+        // Thrown as openapi-fetch throws it, so `settle` reads garbage the same.
+        return { data: JSON.parse(text) as unknown, response };
+      }
+      let error: unknown = text;
+      try {
+        error = JSON.parse(text) as unknown;
+      } catch {
+        // An error body that is not JSON is kept as text, as openapi-fetch does.
+      }
+      return { error, response };
+    },
     [] as readonly never[],
     acceptObject
   );

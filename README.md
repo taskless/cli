@@ -58,6 +58,8 @@ You can start without an account, and that's the point. The CLI doesn't log in b
 
 Runtime rules, the ones that look across files, are the exception. A runtime rule is a program that runs with your permissions and lives in your repository, so anyone who can open a pull request can change it. When you're logged in, `check` hashes each rule file and runs a runtime rule only when the Taskless service confirms it issued that exact file. Logged out, `check` still runs your ast-grep and Vale rules and skips runtime rules, saying which ones and why.
 
+When you're logged in, each `check` also reports the run to your organization, so it can see what its rules catch: how many findings each rule produced, by severity and number of files, along with the exit code, the commit and branch, and whether it ran in CI. It never sends a path, your code, or a finding's message. This is your organization's own record rather than telemetry, so the telemetry settings above don't turn it off. Logged out, or with `--local`, nothing is sent.
+
 ## What's in this repository
 
 This repository is the source for three things that ship together:

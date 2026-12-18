@@ -26,6 +26,7 @@ import { resolveRuleSelection, type RuleSelection } from "../rules/rule-filter";
 import { scanProject } from "../rules/scan-project";
 import { strictFailures } from "../rules/strict";
 import { summarizeFindings } from "../rules/summarize-findings";
+import { sendRunReport, type CheckRunFacts } from "../rules/run-report";
 import type { CheckResult } from "../types/check";
 import { isCiEnvironment } from "../util/interactive";
 import { parseDiffFiles } from "../util/unified-diff";
@@ -340,6 +341,7 @@ export const checkCommand = defineCommand({
     },
   },
   async run({ args, rawArgs }) {
+    const startedAt = performance.now();
     const cwd = resolve(args.dir ?? process.cwd());
     const telemetry = await getTelemetry(cwd);
 
@@ -393,6 +395,9 @@ export const checkCommand = defineCommand({
           ruleCount: number;
         }
       | undefined;
+    // Set alongside `scanCounts`, once the run's exit code is known; drives the
+    // organization's run log (see `rules/run-report.ts`).
+    let runFacts: Omit<CheckRunFacts, "durationMs"> | undefined;
     /** Refuse the command line: nothing is scanned, exit 1. */
     const refuse = (message: string) => {
       if (args.json) {
@@ -754,6 +759,17 @@ export const checkCommand = defineCommand({
           ...dispatched.failures,
           ...strict,
         ];
+        runFacts = {
+          exitCode,
+          ruleCount: scanCounts.ruleCount,
+          // Computed on every run, `--summary` and `--json` or not: it is the
+          // same object `check --json` prints as `summary`.
+          summary: summarizeFindings(cwd, results),
+          scope: {
+            diff: diffSource !== undefined,
+            rules: requestedRules.length > 0,
+          },
+        };
 
         if (args.json) {
           const output = checkOutputSchema.parse({
@@ -825,6 +841,16 @@ export const checkCommand = defineCommand({
       // Concrete state event: a scan completed; counts only, no matched code.
       if (scanCounts) {
         telemetry.capture("cli_check_completed", scanCounts);
+      }
+      // The organization's run log. Not telemetry, so the telemetry opt-out
+      // does not reach it; `--local` does, since it promises no API call.
+      // Sent after the output is written and never awaited past its own short
+      // budget; it cannot print, throw, or change the exit code.
+      if (runFacts && !isLocalMode(args)) {
+        await sendRunReport(cwd, {
+          ...runFacts,
+          durationMs: performance.now() - startedAt,
+        });
       }
     }
   },
