@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v26)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v27)
 
 <!-- include: commandRule -->
 
@@ -341,6 +341,7 @@ this list.
 | `comment`              | every comment, in a comment-tier format                   |
 | `comment.line`         | `//`-style comments                                       |
 | `comment.block`        | `/* … */`-style comments                                  |
+| `comment.doc`          | documentation comments: `/**`, `///`, a docstring         |
 | `doc(<selector>)`      | elements matched by a CSS selector; see below             |
 | `meta`                 | machine-readable values: link targets, fence languages    |
 | `meta.class.<name>`    | one kind of them, such as `meta.class.language`           |

@@ -883,7 +883,7 @@ describe("taskless update with no flags", () => {
   it("carries the 0.14.1 ledger entry", async () => {
     const result = await ledgerSection("migrating-to-0-14-1");
     expect(result.stdout).toContain("Migrating to 0.14.1");
-    expect(result.stdout).toContain("Vale moves from 3.29.0 to 3.31.0");
+    expect(result.stdout).toContain("Vale moves from 3.29.0 to 3.32.0");
     expect(result.stdout).toContain("Rename it to lower case");
   });
 
