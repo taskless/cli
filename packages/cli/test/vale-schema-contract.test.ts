@@ -48,6 +48,7 @@ import {
 
 const binary = findValeBinary().path;
 const withVale = binary === undefined ? describe.skip : describe;
+const grammars = findValeGrammars();
 
 /** Where the corpus rule id lands, and therefore what `validate` would call it. */
 const RULE_ID = "corpus";
@@ -99,7 +100,7 @@ function runOne(rule: string, control: string, extension: string): ValeVerdict {
       ],
       // The pinned grammars, as `check` names them. Without them Vale reads
       // source comments by their delimiters, and `comment.doc` never fires.
-      { cwd, encoding: "utf8", env: valeEnvironment(findValeGrammars().path) }
+      { cwd, encoding: "utf8", env: valeEnvironment(grammars.path) }
     );
 
     // `--no-exit` suppresses the exit code Vale returns merely for *finding*
@@ -134,6 +135,16 @@ const measured: Measured[] = [];
 
 withVale("Vale schema contract", () => {
   beforeAll(() => {
+    // Without the grammars every source row measures the delimiter fallback,
+    // and `comment.doc` would read as a Vale regression rather than as a
+    // missing dependency. Say which it is.
+    if (grammars.path === undefined) {
+      throw new Error(
+        `no pinned Vale grammars (tried ${grammars.tried.join(", ")}), so ` +
+          "source scopes would be measured on a path `check` never takes. " +
+          "Run `pnpm install` in packages/cli and retry."
+      );
+    }
     for (const entry of VALE_CORPUS) {
       const extension = entry.ext ?? "md";
       measured.push({
