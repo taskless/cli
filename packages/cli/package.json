@@ -61,7 +61,7 @@
     "node": ">=22.22.0"
   },
   "dependencies": {
-    "@taskless/vale-grammars": "3.32.0-20261216072619",
+    "@taskless/vale-grammars": "3.33.1-20261223072837",
     "tsx": "^4.21.0"
   },
   "devDependencies": {
@@ -98,11 +98,11 @@
     "@ast-grep/cli-win32-arm64-msvc": "0.51.4",
     "@ast-grep/cli-win32-ia32-msvc": "0.51.4",
     "@ast-grep/cli-win32-x64-msvc": "0.51.4",
-    "@vale-cli/vale-darwin-arm64": "3.32.0",
-    "@vale-cli/vale-darwin-x64": "3.32.0",
-    "@vale-cli/vale-linux-arm64": "3.32.0",
-    "@vale-cli/vale-linux-x64": "3.32.0",
-    "@vale-cli/vale-win32-arm64": "3.32.0",
-    "@vale-cli/vale-win32-x64": "3.32.0"
+    "@vale-cli/vale-darwin-arm64": "3.33.1",
+    "@vale-cli/vale-darwin-x64": "3.33.1",
+    "@vale-cli/vale-linux-arm64": "3.33.1",
+    "@vale-cli/vale-linux-x64": "3.33.1",
+    "@vale-cli/vale-win32-arm64": "3.33.1",
+    "@vale-cli/vale-win32-x64": "3.33.1"
   }
 }

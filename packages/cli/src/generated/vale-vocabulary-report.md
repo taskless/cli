@@ -1,10 +1,10 @@
-# Vale 3.32.0 vocabulary: divergence report
+# Vale 3.33.1 vocabulary: divergence report
 
 GENERATED FILE — DO NOT EDIT. Produced by `pnpm generate:vale-schema`
 alongside `vale-vocabulary.ts`.
 
 Every value in the vocabulary is the recorded answer of the vendored Vale
-3.32.0 binary. This file is what the binary said that its own
+3.33.1 binary. This file is what the binary said that its own
 documentation does not, in both directions. A generator that dropped these
 would be quietly deciding which of the two to believe.
 
@@ -29,13 +29,13 @@ the worse failure.
 
 ### `scope: frontmatter`
 
-This operand fired and Vale 3.32.0 documents it nowhere.
+This operand fired and Vale 3.33.1 documents it nowhere.
 
 **Consequence.** It is included in the vocabulary. It is also the standing counterexample to trusting the candidate list: a real operand nobody proposes is simply absent, and the schema then rejects a rule the binary honors.
 
 ### `scope: frontmatter.title`
 
-This operand fired and Vale 3.32.0 documents it nowhere.
+This operand fired and Vale 3.33.1 documents it nowhere.
 
 **Consequence.** It is included in the vocabulary. It is also the standing counterexample to trusting the candidate list: a real operand nobody proposes is simply absent, and the schema then rejects a rule the binary honors.
 
