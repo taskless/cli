@@ -156,6 +156,26 @@ describe("check out-of-date notice", () => {
     expect(added[0]).not.toContain("\n");
   });
 
+  it("counts the breaking changes before the command, on the same line", async () => {
+    measureEnvironment.mockResolvedValue({
+      cli: {
+        ...NEWER_CLI.cli!,
+        changes: [
+          { version: "9.0.0", breaking: ["a", "b"], changes: [], more: 0 },
+        ],
+      },
+    });
+    await check("--json");
+    const added = (json().notices ?? []).filter((notice) =>
+      notice.includes("out of date")
+    );
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatch(
+      / 2 breaking changes are listed since 1\.0\.0; `[^`]+ agent ok` says what changed\. Run: \S.*@taskless\/cli@9\.0\.0 init$/
+    );
+    expect(added[0]).not.toContain("\n");
+  });
+
   it("completes normally when the measurement fails", async () => {
     measureEnvironment.mockResolvedValue({});
     const baselineCode = await check("--json");

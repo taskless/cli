@@ -313,6 +313,12 @@ export interface RecipeOptions {
     steps: EnvironmentStep[];
     /** How the harness running this runs a command for a person, if known. */
     shell?: HarnessShell;
+    /**
+     * What a newer CLI changes, already worded (`src/install/freshness.ts`).
+     * Printed after everything the passage says without it, and only beside a
+     * `cli` step.
+     */
+    changes?: string;
   };
   /**
    * What the host has on its `PATH`, for the passages that condition on it.
@@ -484,7 +490,11 @@ Apply this step yourself: ${applyRules}`;
 Moving the CLI and reinstalling the skill are the user's to do, so do not
 run those steps yourself. Give them to the user, once, to run themselves:
 ${howToRun}. Then carry on with the user's request. When the user says they ran the steps,
-run \`${invocation} agent ok\` again to confirm.${afterUser}${declined}`;
+run \`${invocation} agent ok\` again to confirm.${afterUser}${declined}${
+    upgradeOwed && environment.changes !== undefined
+      ? `\n\n${environment.changes}`
+      : ""
+  }`;
 }
 
 /**

@@ -12,8 +12,17 @@ import { isCiEnvironment } from "../util/interactive";
 import { compareSemver } from "../util/version-compare";
 import { CLI_VERSION } from "../version";
 import { checkCanonicalSkills } from "./install";
-import { fetchLatestVersion } from "./latest-version";
+import {
+  fetchLatestVersion,
+  LATEST_VERSION_TIMEOUT_MS,
+} from "./latest-version";
 import { buildLauncherPackage, type LauncherPackage } from "./launcher";
+import {
+  changesPassage,
+  changesSentence,
+  fetchReleaseChanges,
+  type ReleaseChanges,
+} from "./release-changes";
 
 /**
  * Whether the Taskless environment is out of date, measured once and shared
@@ -25,7 +34,13 @@ import { buildLauncherPackage, type LauncherPackage } from "./launcher";
  * `info` and `init` report). Everything here reads; nothing writes.
  */
 export interface EnvironmentMeasurement {
-  cli?: { packageName: LauncherPackage; running: string; latest: string };
+  cli?: {
+    packageName: LauncherPackage;
+    running: string;
+    latest: string;
+    /** What the newer version changes; absent when npm could not say. */
+    changes?: ReleaseChanges[];
+  };
   skill?: Array<{ name: string; installed?: string; current: string }>;
   rules?: ReconcileStatus;
 }
@@ -68,13 +83,30 @@ async function measureCli(
       : (options.packageName ?? buildLauncherPackage());
   const running = options.running ?? CLI_VERSION;
   if (packageName === undefined || running === "unknown") return undefined;
+  const started = performance.now();
   const latest = await fetchLatestVersion(packageName, {
     fetch: options.fetch,
   });
   if (latest === undefined || compareSemver(latest, running) <= 0) {
     return undefined;
   }
-  return { packageName, running, latest };
+  // Asked only once there is an upgrade to describe, and out of what is left
+  // of the version lookup's own budget, so nobody waits longer than before. A
+  // nightly carries the digest of the releases before it, never its own
+  // changes, so it is not asked.
+  const changes = packageName.endsWith("-nightly")
+    ? undefined
+    : await fetchReleaseChanges(
+        packageName,
+        { running, latest },
+        {
+          fetch: options.fetch,
+          timeoutMs: Math.floor(
+            LATEST_VERSION_TIMEOUT_MS - (performance.now() - started)
+          ),
+        }
+      );
+  return { packageName, running, latest, changes };
 }
 
 /**
@@ -196,18 +228,44 @@ export function environmentSteps(
 }
 
 /**
+ * What `agent ok` adds after its steps: the changes the newer CLI brings, or
+ * `undefined` when there is no newer CLI or npm could not say.
+ */
+export function environmentChanges({
+  cli,
+}: EnvironmentMeasurement): string | undefined {
+  return cli?.changes === undefined
+    ? undefined
+    : changesPassage(cli.changes, cli);
+}
+
+/** What `check` adds to its CLI step, on the same terms. */
+export function environmentChangesSentence(
+  { cli }: EnvironmentMeasurement,
+  invocation: string
+): string | undefined {
+  return cli?.changes === undefined
+    ? undefined
+    : changesSentence(cli.changes, { running: cli.running, invocation });
+}
+
+/**
  * The one notice `check` publishes when the environment is out of date, or
- * `undefined` when it is not.
+ * `undefined` when it is not. `changes` is the sentence about what the newer
+ * CLI changes, and goes before the command so it cannot be copied with it.
  */
 export function environmentNotice(
-  steps: EnvironmentStep[]
+  steps: EnvironmentStep[],
+  changes?: string
 ): string | undefined {
   if (steps.length === 0) return undefined;
   // One line: a `--json` consumer reads `notices` one element per notice, and
   // text output marks it once. Steps are numbered inline instead.
   const parts = steps.map((step, index) => {
     const run = step.command === undefined ? "" : ` Run: ${step.command}`;
-    return `(${String(index + 1)}) ${step.text}${run}`;
+    const changed =
+      step.part === "cli" && changes !== undefined ? ` ${changes}` : "";
+    return `(${String(index + 1)}) ${step.text}${changed}${run}`;
   });
   return `Your Taskless environment is out of date: ${parts.join(" ")}`;
 }

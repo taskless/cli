@@ -119,6 +119,19 @@ describe("measureEnvironment", () => {
     expect(step?.text).toContain("without `init` opens the installer");
   });
 
+  it("does not ask a nightly for a digest", async () => {
+    const fetcher = registry("1.1.0");
+    const measured = await measureEnvironment({
+      cwd: directory,
+      fetch: fetcher,
+      running: "1.0.0",
+      packageName: "@taskless/cli-nightly",
+    });
+    expect(measured.cli?.latest).toBe("1.1.0");
+    expect(measured.cli?.changes).toBeUndefined();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("does not report an older published version", async () => {
     const measured = await measure(registry("0.9.0"));
     expect(measured.cli).toBeUndefined();
