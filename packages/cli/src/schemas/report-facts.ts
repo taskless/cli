@@ -92,8 +92,27 @@ const fixture = z
     "A short code sample; withheld if it holds anything you cannot vouch for"
   );
 
+const exampleCase = z
+  .string()
+  .min(1)
+  .describe(
+    "A case's directory name under the rule's tests/pass/ or tests/fail/"
+  );
+
 /** Facts about a rule already under `.taskless/rules/`. */
-const localRuleFacts = z.object({ id: ruleId, ...outcome }).strict();
+const localRuleFacts = z
+  .object({
+    id: ruleId,
+    ...outcome,
+    examples: z
+      .object({ pass: exampleCase.optional(), fail: exampleCase.optional() })
+      .strict()
+      .optional()
+      .describe(
+        "Which fixture case to publish on each side, when the one the draft names in `tests.examples` is not the one that best shows the rule"
+      ),
+  })
+  .strict();
 
 /** A rule the agent wrote into the repository's own linter. */
 const legacyRuleFacts = z

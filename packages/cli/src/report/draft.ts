@@ -1,18 +1,20 @@
-import { readFile, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
 
 import { parseDocument } from "yaml";
 
-import {
-  listRuleIds,
-  ruleFilePath,
-  ruleTestsDirectory,
-} from "../rules/engines";
-import { isMissingDirectory } from "../rules/errno";
+import { listRuleIds, ruleFilePath } from "../rules/engines";
 import { verifyOneRule } from "../rules/inspect";
 import { scanProject } from "../rules/scan-project";
 import { resolveRepositoryContext } from "../util/git-remote";
+import { CLIError } from "../util/cli-error";
 import { CLI_VERSION } from "../version";
+import {
+  caseExamples,
+  NO_EXAMPLES,
+  type CaseExamples,
+  type NamedExamples,
+} from "./examples";
 import { countFindings, type Measurement } from "./findings";
 import type { Findings, TestStatus } from "./types";
 
@@ -31,13 +33,8 @@ export interface LocalRule {
   engine: "sg" | "vale" | "runtime";
   tier: "cli" | "cloud";
   language: string;
-  tests: {
-    status: TestStatus;
-    /** First fixture the rule flags, or null when it has none. */
-    fail: string | null;
-    /** First fixture the rule accepts, or null when it has none. */
-    pass: string | null;
-  };
+  /** The test status, with the example of each side the report shows. */
+  tests: { status: TestStatus } & CaseExamples;
   /** Matches in the code today, from the CLI's own scan; absent when unmeasured. */
   violations?: number;
   /** Files holding those matches. */
@@ -76,49 +73,6 @@ const VALE_LANGUAGE = "Prose";
 /** What a runtime rule's checks are written in. */
 const RUNTIME_LANGUAGE = "TypeScript";
 
-/** The first regular file under `directory`, depth-first in name order. */
-async function firstFileUnder(directory: string): Promise<string | null> {
-  let entries;
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch (error) {
-    if (isMissingDirectory(error)) return null;
-    throw error;
-  }
-  for (const entry of entries.toSorted((a, b) =>
-    a.name.localeCompare(b.name)
-  )) {
-    const path = join(directory, entry.name);
-    if (entry.isFile()) return path;
-    if (entry.isDirectory()) {
-      const nested = await firstFileUnder(path);
-      if (nested !== null) return nested;
-    }
-  }
-  return null;
-}
-
-/**
- * The first file of a rule's first case in each bucket, as the report's
- * example of what the rule flags and what it lets through. The same reader
- * for every engine, since every engine's case is a directory.
- */
-async function caseExamples(
-  cwd: string,
-  engine: "sg" | "vale",
-  id: string
-): Promise<{ fail: string | null; pass: string | null }> {
-  const tests = ruleTestsDirectory(cwd, engine, id);
-  const read = async (bucket: "pass" | "fail") => {
-    const file = await firstFileUnder(join(tests, bucket));
-    if (file === null) return null;
-    const raw = await readFile(file, "utf8");
-    const content = raw.trim();
-    return content === "" ? null : content;
-  };
-  return { fail: await read("fail"), pass: await read("pass") };
-}
-
 /** An sg rule's `language:`, as ast-grep spells it. */
 async function sgLanguage(cwd: string, id: string): Promise<string> {
   try {
@@ -156,8 +110,15 @@ async function testStatus(
   }
 }
 
-/** Every rule under `.taskless/rules/`, with its tests run. */
-export async function collectLocalRules(cwd: string): Promise<LocalRule[]> {
+/**
+ * Every rule under `.taskless/rules/`, with its tests run.
+ *
+ * @param named The fixture cases the facts name to publish, by rule id.
+ */
+export async function collectLocalRules(
+  cwd: string,
+  named: ReadonlyMap<string, NamedExamples> = new Map()
+): Promise<LocalRule[]> {
   const rules: LocalRule[] = [];
   for (const id of await listRuleIds(cwd, "sg")) {
     rules.push({
@@ -167,7 +128,7 @@ export async function collectLocalRules(cwd: string): Promise<LocalRule[]> {
       language: await sgLanguage(cwd, id),
       tests: {
         status: await testStatus(cwd, "sg", id),
-        ...(await caseExamples(cwd, "sg", id)),
+        ...(await caseExamples(cwd, "sg", id, named.get(id))),
       },
     });
   }
@@ -179,19 +140,25 @@ export async function collectLocalRules(cwd: string): Promise<LocalRule[]> {
       language: VALE_LANGUAGE,
       tests: {
         status: await testStatus(cwd, "vale", id),
-        ...(await caseExamples(cwd, "vale", id)),
+        ...(await caseExamples(cwd, "vale", id, named.get(id))),
       },
     });
   }
   // A runtime rule runs only where Taskless Cloud blessed it, and a report is
   // published logged out, so it is reported as the cloud tier, untested.
   for (const id of await listRuleIds(cwd, "runtime")) {
+    if (named.has(id)) {
+      throw new CLIError(
+        `rules[${id}].examples is set, but the report publishes no fixtures for a runtime rule. Remove it.`,
+        "REPORT_INVALID"
+      );
+    }
     rules.push({
       id,
       engine: "runtime",
       tier: "cloud",
       language: RUNTIME_LANGUAGE,
-      tests: { status: "not-run", fail: null, pass: null },
+      tests: { status: "not-run", ...NO_EXAMPLES },
     });
   }
   return rules;
@@ -254,10 +221,17 @@ async function measureLocalRules(
   }
 }
 
-export async function buildDraft(cwd: string): Promise<ReportDraft> {
+/**
+ * @param named The fixture cases the facts name to publish, by rule id. A case
+ * that cannot be published is refused with `REPORT_INVALID`.
+ */
+export async function buildDraft(
+  cwd: string,
+  named?: ReadonlyMap<string, NamedExamples>
+): Promise<ReportDraft> {
   const [scope, collected] = await Promise.all([
     resolveDraftScope(cwd),
-    collectLocalRules(cwd),
+    collectLocalRules(cwd, named),
   ]);
   const measurement = await measureLocalRules(cwd, collected);
   const rules = measurement.measured

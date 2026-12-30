@@ -11,7 +11,7 @@ import {
 } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -25,6 +25,7 @@ import {
   SOURCE_GROUPS,
 } from "../src/report/evidence";
 import type { LocalRule, ReportDraft } from "../src/report/draft";
+import { NO_EXAMPLES } from "../src/report/examples";
 import {
   reportFactsSchema,
   type ReportFacts,
@@ -39,6 +40,7 @@ import {
 import { scanText } from "../src/report/redact";
 import { reportSchemaIssues } from "../src/report/schema";
 import { renderSummary } from "../src/report/summary";
+import type { ReportV1 } from "../src/report/types";
 import { CLIError } from "../src/util/cli-error";
 import { builtCli } from "./support/built-cli";
 
@@ -50,7 +52,12 @@ function localRule(id: string, overrides: Partial<LocalRule> = {}): LocalRule {
     engine: "sg",
     tier: "cli",
     language: "TypeScript",
-    tests: { status: "pass", fail: `bad_${id}()`, pass: `good_${id}()` },
+    tests: {
+      status: "pass",
+      fail: `bad_${id}()`,
+      pass: `good_${id}()`,
+      examples: { fail: "fires", pass: "clean" },
+    },
     ...overrides,
   };
 }
@@ -614,7 +621,7 @@ describe("assembleReport", () => {
       localRule("a"),
       localRule("b"),
       localRule("c", {
-        tests: { status: "fail", fail: null, pass: null },
+        tests: { status: "fail", ...NO_EXAMPLES },
       }),
     ];
     expect(codeOf(() => assembleReport(draftOf(rules), factsFor(three)))).toBe(
@@ -701,7 +708,14 @@ describe("assembleReport", () => {
   it("withholds a fixture holding a secret, whole", () => {
     const secret = "const key = 'AKIAIOSFODNN7EXAMPLE';";
     const rules = [
-      localRule("a", { tests: { status: "pass", fail: secret, pass: "ok()" } }),
+      localRule("a", {
+        tests: {
+          status: "pass",
+          fail: secret,
+          pass: "ok()",
+          examples: { fail: "fires", pass: "clean" },
+        },
+      }),
       localRule("b"),
       localRule("c"),
     ];
@@ -1331,6 +1345,132 @@ describe("taskless report", () => {
     expect(draft.findings).toEqual({ violations: 4, files: 2 });
   });
 
+  /** Write files into one of a rule's fixture cases, and its scope if given. */
+  async function fixtureCase(
+    rule: string,
+    path: string,
+    files: Record<string, string>
+  ): Promise<void> {
+    for (const [name, content] of Object.entries(files)) {
+      const file = join(cwd, ".taskless", "rules", rule, "tests", path, name);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, content);
+    }
+  }
+
+  async function draftedTests(id: string): Promise<LocalRule["tests"]> {
+    const { stdout, exitCode } = await run(["report"]);
+    expect(exitCode).toBe(0);
+    const draft = JSON.parse(stdout) as ReportDraft;
+    return draft.rules.find((rule) => rule.id === id)!.tests;
+  }
+
+  /** Scope alpha away from `legacy/`, so a case can show the exclusion. */
+  async function scopeAlpha(): Promise<void> {
+    await writeFile(
+      join(cwd, ".taskless", "rules", "sg", "alpha", "alpha.yml"),
+      stringify({
+        id: "alpha",
+        language: "TypeScript",
+        severity: "error",
+        message: "no alpha",
+        ignores: ["legacy/**"],
+        rule: { pattern: "alpha($$$)" },
+      })
+    );
+  }
+
+  const EXCLUSION = {
+    "legacy/a.ts": "alpha(1);\n",
+    "src/b.ts": "const admitted = 1;\n",
+  };
+
+  it("never drafts a file the rule's scope excludes as the pass example", async () => {
+    await scopeAlpha();
+    await rm(join(cwd, ".taskless/rules/sg/alpha/tests/pass/clean"), {
+      recursive: true,
+    });
+    await fixtureCase("sg/alpha", "pass/excluded", EXCLUSION);
+    expect(await draftedTests("alpha")).toMatchObject({
+      status: "pass",
+      pass: "const admitted = 1;",
+      examples: { pass: "excluded", fail: "fires" },
+    });
+  });
+
+  it("prefers an ordinary pass case over an earlier scope-exclusion case", async () => {
+    await scopeAlpha();
+    await fixtureCase("sg/alpha", "pass/a-excluded", EXCLUSION);
+    expect(await draftedTests("alpha")).toMatchObject({
+      status: "pass",
+      pass: "const a = 1;",
+      examples: { pass: "clean", fail: "fires" },
+    });
+  });
+
+  it("reads a Vale rule's matchers the same way", async () => {
+    const directory = join(cwd, ".taskless", "rules", "vale", "no-simply");
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, "no-simply.yml"),
+      'extends: existence\nmessage: "Avoid"\nlevel: warning\ntokens:\n  - simply\n'
+    );
+    await writeFile(
+      join(directory, ".vale.ini"),
+      "[docs/**.md]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n"
+    );
+    await fixtureCase("vale/no-simply", "fail/fires", {
+      "docs/a.md": "You simply do it.\n",
+    });
+    await fixtureCase("vale/no-simply", "pass/excluded", {
+      "blog/a.md": "You simply do it.\n",
+      "docs/b.md": "Admitted.\n",
+    });
+    expect(await draftedTests("no-simply")).toMatchObject({
+      status: "pass",
+      pass: "Admitted.",
+      examples: { pass: "excluded" },
+    });
+    await fixtureCase("vale/no-simply", "pass/plain", {
+      "docs/a.md": "You do it.\n",
+    });
+    expect(await draftedTests("no-simply")).toMatchObject({
+      pass: "You do it.",
+      examples: { pass: "plain" },
+    });
+  });
+
+  it("publishes the case the facts name, and refuses one it cannot", async () => {
+    const { factsPath, env, requests } = await publishable();
+    await fixtureCase("sg/alpha", "pass/wanted", {
+      "a.ts": "const wanted = 1;\n",
+    });
+    const publishNaming = async (examples: Record<string, string>) => {
+      const facts = factsFor(["alpha", "beta", "gamma"]);
+      facts.rules[0]!.examples = examples;
+      await writeFile(factsPath, JSON.stringify(facts), "utf8");
+      return run(["report", `--from=${factsPath}`], env);
+    };
+
+    const missing = await publishNaming({ pass: "absent" });
+    expect(missing.exitCode).toBe(1);
+    expect(missing.stderr).toContain("REPORT_INVALID");
+    expect(missing.stderr).toContain("rules[alpha].examples.pass");
+    expect(missing.stderr).toContain("clean, wanted");
+    expect(requests).toHaveLength(0);
+
+    const published = await publishNaming({ pass: "wanted" });
+    expect(published.exitCode).toBe(0);
+    const sent = JSON.parse(requests[0]!.body) as ReportV1;
+    expect(reportSchemaIssues(sent)).toEqual([]);
+    expect(sent.rules[0]?.tests).toEqual({
+      status: "pass",
+      fail: { code: "alpha(x);" },
+      pass: { code: "const wanted = 1;" },
+      withheld: [],
+    });
+  });
+
   it("publishes, records, summarizes, and deletes", async () => {
     const fake = await fakeTsklEs((request, base) =>
       request.method === "POST"
@@ -1389,6 +1529,7 @@ describe("taskless report", () => {
     factsPath: string;
     env: Record<string, string>;
     deleteUrl: string;
+    requests: { body: string }[];
   }> {
     const fake = await fakeTsklEs((_request, base) => ({
       status: 201,
@@ -1409,6 +1550,7 @@ describe("taskless report", () => {
       factsPath,
       env: { TASKLESS_REPORT_URL: `${fake.url}/api/v1/reports` },
       deleteUrl: `${fake.url}/api/v1/reports/abc/secret-key`,
+      requests: fake.requests,
     };
   }
 
@@ -1509,7 +1651,7 @@ describe("taskless report", () => {
     // The counting and estimating guidance is on demand (#672); --full prints it.
     const { stdout, exitCode } = await run(["agent", "report", "--full"]);
     expect(exitCode).toBe(0);
-    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v13\)/m);
+    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v14\)/m);
     const flat = stdout.replaceAll(/\s+/g, " ");
     const counting = flat.slice(flat.indexOf("## Counting evidence"));
     expect(counting).toContain(

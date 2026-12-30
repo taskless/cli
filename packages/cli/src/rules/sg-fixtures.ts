@@ -7,9 +7,11 @@ import { parseDocument } from "yaml";
 import { ruleFilePath } from "./engines";
 import {
   casePassed,
+  caseReach,
   projectRelative,
   readRuleFixtures,
   type CaseOutcome,
+  type CaseReach,
   type FixtureCase,
   type FixtureCoverage,
   type FixtureFinding,
@@ -108,7 +110,7 @@ async function scanCase(
   ruleId: string,
   fixture: FixtureCase,
   configPath: string
-): Promise<{ findings: FixtureFinding[]; read: boolean }> {
+): Promise<{ findings: FixtureFinding[]; read: boolean; reached: string[] }> {
   const { results, reached = [] } = await runAstGrepScan(fixture.root, [], {
     configPath,
     ruleIds: [ruleId],
@@ -122,7 +124,75 @@ async function scanCase(
     file: projectRelative(cwd, join(fixture.root, result.file)),
     bucket: fixture.bucket,
   }));
-  return { findings, read: reached.length > 0 || findings.length > 0 };
+  return {
+    findings,
+    read: reached.length > 0 || findings.length > 0,
+    reached,
+  };
+}
+
+/** The rule file, its scope in its own terms, and its YAML to edit. */
+async function readScopedRule(cwd: string, ruleId: string) {
+  const source = await readFile(ruleFilePath(cwd, "sg", ruleId), "utf8");
+  const document = parseDocument(source);
+  // Read through `toJS()`: `document.get` hands back the YAML node, not an
+  // array, and a scope read as empty skips the unscoped run entirely.
+  const values = (document.toJS() ?? {}) as Record<string, unknown>;
+  const files = globList(values.files);
+  const ignores = globList(values.ignores);
+  return { source, document, scope: describeScope(files, ignores) };
+}
+
+/**
+ * Write the rule's own config, and the same rule with its scope removed.
+ *
+ * `unscoped` answers what the scope alone excluded. Edited through the YAML
+ * document, so formatting and comments elsewhere in the rule cannot affect it.
+ * Not written at all for a rule with no scope, which cannot exclude anything.
+ */
+async function writeCaseConfigs(
+  scratch: string,
+  ruleId: string,
+  { source, document, scope }: Awaited<ReturnType<typeof readScopedRule>>
+): Promise<{ scoped: string; unscoped: string | undefined }> {
+  const scoped = await writeOneRuleConfig(
+    join(scratch, "scoped"),
+    ruleId,
+    source
+  );
+  if (scope === undefined) return { scoped, unscoped: undefined };
+  document.delete("files");
+  document.delete("ignores");
+  const unscoped = await writeOneRuleConfig(
+    join(scratch, "unscoped"),
+    ruleId,
+    document.toString()
+  );
+  return { scoped, unscoped };
+}
+
+/**
+ * Give `use` a way to ask which files of a case ast-grep rule `ruleId` reads.
+ * Rejects when ast-grep refuses the rule.
+ */
+export async function withSgCaseReach<T>(
+  cwd: string,
+  ruleId: string,
+  use: (reachOf: (fixture: FixtureCase) => Promise<CaseReach>) => Promise<T>
+): Promise<T> {
+  const rule = await readScopedRule(cwd, ruleId);
+  const scratch = await mkdtemp(join(tmpdir(), "taskless-sg-reach-"));
+  try {
+    const { scoped, unscoped } = await writeCaseConfigs(scratch, ruleId, rule);
+    return await use(async (fixture) => {
+      const own = await scanCase(cwd, ruleId, fixture, scoped);
+      if (unscoped === undefined) return caseReach(own.reached, []);
+      const all = await scanCase(cwd, ruleId, fixture, unscoped);
+      return caseReach(own.reached, all.reached);
+    });
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }
 
 /** Run every fixture case of ast-grep rule `ruleId`. */
@@ -143,14 +213,8 @@ export async function runSgFixtures(
   }
   const { cases, coverage } = fixtures;
 
-  const source = await readFile(ruleFilePath(cwd, "sg", ruleId), "utf8");
-  const document = parseDocument(source);
-  // Read through `toJS()`: `document.get` hands back the YAML node, not an
-  // array, and a scope read as empty skips the unscoped run entirely.
-  const values = (document.toJS() ?? {}) as Record<string, unknown>;
-  const files = globList(values.files);
-  const ignores = globList(values.ignores);
-  const scope = describeScope(files, ignores);
+  const rule = await readScopedRule(cwd, ruleId);
+  const { scope } = rule;
 
   // Short-circuited before ast-grep runs: the rule has to be edited either
   // way, so there is nothing a subprocess could add that `coverage` does not.
@@ -158,26 +222,9 @@ export async function runSgFixtures(
 
   const scratch = await mkdtemp(join(tmpdir(), "taskless-sg-verify-"));
   try {
-    const scoped = await writeOneRuleConfig(
-      join(scratch, "scoped"),
-      ruleId,
-      source
-    );
-    // The same rule with its scope removed, for the one question it answers:
-    // did a quiet `fail/` case stay quiet because of the pattern or because
-    // of the scope? Edited through the YAML document, so formatting and
-    // comments elsewhere in the rule cannot affect it. Not written at all for
-    // a rule with no scope, which cannot exclude anything.
-    let unscoped: string | undefined;
-    if (scope !== undefined) {
-      document.delete("files");
-      document.delete("ignores");
-      unscoped = await writeOneRuleConfig(
-        join(scratch, "unscoped"),
-        ruleId,
-        document.toString()
-      );
-    }
+    // Unscoped answers one question: did a quiet `fail/` case stay quiet
+    // because of the pattern or because of the scope?
+    const { scoped, unscoped } = await writeCaseConfigs(scratch, ruleId, rule);
 
     const outcomes: CaseOutcome[] = [];
     for (const fixture of cases) {
@@ -187,7 +234,7 @@ export async function runSgFixtures(
       // nothing or a fail case that stayed quiet.
       const unscopedRun = async () =>
         unscoped === undefined
-          ? { findings: [], read: false }
+          ? { findings: [], read: false, reached: [] }
           : await scanCase(cwd, ruleId, fixture, unscoped);
       if (!read) {
         const withoutScope = await unscopedRun();

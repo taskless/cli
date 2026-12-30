@@ -149,7 +149,14 @@ export const reportCommand = defineCommand({
       }
 
       const now = new Date();
-      const draft = await buildDraft(cwd);
+      const draft = await buildDraft(
+        cwd,
+        new Map(
+          facts.rules.flatMap(({ id, examples }) =>
+            examples === undefined ? [] : [[id, examples] as const]
+          )
+        )
+      );
       const report = assembleReport(draft, facts, now);
 
       const issues = reportSchemaIssues(report);
