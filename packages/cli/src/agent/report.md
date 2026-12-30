@@ -1,4 +1,4 @@
-# Topic: report     (CLI v%(CLI_VERSION)s / topic v13)
+# Topic: report     (CLI v%(CLI_VERSION)s / topic v14)
 
 <!-- include: commandRule -->
 
@@ -57,7 +57,10 @@ later and deletes one on request.
      reader understands, an `explain` written as
      [Explaining a rule](#explaining-a-rule) says, its `surfaced`
      counts, and its `sources` and `evidence`, all counted as
-     [Counting evidence](#counting-evidence) says.
+     [Counting evidence](#counting-evidence) says. The draft's
+     `tests` hold the code the report will show and, in `examples`, the
+     case it came from. If another case shows the rule better, name it
+     in the entry's `examples`.
    - `legacy`: rules you wrote into the repository's own linter, which
      the CLI cannot see. Each one needs an `explain` too.
    - `cloud`: runtime-shaped candidates you judged better solved by a

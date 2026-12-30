@@ -8,12 +8,14 @@ import { RULES_DIRECTORY } from "../layout";
 import {
   bucketEntries,
   casePassed,
+  caseReach,
   describeCaseFailures,
   describeCaseResults,
   type FixtureCaseResult,
   projectRelative,
   readRuleFixtures,
   type CaseOutcome,
+  type CaseReach,
   type FixtureCase,
   type FixtureCoverage,
   type FixtureFinding,
@@ -223,6 +225,63 @@ async function runCase(
 }
 
 /**
+ * Install {@link PROBE_RULE} under `scratch`, with the rule's own matchers and
+ * with the scope removed.
+ */
+async function writeProbeConfigs(
+  scratch: string,
+  ruleId: string,
+  source: string
+): Promise<{ scoped: string; unscoped: string }> {
+  const styles = join(scratch, "probe");
+  await mkdir(join(styles, ruleId), { recursive: true });
+  await writeFile(join(styles, ruleId, `${ruleId}.yml`), PROBE_RULE);
+  const scoped = join(scratch, "probe-scoped.ini");
+  const unscoped = join(scratch, "probe-unscoped.ini");
+  await writeFile(
+    scoped,
+    buildOneRuleValeConfig(styles, ruleId, source) ?? "",
+    "utf8"
+  );
+  await writeFile(unscoped, isolatingConfig(styles, ruleId), "utf8");
+  return { scoped, unscoped };
+}
+
+/**
+ * Give `use` a way to ask which files of a case Vale rule `ruleId` reads.
+ * Rejects when Vale cannot run or the rule has no `.vale.ini`.
+ */
+export async function withValeCaseReach<T>(
+  cwd: string,
+  ruleId: string,
+  use: (reachOf: (fixture: FixtureCase) => Promise<CaseReach>) => Promise<T>
+): Promise<T> {
+  const configFile = ruleConfigPath(cwd, "vale", ruleId);
+  const source =
+    configFile === undefined ? "" : await readFile(configFile, "utf8");
+  const scratch = await mkdtemp(join(tmpdir(), `vale-reach-${ruleId}-`));
+  try {
+    const probe = await writeProbeConfigs(scratch, ruleId, source);
+    return await use(async (fixture) => {
+      // The probe reports once in every file Vale reads.
+      const filesRead = async (configPath: string): Promise<string[]> => {
+        const outcome = await runVale({ cwd: fixture.root, configPath });
+        if (outcome.status !== "ok") throw new Error(outcome.message);
+        return outcome.results
+          .filter((result) => result.ruleId === ruleId)
+          .map((result) => result.file);
+      };
+      return caseReach(
+        await filesRead(probe.scoped),
+        await filesRead(probe.unscoped)
+      );
+    });
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
  * Verify one rule against its fixture cases.
  *
  * Each case is linted under the rule's OWN matchers, so verification exercises
@@ -298,21 +357,8 @@ export async function verifyValeRule(
 
     // The probe, under the same two scopes: a case with no finding is asked
     // whether Vale read any file in it at all.
-    const probeStyles = join(scratch, "probe");
-    await mkdir(join(probeStyles, ruleId), { recursive: true });
-    await writeFile(join(probeStyles, ruleId, `${ruleId}.yml`), PROBE_RULE);
-    const probeScopedPath = join(scratch, "probe-scoped.ini");
-    const probeUnscopedPath = join(scratch, "probe-unscoped.ini");
-    await writeFile(
-      probeScopedPath,
-      buildOneRuleValeConfig(probeStyles, ruleId, source ?? "") ?? "",
-      "utf8"
-    );
-    await writeFile(
-      probeUnscopedPath,
-      isolatingConfig(probeStyles, ruleId),
-      "utf8"
-    );
+    const { scoped: probeScopedPath, unscoped: probeUnscopedPath } =
+      await writeProbeConfigs(scratch, ruleId, source ?? "");
 
     const outcomes: CaseOutcome[] = [];
     const notices = new Set<string>();

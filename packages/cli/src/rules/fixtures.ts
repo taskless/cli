@@ -282,6 +282,31 @@ export interface CaseOutcome {
   unread?: "scope-excluded" | "not-walked";
 }
 
+/**
+ * Which files of a case the rule reads, and which only its scope keeps it from
+ * reading. Case-relative, and answered by the engine for the reason
+ * {@link CaseOutcome.unread} gives. A file the engine would not read either way
+ * (another language, a gitignored path) is in neither list.
+ */
+export interface CaseReach {
+  read: string[];
+  excluded: string[];
+}
+
+/** Build a {@link CaseReach} from what was read with and without the scope. */
+export function caseReach(
+  scoped: readonly string[],
+  unscoped: readonly string[]
+): CaseReach {
+  const read = scoped.map((file) => posix.normalize(file));
+  return {
+    read,
+    excluded: unscoped
+      .map((file) => posix.normalize(file))
+      .filter((file) => !read.includes(file)),
+  };
+}
+
 /** Whether a case came out the way its bucket asserts. */
 export function casePassed(outcome: CaseOutcome): boolean {
   if (outcome.unread !== undefined) return false;
