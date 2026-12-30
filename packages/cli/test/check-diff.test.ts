@@ -48,6 +48,7 @@ async function runCli(args: string[], input: string): Promise<Run> {
 
 interface Envelope {
   success: boolean;
+  summary?: { total: number };
   results?: Array<{
     file: string;
     ruleId: string;
@@ -281,6 +282,88 @@ describe("check --diff", () => {
     expect(new Set(envelope.results?.map((result) => result.file))).toEqual(
       new Set(["sample.js"])
     );
+  });
+
+  it("--changes-only reports only findings on the changed line", async () => {
+    // Line 2 holds `eval`; line 3's `console.warn` is left out.
+    const run = await runCli(
+      ["check", `--dir=${directory}`, "--json", "--diff", "--changes-only"],
+      modifies("sample.js").replace("@@ -4 +4 @@", "@@ -2 +2 @@")
+    );
+    expect(run.exitCode).toBe(1);
+    const envelope = parse(run);
+    expect(envelope.results?.map((result) => result.ruleId)).toEqual([
+      "no-eval",
+    ]);
+    expect(envelope.summary?.total).toBe(1);
+    expect(envelope.notices).toContainEqual(
+      expect.stringContaining("left out 1 finding ")
+    );
+  });
+
+  it("--changes-only passes, and says what it left out, when no finding is on a changed line", async () => {
+    // The diff changes line 4; both findings sit above it.
+    const args = ["check", `--dir=${directory}`, "--diff", "--changes-only"];
+    const json = await runCli([...args, "--json"], modifies("sample.js"));
+    expect(json.exitCode).toBe(0);
+    const envelope = parse(json);
+    expect(envelope.success).toBe(true);
+    expect(envelope.results).toEqual([]);
+    expect(envelope.notices).toContainEqual(
+      expect.stringContaining("left out 2 findings")
+    );
+
+    const text = await runCli(args, modifies("sample.js"));
+    expect(text.exitCode).toBe(0);
+    expect(text.stdout.trim()).toBe("No issues found on changed lines.");
+    expect(text.stderr).toContain("left out 2 findings");
+
+    const summary = await runCli([...args, "--summary"], modifies("sample.js"));
+    expect(summary.exitCode).toBe(0);
+    expect(summary.stdout.trim()).toBe("No issues found on changed lines.");
+  });
+
+  it("--changes-only reports a multi-line finding when a later line of it changed", async () => {
+    await writeFile(
+      join(directory, "sample.js"),
+      "const a = eval(\n  first,\n  second,\n  third\n);\n"
+    );
+    const run = await runCli(
+      ["check", `--dir=${directory}`, "--json", "--diff", "--changes-only"],
+      modifies("sample.js")
+    );
+    expect(run.exitCode).toBe(1);
+    expect(parse(run).results?.map((result) => result.ruleId)).toEqual([
+      "no-eval",
+    ]);
+  });
+
+  it("refuses --changes-only without --diff", async () => {
+    const run = await runCli(
+      ["check", `--dir=${directory}`, "--json", "--changes-only"],
+      ""
+    );
+    expect(run.exitCode).toBe(1);
+    expect(parse(run).code).toBe("INVALID_INPUT");
+  });
+
+  it("refuses a combined diff under --changes-only, and not without it", async () => {
+    const combined = [
+      "diff --cc sample.js",
+      "--- a/sample.js",
+      "+++ b/sample.js",
+      "@@@ -2,1 -2,1 +2,1 @@@",
+      "- a",
+      " -b",
+      "++c",
+      "",
+    ].join("\n");
+    const args = ["check", `--dir=${directory}`, "--json", "--diff"];
+    const refused = await runCli([...args, "--changes-only"], combined);
+    expect(refused.exitCode).toBe(1);
+    expect(parse(refused).code).toBe("INVALID_INPUT");
+    const whole = await runCli(args, combined);
+    expect(parse(whole).summary?.total).toBe(2);
   });
 
   it("keeps a positional .taskless path a request", async () => {

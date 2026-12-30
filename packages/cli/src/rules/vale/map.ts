@@ -255,6 +255,11 @@ export function toValeCheckResult(
     },
     matchedText: finding.Match,
     fix: toFix(finding),
+    // `metric` and `readability` measure the document: Vale reports them at
+    // line 1 with no match.
+    ...(finding.Match === "" && finding.Line <= 1
+      ? { about: "whole-file" }
+      : {}),
   };
 }
 

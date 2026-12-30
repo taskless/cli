@@ -1,11 +1,12 @@
 /**
- * The files a unified diff changes, read from its file headers alone.
+ * The files a unified diff changes, and the lines it adds to each.
  *
- * `check --diff` scopes a run to whole files, so the hunks carry nothing it
- * uses. They still have to be walked, though, and not skipped by pattern: a
- * hunk line that adds the text `++ b/x` reads `+++ b/x`, exactly a header. The
- * hunk header's line counts say where each hunk ends, so the walk consumes a
- * hunk's lines by count and only reads headers between hunks.
+ * `check --diff` scopes a run to whole files and uses the file headers alone;
+ * `--changes-only` also uses the added lines. Hunks have to be walked either
+ * way, and not skipped by pattern: a hunk line that adds the text `++ b/x`
+ * reads `+++ b/x`, exactly a header. The hunk header's line counts say where
+ * each hunk ends, so the walk consumes a hunk's lines by count and only reads
+ * headers between hunks.
  *
  * No git is run and no git configuration is consulted. Whatever produced the
  * diff (git, jj, Mercurial, a diff fetched from a forge) is the caller's
@@ -14,9 +15,26 @@
  * prefixes all resolve to the same path.
  */
 
+/** A run of lines, one-based and inclusive at both ends. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
 export interface DiffFiles {
   /** New-side paths of every file added, modified, renamed or copied. In order, without duplicates. */
   paths: string[];
+  /**
+   * New-side lines the diff adds or modifies, for each of `paths`. Empty for a
+   * file that gained no line: a pure rename, a mode change, a binary, or a
+   * change that only removes lines.
+   */
+  addedLines: Map<string, LineRange[]>;
+  /**
+   * Whether a hunk is in the combined format git prints for a merge (`@@@`).
+   * Its lines are not read, so `addedLines` is incomplete.
+   */
+  combined: boolean;
   /**
    * Whether the input held at least one file header. False on text that is
    * not a unified diff at all, which a caller must not read as "no files
@@ -26,7 +44,8 @@ export interface DiffFiles {
 }
 
 const DEV_NULL = "/dev/null";
-const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
+const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+const COMBINED_HUNK_HEADER = /^@@@+ -\d/;
 
 /** Escape sequences git writes inside a C-quoted path, other than octal bytes. */
 const ESCAPES: Readonly<Record<string, number>> = {
@@ -135,6 +154,8 @@ interface FileEntry {
   newPath?: string | null;
   /** Whether this entry's `---`/`+++` pair has been read. */
   hasLineHeaders?: boolean;
+  /** New-side lines its hunks add, in order. */
+  added: LineRange[];
 }
 
 function entryPath(entry: FileEntry): string | undefined {
@@ -142,13 +163,22 @@ function entryPath(entry: FileEntry): string | undefined {
   return entry.newPath ?? entry.headerPath;
 }
 
-/** Parse the files a unified diff changes. */
+/** Record new-side `line` as added, extending the last run when it continues it. */
+function addLine(added: LineRange[], line: number): void {
+  const last = added.at(-1);
+  if (last !== undefined && last.end === line - 1) last.end = line;
+  else added.push({ start: line, end: line });
+}
+
+/** Parse the files a unified diff changes, and the lines it adds to each. */
 export function parseDiffFiles(text: string): DiffFiles {
   const lines = text.split(/\r?\n/);
   const entries: FileEntry[] = [];
   let current: FileEntry | undefined;
   let oldRemaining = 0;
   let newRemaining = 0;
+  let newLine = 0;
+  let combined = false;
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
@@ -159,17 +189,24 @@ export function parseDiffFiles(text: string): DiffFiles {
       if (line.startsWith("\\")) continue;
       const marker = line[0];
       if (marker === "-") oldRemaining--;
-      else if (marker === "+") newRemaining--;
-      else {
+      else if (marker === "+") {
+        if (current !== undefined) addLine(current.added, newLine);
+        newRemaining--;
+        newLine++;
+      } else {
         oldRemaining--;
         newRemaining--;
+        newLine++;
       }
       continue;
     }
 
     if (line.startsWith("diff --git ")) {
       const path = gitHeaderNewPath(line.slice("diff --git ".length));
-      current = path === undefined ? {} : { headerPath: path };
+      current = {
+        added: [],
+        ...(path === undefined ? {} : { headerPath: path }),
+      };
       entries.push(current);
       continue;
     }
@@ -192,7 +229,7 @@ export function parseDiffFiles(text: string): DiffFiles {
       // A diff without `diff --git` lines (plain `diff -u`, some forges)
       // starts each file here instead.
       if (current === undefined || current.hasLineHeaders === true) {
-        current = {};
+        current = { added: [] };
         entries.push(current);
       }
       const raw = lines[index + 1]!.slice(4);
@@ -207,17 +244,25 @@ export function parseDiffFiles(text: string): DiffFiles {
     const hunk = HUNK_HEADER.exec(line);
     if (hunk !== null) {
       oldRemaining = hunk[1] === undefined ? 1 : Number(hunk[1]);
-      newRemaining = hunk[2] === undefined ? 1 : Number(hunk[2]);
+      newLine = Number(hunk[2]);
+      newRemaining = hunk[3] === undefined ? 1 : Number(hunk[3]);
+    } else if (COMBINED_HUNK_HEADER.test(line)) {
+      combined = true;
     }
   }
 
-  const seen = new Set<string>();
-  const paths: string[] = [];
+  // A diff can name one file twice (two diffs concatenated), so its lines are
+  // gathered across entries.
+  const addedLines = new Map<string, LineRange[]>();
   for (const entry of entries) {
     const path = entryPath(entry);
-    if (path === undefined || path === "" || seen.has(path)) continue;
-    seen.add(path);
-    paths.push(path);
+    if (path === undefined || path === "") continue;
+    addedLines.set(path, [...(addedLines.get(path) ?? []), ...entry.added]);
   }
-  return { paths, recognized: entries.length > 0 };
+  return {
+    paths: [...addedLines.keys()],
+    addedLines,
+    combined,
+    recognized: entries.length > 0,
+  };
 }

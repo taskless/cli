@@ -343,6 +343,21 @@ async function runRuntimeEngine(
 }
 
 /**
+ * The exit code for a dispatch's findings and engine failures; see
+ * {@link DispatchResult.exitCode}. Exported for a caller that reports only some
+ * of the findings and needs the code that goes with those.
+ */
+export function dispatchExitCode(
+  results: readonly CheckResult[],
+  failures: readonly string[]
+): number {
+  return results.some((finding) => finding.severity === "error") ||
+    failures.length > 0
+    ? 1
+    : 0;
+}
+
+/**
  * Run every engine that has work, concurrently, and merge what they report.
  *
  * Concurrency is the point: the engines are independent subprocesses over the
@@ -402,10 +417,6 @@ export async function runEngines(
     notices: outcomes.flatMap((outcome) => outcome.notices),
     failures,
     outcomes,
-    exitCode:
-      results.some((finding) => finding.severity === "error") ||
-      failures.length > 0
-        ? 1
-        : 0,
+    exitCode: dispatchExitCode(results, failures),
   };
 }

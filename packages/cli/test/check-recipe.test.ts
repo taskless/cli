@@ -6,13 +6,19 @@ const check = getRecipe("check");
 if (check === undefined) throw new Error("no recipe for check");
 
 describe("the check recipe", () => {
-  it("is topic v14", () => {
-    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v14\)/m);
+  it("is topic v15", () => {
+    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v15\)/m);
   });
 
   it("documents --strict where a skip is said to leave the exit code alone", () => {
     expect(check).toContain("- `--strict`:");
     expect(check).toContain("unless `--strict` is set");
+  });
+
+  it("documents --changes-only and what it misses", () => {
+    expect(check).toContain("- `--changes-only`:");
+    expect(check).toContain("on a line it did not touch");
+    expect(check).toMatch(/A full\s+`check` on the main branch/);
   });
 
   it("lists --rule among its flags", () => {

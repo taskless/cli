@@ -10,7 +10,8 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import { defineCommand } from "citty";
 
-import { hasValeRules } from "../rules/dispatch";
+import { splitByChangedLines } from "../rules/changed-lines";
+import { dispatchExitCode, hasValeRules } from "../rules/dispatch";
 import { splitRawArguments } from "../util/argv";
 import { formatSummaryText, formatText } from "../util/format";
 import { listRuleIds, planEngineDispatch } from "../rules/engines";
@@ -29,7 +30,7 @@ import { summarizeFindings } from "../rules/summarize-findings";
 import { sendRunReport, type CheckRunFacts } from "../rules/run-report";
 import type { CheckResult } from "../types/check";
 import { isCiEnvironment } from "../util/interactive";
-import { parseDiffFiles } from "../util/unified-diff";
+import { parseDiffFiles, type LineRange } from "../util/unified-diff";
 import { markNotice } from "../util/notices";
 import {
   detectLauncherCommand,
@@ -228,6 +229,15 @@ function excludedPathsNotice(excluded: string[]): string {
 }
 
 /**
+ * The notice for findings `--changes-only` left out. Counted, so a run with
+ * nothing to report cannot read as one whose files are clean.
+ */
+function leftOutNotice(count: number): string {
+  const noun = count === 1 ? "finding that is" : "findings that are";
+  return `\`--changes-only\` left out ${count} ${noun} not on a line the diff added or modified. Run \`check\` without it to see everything.`;
+}
+
+/**
  * Every `--rule` value in argv, in the order given.
  *
  * Read from raw argv rather than from citty's parsed `args` because the flag is
@@ -318,6 +328,12 @@ export const checkCommand = defineCommand({
       type: "boolean",
       description:
         "Check the files a unified diff changes, whole: reads stdin, or --diff=<file>",
+      default: false,
+    },
+    "changes-only": {
+      type: "boolean",
+      description:
+        "With --diff, report only findings on lines the diff added or modified",
       default: false,
     },
     summary: {
@@ -418,6 +434,15 @@ export const checkCommand = defineCommand({
       // Paths from a diff, and the notices that say what the diff named but
       // this run will not check. `undefined` when no diff was given.
       let diffScope: { paths: string[]; notices: string[] } | undefined;
+      // Set only under `--changes-only`: the lines findings are narrowed to.
+      const changesOnly = Boolean(args["changes-only"]);
+      let changedLines: ReadonlyMap<string, LineRange[]> | undefined;
+      if (changesOnly && diffSource === undefined) {
+        refuse(
+          "`--changes-only` needs a diff to know which lines changed. Pipe one in (`git diff --staged | taskless check --diff --changes-only`), or pass `--diff=<file>`."
+        );
+        return;
+      }
       if (diffSource !== undefined) {
         if (diffSource.kind === "invalid") {
           refuse(diffSource.message);
@@ -465,6 +490,17 @@ export const checkCommand = defineCommand({
               "The input is not a unified diff: it has no `diff --git`, `---` or `+++` file headers. Produce it with `git diff --no-ext-diff --no-color`."
             );
             return;
+          }
+          if (changesOnly) {
+            // Its line numbers are not read, so every finding would be left
+            // out and the run would pass having reported nothing.
+            if (parsed.combined) {
+              refuse(
+                "`--changes-only` cannot read a combined diff, the `@@@` format git prints for a merge. Diff two commits instead (`git diff <base>...HEAD`)."
+              );
+              return;
+            }
+            changedLines = parsed.addedLines;
           }
           const excluded = parsed.paths.filter((path) =>
             isExcludedFromDiff(path)
@@ -681,15 +717,27 @@ export const checkCommand = defineCommand({
             }
           },
         });
-        const results = dispatched.results;
+        // The whole file was scanned, so rules saw their full context; only
+        // what is reported is narrowed. Everything below (the exit code, the
+        // summary, the counts) follows `results`.
+        const { reported: results, leftOut } =
+          changedLines === undefined
+            ? { reported: dispatched.results, leftOut: [] }
+            : splitByChangedLines(cwd, dispatched.results, changedLines);
+        const leftOutNotices =
+          leftOut.length > 0 ? [leftOutNotice(leftOut.length)] : [];
+        const scanExitCode = dispatchExitCode(results, dispatched.failures);
 
-        for (const notice of dispatched.notices) warnNotice(notice);
+        for (const notice of [...dispatched.notices, ...leftOutNotices]) {
+          warnNotice(notice);
+        }
         const outOfDate = await environment;
         if (outOfDate !== undefined) warnNotice(outOfDate);
         const runNotices = [
           ...pathNotices,
           ...plan.notices,
           ...dispatched.notices,
+          ...leftOutNotices,
           ...(outOfDate === undefined ? [] : [outOfDate]),
         ];
         const strict = args.strict
@@ -733,8 +781,8 @@ export const checkCommand = defineCommand({
             discoveredRuntimeRules.length,
         };
 
-        // Computed by `runEngines`, not here: the exit code is a fact about a
-        // completed dispatch, and an engine failure has to fail the check even
+        // Computed by `dispatchExitCode`, as `runEngines` does, over the
+        // reported findings: the exit code is a fact about a dispatch, and an engine failure has to fail the check even
         // with no findings.
         //
         // With one exception decided here: a runtime rule the service withheld
@@ -753,10 +801,10 @@ export const checkCommand = defineCommand({
         // pipeline that would rather fail than not know.
         const withheldForPlan = (plan.entitlement?.withheld.length ?? 0) > 0;
         const exitCode =
-          dispatched.exitCode === 0 &&
+          scanExitCode === 0 &&
           (withheldForPlan || plan.failures.length > 0 || strict.length > 0)
             ? 1
-            : dispatched.exitCode;
+            : scanExitCode;
         const allFailures = [
           ...plan.failures,
           ...dispatched.failures,
@@ -786,7 +834,7 @@ export const checkCommand = defineCommand({
           });
           console.log(JSON.stringify(output));
         } else if (summaryOnly) {
-          console.log(formatSummaryText(summary));
+          console.log(formatSummaryText(summary, leftOut.length > 0));
           if (preserve) {
             console.error(`Run directory kept: ${runDirectory}`);
           }
@@ -805,7 +853,7 @@ export const checkCommand = defineCommand({
           const hidden = hideBelowError
             ? results.filter((result) => result.severity !== "error")
             : [];
-          console.log(formatText(shown, hidden));
+          console.log(formatText(shown, hidden, leftOut.length > 0));
           if (preserve) {
             console.error(`Run directory kept: ${runDirectory}`);
           }

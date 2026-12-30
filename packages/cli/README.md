@@ -60,7 +60,10 @@ git diff --no-ext-diff --no-color main...HEAD \
 
 `--diff` reads a unified diff on stdin (or `--diff=<file>`) and checks every file
 it adds or modifies, whole. Deleted files and files under `.taskless/` are
-skipped, and an empty diff checks nothing. Static rules need no login and make no network
+skipped, and an empty diff checks nothing. Add `--changes-only` to report only
+findings on lines the diff added or modified. It says how many it left out, and
+it can miss a finding a change caused on another line, so keep a full `check` on
+your main branch. Static rules need no login and make no network
 calls, so CI needs no secrets. Runtime rules (which execute code) only run once
 the server has verified their signature; otherwise they are reported as skipped
 and do not change the exit code. Pass `--strict` to fail instead when a rule did

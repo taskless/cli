@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v14)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v15)
 
 <!-- include: commandRule -->
 
@@ -6,8 +6,8 @@
 Run the applicable rules against the codebase and report matches. Two
 rule kinds run: **static** ast-grep rules in `.taskless/rules/sg/`, and
 **runtime** rules in `.taskless/rules/runtime/` (a directory of ast-grep
-capture rules plus a `check.ts`). Used standalone (full project scan),
-in CI (diff-only scan), or after rule create/improve to validate.
+capture rules plus a `check.ts`). Used standalone (full scan), in CI
+(diff scan), or after rule create/improve to validate.
 
 ## Preconditions
 - `.taskless/` directory exists.
@@ -25,6 +25,7 @@ in CI (diff-only scan), or after rule create/improve to validate.
 - `--rule=<id>`: run only the named rule (its directory name);
   repeatable. Works with `--json` and `--summary`.
 - `--diff[=<file>]`: scope to a diff ([Diff scope](#diff-scope)).
+- `--changes-only`: with `--diff`, only findings on changed lines.
 - `--local`: run only static rules; skip runtime rules.
 - `--dangerously-run-scripts`: run runtime `check.ts` unverified.
 - `--strict`: exit 1 when a rule did not run ([What runs](#what-runs)).
@@ -33,10 +34,9 @@ in CI (diff-only scan), or after rule create/improve to validate.
   `.taskless/.run/` (the snapshot that ran, the engine configs, and
   `engine.log`, `sg.log`, `vale.log`, `runtime.log`) instead of removing it.
   Its path is printed on stderr, or returned as `runDirectory` under
-  `--json`. Use it to debug a rule that behaves unexpectedly; the logs hold
-  matched source. It survives a day, until the `keepUntil` (unix ms) in
-  its `preserve` file: raise it to keep the directory longer, or delete
-  the file to let the next run remove it.
+  `--json`. The logs hold matched source. It survives a day, until the
+  `keepUntil` (unix ms) in its `preserve` file: raise it to keep the run
+  longer, or delete the file so the next run removes it.
 
 ## Steps
 
@@ -57,8 +57,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
    ```
    %(TASKLESS_CLI)s check --json --diff=.taskless/.tmp-diff.patch
    ```
-   Delete it afterwards. Unlike a path list, `--diff` skips
-   `.taskless/`. A missing named path is skipped and named in `notices`.
+   Delete it afterwards. A missing named path is skipped and named in
+   `notices`.
 
    A path outside the project (the working directory, or `--dir`),
    existing or not, is refused with `INVALID_INPUT` and nothing is
@@ -118,8 +118,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
    clean: read `summary.total`.
 
 4. **Report findings to the user.** Group by `file`. Show `severity`,
-   `message`, and `ruleId` for each finding; the `range.start` is the
-   useful line/column to surface. The `success` field reflects
+   `message`, and `ruleId` for each finding; `range.start` is the
+   line/column to surface. The `success` field reflects
    error-severity findings: `success: false` means at least one
    `severity: "error"` finding exists, runtime rules were withheld for
    the plan (check `entitlement`), or a rule was edited, copied from an
@@ -130,8 +130,8 @@ in CI (diff-only scan), or after rule create/improve to validate.
    means there are only
    warning/info/hint findings (exit code 0); `success: true` with an
    empty `results` array means the codebase is clean, unless a notice
-   says the supplied paths were skipped, in which case nothing was
-   scanned. Findings are
+   says findings were left out (`--changes-only`), or the supplied paths
+   were skipped, in which case nothing was scanned. Findings are
    never reported via the `{ ok: false, code, message }` envelope:
    the envelope only appears when the scan itself fails (e.g.
    `SCAN_FAILED`) and the normal results payload is absent.
@@ -343,11 +343,28 @@ are skipped. Files under `.taskless/` or `.git/` are never checked from
 a diff and are named in `notices`. An empty diff exits 0 having checked
 nothing.
 
+**`--changes-only`** narrows what is reported, not what is scanned:
+`check --diff=<file> --changes-only` still checks each changed file
+whole, then reports only findings that overlap a line the diff added or
+modified. A finding that spans several lines counts when any of them
+changed, and one about a whole file counts when any line of it changed.
+`success`, the exit code, `results` and `summary` all follow what is
+reported. When findings are left out, a notice gives their number, so
+do not tell the user the files are clean. A rule or file that could not
+be checked is always reported. The diff has to describe the files as
+they are on disk, or its line numbers will not match.
+
+It misses a finding the change caused on a line it did not touch, such
+as when a guard was removed and a later line relied on it. A full
+`check` on the main branch catches those, so recommend one wherever
+`--changes-only` is used.
+
 Refused with `INVALID_INPUT`, nothing checked: input with no file
 headers (an external diff tool or colored output; produce the diff
 with `git diff --no-ext-diff --no-color`), `--diff` while stdin is a
-terminal, `--diff` together with paths, and a `--diff=<file>` that
-cannot be read.
+terminal, `--diff` together with paths, a `--diff=<file>` that
+cannot be read, `--changes-only` without `--diff`, and `--changes-only`
+with the combined diff (`@@@`) git prints for a merge.
 
 <!-- on-demand -->
 ## See Also

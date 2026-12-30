@@ -62,6 +62,15 @@ describe("normalizeSeverity", () => {
 });
 
 describe("toValeCheckResult", () => {
+  it("marks a finding with no match as about the whole file", () => {
+    // What Vale prints for `metric` and `readability`: line 1, no match.
+    const document = { ...example, Line: 1, Span: [1, 1], Match: "" };
+    expect(
+      toValeCheckResult("docs/a.md", document as typeof example).about
+    ).toBe("whole-file");
+    expect(toValeCheckResult("docs/a.md", example).about).toBeUndefined();
+  });
+
   it("maps the spec's worked example", () => {
     // Vale's `Line: 3` / `Span: [1, 7]` are 1-based; `CheckResult.range` is
     // 0-indexed for every source, so each drops by one on the way in.
