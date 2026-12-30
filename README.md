@@ -14,7 +14,7 @@ When you correct your coding agent, Taskless captures that correction as a rule:
 npx @taskless/cli
 ```
 
-It detects your agent tools and installs the Taskless skill into each of them. `pnpm dlx`, `bun x`, and `yarn dlx` work too. If pnpm stops to ask whether to run esbuild's build script, answering no is safe: Taskless works without it.
+It detects your agent tools and installs the Taskless skill into each of them. `pnpm dlx`, `bun x`, and `yarn dlx` work too. If pnpm stops to ask whether to run esbuild's build script, answering no is safe: Taskless works without it. pnpm 11.0.0 to 11.0.4 and 12.0.0 to 12.4.2 fail with `ERR_PNPM_IGNORED_BUILDS` instead of asking. Upgrade pnpm, or run `pnpm dlx --allow-build=esbuild @taskless/cli`. pnpm older than 10.14 does not accept that flag and does not need it.
 
 **2. Get onboarded.** Ask your agent to help you get started with Taskless. It reviews your codebase and history and helps you turn the strongest candidates into rules.
 
