@@ -554,6 +554,34 @@ describe("an engine failure under --json", () => {
   });
 });
 
+/** The mixed project, with its Vale rule's config replaced by `config`. */
+function makeScopedProject(config: string): string {
+  const cwd = makeMixedProject();
+  writeFileSync(
+    join(cwd, ".taskless", "rules", "vale", "no-simply", ".vale.ini"),
+    config
+  );
+  mkdirSync(join(cwd, "res"), { recursive: true });
+  mkdirSync(join(cwd, "docs"), { recursive: true });
+  writeFileSync(join(cwd, "res", "strings.xml"), "<a>simply</a>\n");
+  writeFileSync(join(cwd, "docs", "api.xml"), "<a>simply</a>\n");
+  return cwd;
+}
+
+async function skipNotices(cwd: string, ...paths: string[]) {
+  const { stdout } = await runCli([
+    "check",
+    `--dir=${cwd}`,
+    ...paths,
+    "--json",
+  ]);
+  const output = parseJson(stdout);
+  expect(output.failures).toBeUndefined();
+  return (output.notices ?? []).filter((notice) =>
+    notice.includes("Vale did not check")
+  );
+}
+
 withVale("a repository containing a converter-dependent file", () => {
   it("still reports its Markdown findings, and says what it skipped", async () => {
     // End to end, through the built CLI, because the failure this covers was
@@ -594,6 +622,29 @@ withVale("a repository containing a converter-dependent file", () => {
     expect(notices).toContain("docs/api.xml");
     expect(notices).toContain("dita");
     expect(notices).toContain("xsltproc");
+  });
+
+  it("says nothing about a file no rule covers", async () => {
+    // Nothing was skipped: no rule would have looked at the file even if
+    // Vale could read it.
+    const cwd = makeScopedProject(
+      "[*.{js,ts}]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n"
+    );
+    expect(await skipNotices(cwd)).toEqual([]);
+    expect(await skipNotices(cwd, "res/strings.xml")).toEqual([]);
+  });
+
+  it("names only the covered files, by Vale's own reading of the matchers", async () => {
+    // A single `*` crosses `/` in a Vale matcher and a later NO switches the
+    // rule off again, so both halves have to be Vale's answer.
+    const cwd = makeScopedProject(
+      "[d*.xml]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n\n" +
+        "[r*.xml]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n\n" +
+        "[res/**]\ntskl) rule = no-simply\nno-simply.no-simply = NO\n"
+    );
+    const notices = await skipNotices(cwd);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("Vale did not check 1 file(s): docs/api.xml.");
   });
 });
 
