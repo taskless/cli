@@ -616,6 +616,15 @@ async function spawnVale(
  */
 const COVERAGE_ARGUMENT_LIMIT = 16_000;
 
+/**
+ * How long the coverage question may take, all batches together.
+ *
+ * It only shapes a notice, so it gets a small budget of its own and
+ * `VALE_TIMEOUT_MS` stays close to the most a check waits on Vale. Measured on
+ * Vale 3.32.0: 2,000 covered files answer in under 0.1 s.
+ */
+const COVERAGE_TIMEOUT_MS = 5000;
+
 /** `files` in order, split so no batch's arguments exceed the limit. */
 function argumentBatches(files: readonly string[]): string[][] {
   const batches: string[][] = [];
@@ -645,9 +654,9 @@ function argumentBatches(files: readonly string[]): string[][] {
  * installed: a converter that ran would leave its file unreported.
  * `--output=line` because the JSON form of this error leaves `Path` empty.
  *
- * A batch Vale fails on without naming any file (a rejected rule, a timeout)
- * counts as covered whole. The run itself then reports that failure, and a
- * vague notice is better than a silent skip.
+ * A batch Vale fails on without naming any file (a rejected rule), or does not
+ * finish inside {@link COVERAGE_TIMEOUT_MS}, counts as covered whole: a vague
+ * notice is better than a silent skip.
  */
 async function filesARuleCovers(
   binary: string,
@@ -658,7 +667,13 @@ async function filesARuleCovers(
   log?: (text: string) => void
 ): Promise<string[]> {
   const covered: string[] = [];
+  const deadline = Date.now() + Math.min(COVERAGE_TIMEOUT_MS, timeoutMs);
   for (const batch of argumentBatches(files)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      covered.push(...batch);
+      continue;
+    }
     const argv = [
       "--config",
       configPath,
@@ -668,8 +683,9 @@ async function filesARuleCovers(
       ...batch,
     ];
     log?.(`$ PATH= ${binary} ${argv.join(" ")}  (cwd ${cwd})`);
-    const { failed, stderr } = await new Promise<{
+    const { failed, killed, stderr } = await new Promise<{
       failed: boolean;
+      killed: boolean;
       stderr: string;
     }>((settle) => {
       execFile(
@@ -678,12 +694,16 @@ async function filesARuleCovers(
         {
           cwd,
           env: { ...valeEnvironment(findValeGrammars().path), PATH: "" },
-          timeout: timeoutMs,
+          timeout: remaining,
           killSignal: "SIGKILL",
           maxBuffer: Number.POSITIVE_INFINITY,
         },
         (error, _stdout, said) => {
-          settle({ failed: error !== null, stderr: said });
+          settle({
+            failed: error !== null,
+            killed: error?.killed === true,
+            stderr: said,
+          });
         }
       );
     });
@@ -694,7 +714,7 @@ async function filesARuleCovers(
       const prefix = `[${file.replaceAll("\\", "/")}]:E100:`;
       return lines.some((line) => line.startsWith(prefix));
     });
-    covered.push(...(named.length === 0 ? batch : named));
+    covered.push(...(killed || named.length === 0 ? batch : named));
   }
   return covered;
 }
