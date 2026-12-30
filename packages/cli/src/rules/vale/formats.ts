@@ -227,7 +227,8 @@ const UNWALKED_DIRECTORIES = new Set([
 ]);
 
 /**
- * Converter-dependent files inside the run's target set.
+ * Converter-dependent files inside the run's target set, whether or not a rule
+ * covers them. `run.ts` asks Vale which ones a rule does before naming any.
  *
  * This exists only so the skip can be *named*. The fix itself needs no file
  * list — Vale's own walker does the excluding — but a fix whose entire user

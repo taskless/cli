@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve as resolvePath } from "node:path";
 import process from "node:process";
@@ -611,6 +611,95 @@ async function spawnVale(
 }
 
 /**
+ * How many characters of file arguments one coverage question carries.
+ * Windows caps a whole command line at 32,767.
+ */
+const COVERAGE_ARGUMENT_LIMIT = 16_000;
+
+/** `files` in order, split so no batch's arguments exceed the limit. */
+function argumentBatches(files: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  let length = Number.POSITIVE_INFINITY;
+  for (const file of files) {
+    if (length + file.length + 1 > COVERAGE_ARGUMENT_LIMIT) {
+      batches.push([]);
+      length = 0;
+    }
+    batches.at(-1)?.push(file);
+    length += file.length + 1;
+  }
+  return batches;
+}
+
+/**
+ * Which of `files`, all in converter-dependent formats, some rule covers.
+ *
+ * Vale answers this itself. It converts a file only when the config gives it a
+ * check to run there, so with no converter to be found it reports `E100` for
+ * each covered file and passes over the rest. Matching the `[glob]` sections
+ * here instead would be a second reading of Vale's dialect, and Node's
+ * `matchesGlob` is not it: in a section `*` crosses `/`, `!*.js` negates, and a
+ * bare `x.xml` matches only at the root.
+ *
+ * `PATH` is empty so the answer does not depend on what the host has
+ * installed: a converter that ran would leave its file unreported.
+ * `--output=line` because the JSON form of this error leaves `Path` empty.
+ *
+ * A batch Vale fails on without naming any file (a rejected rule, a timeout)
+ * counts as covered whole. The run itself then reports that failure, and a
+ * vague notice is better than a silent skip.
+ */
+async function filesARuleCovers(
+  binary: string,
+  configPath: string,
+  cwd: string,
+  files: readonly string[],
+  timeoutMs: number,
+  log?: (text: string) => void
+): Promise<string[]> {
+  const covered: string[] = [];
+  for (const batch of argumentBatches(files)) {
+    const argv = [
+      "--config",
+      configPath,
+      "--output=line",
+      "--no-exit",
+      "--",
+      ...batch,
+    ];
+    log?.(`$ PATH= ${binary} ${argv.join(" ")}  (cwd ${cwd})`);
+    const { failed, stderr } = await new Promise<{
+      failed: boolean;
+      stderr: string;
+    }>((settle) => {
+      execFile(
+        binary,
+        argv,
+        {
+          cwd,
+          env: { ...valeEnvironment(findValeGrammars().path), PATH: "" },
+          timeout: timeoutMs,
+          killSignal: "SIGKILL",
+          maxBuffer: Number.POSITIVE_INFINITY,
+        },
+        (error, _stdout, said) => {
+          settle({ failed: error !== null, stderr: said });
+        }
+      );
+    });
+    if (stderr !== "") log?.(`stderr: ${stderr.trim()}`);
+    if (!failed) continue;
+    const lines = stderr.split("\n").map((line) => line.replaceAll("\\", "/"));
+    const named = batch.filter((file) => {
+      const prefix = `[${file.replaceAll("\\", "/")}]:E100:`;
+      return lines.some((line) => line.startsWith(prefix));
+    });
+    covered.push(...(named.length === 0 ? batch : named));
+  }
+  return covered;
+}
+
+/**
  * Top-level directories Vale is never handed on a whole-project walk.
  *
  * `.taskless/` holds the per-run directories under `.taskless/.run/`, which
@@ -774,8 +863,20 @@ export async function runVale(
 
   // The notice describes files this run declined to check, and it has to
   // reach the user or the decline is silent.
+  //
+  // Only files a rule covers are named. Nothing was declined for the rest: no
+  // rule would have read them in any format.
   const skipped = skippedFilesNotice(
-    converterDependent.filter((file) => !isGitIgnoredPath(file, ignoredEntries))
+    await filesARuleCovers(
+      binary,
+      configPath,
+      options.cwd,
+      converterDependent.filter(
+        (file) => !isGitIgnoredPath(file, ignoredEntries)
+      ),
+      timeoutMs,
+      options.log
+    )
   );
 
   // One bad target file must cost one finding, not the whole run
