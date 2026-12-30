@@ -39,6 +39,7 @@ import {
 } from "../util/package-manager";
 import { isLocalMode, localModeFlags } from "../util/local-flag";
 import {
+  environmentChangesSentence,
   environmentNotice,
   environmentSteps,
   measureEnvironment,
@@ -275,11 +276,13 @@ async function outOfDateNotice(cwd: string): Promise<string | undefined> {
   if ((process.env.NO_UPDATE_NOTIFIER ?? "") !== "") return undefined;
   try {
     const measured = await measureEnvironment({ cwd, ci: process.env.CI });
+    const invocation = getCliPrefix();
     return environmentNotice(
       environmentSteps(measured, {
-        invocation: getCliPrefix(),
+        invocation,
         launcher: detectLauncherCommand(processLauncherContext()) ?? "npx",
-      })
+      }),
+      environmentChangesSentence(measured, invocation)
     );
   } catch {
     return undefined;

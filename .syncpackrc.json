@@ -1,6 +1,13 @@
 {
   "workspace": true,
   "semverRange": "^",
+  "versionGroups": [
+    {
+      "label": "Pinned to a published build; the workspace copy is versioned by release-vale.yml",
+      "dependencies": ["@taskless/vale-grammars"],
+      "isIgnored": true
+    }
+  ],
   "sortFirst": [
     "private",
     "name",

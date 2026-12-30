@@ -12,7 +12,11 @@ import { getTelemetry } from "../telemetry";
 import { detectHostTools } from "../detect/host-tools";
 import { detectRepository } from "../detect/scan";
 import { detectHarnessShell } from "../detect/harness-shell";
-import { environmentSteps, measureEnvironment } from "../install/freshness";
+import {
+  environmentChanges,
+  environmentSteps,
+  measureEnvironment,
+} from "../install/freshness";
 import {
   ENVIRONMENT_VARIABLES,
   HOST_TOOL_VARIABLES,
@@ -327,17 +331,20 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
       // The environment report: what is out of date, measured now. Only the
       // topics whose template asks for it pay for the registry lookup.
       const launcherContext = processLauncherContext();
-      const environment = variables?.some((name) =>
+      const measured = variables?.some((name) =>
         ENVIRONMENT_VARIABLES.has(name)
       )
-        ? {
-            steps: environmentSteps(
-              await measureEnvironment({
-                cwd,
-                ci: process.env.CI,
-                noUpdateNotifier: process.env.NO_UPDATE_NOTIFIER,
-              }),
-              {
+        ? await measureEnvironment({
+            cwd,
+            ci: process.env.CI,
+            noUpdateNotifier: process.env.NO_UPDATE_NOTIFIER,
+          })
+        : undefined;
+      const environment =
+        measured === undefined
+          ? undefined
+          : {
+              steps: environmentSteps(measured, {
                 invocation: resolveInvocation({ invocation }),
                 launcher:
                   detectLauncherCommand(launcherContext) ??
@@ -346,11 +353,10 @@ export function createAgentCommand(subCommands: SubCommandsDef) {
                   (projectLauncher(launcherContext) === undefined
                     ? PACKAGE_MANAGER_DLX_MARKER
                     : "npx"),
-              }
-            ),
-            shell: detectHarnessShell(process.env),
-          }
-        : undefined;
+              }),
+              shell: detectHarnessShell(process.env),
+              changes: environmentChanges(measured),
+            };
       const section = args.section as string | undefined;
       const served = getServedRecipe(
         key,

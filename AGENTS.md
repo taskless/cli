@@ -192,6 +192,18 @@ This is not hypothetical. `@taskless/cli/reference.json` had its `tests` field c
 
 **An artifact carrying its own version field owns its own compatibility signal.** The corpus's `version` is what a consumer asserts on load and refuses to interpret past; the package version is not that signal and should not be spent on it. Say which one is doing the work in the changeset body, so the next person does not re-derive it.
 
+### Mark a breaking change with `**Breaking:**`
+
+**When a user must react to a change, open a paragraph of its changeset with `**Breaking:**`.** Say what changed in the first sentence and what to do in the next. Before 1.0 the bump does not carry this, since most changes are `patch`.
+
+```markdown
+**Breaking:** `-d` is removed. Use `--dir=<path>`.
+```
+
+`pnpm bump` copies each such paragraph, up to 300 characters, into `tasklessChanges` in `packages/cli/package.json`. An older CLI reads that field from npm: `agent ok` lists breaking changes first, and `check` counts them. A paragraph that opens any other way is not counted, so a user is told that no breaking change is listed.
+
+**Nothing fails when the marker is missing.** Check the new `tasklessChanges` entry when you review the Version Packages PR. To correct it, edit the changeset on `main` rather than the PR, which is rebuilt on every push.
+
 ### `branches:` filters do not tell you where a workflow runs
 
 **`branches: [main]` does not reliably mean either "only the PR whose base is `main`" or "every PR in the stack."** The filter matches the PR's base ref, but GitHub also resolves a stacked PR's _eventual_ target and sometimes matches on that instead, so a filtered workflow runs on mid-stack PRs. Observed on #73, #80, and #81, all with `openspec/partition-engine-*` bases.
