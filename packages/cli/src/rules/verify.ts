@@ -30,6 +30,7 @@ import {
   resolveAstGrepLanguage,
   type AstGrepLanguage,
 } from "./capabilities";
+import { findDroppedText } from "./dropped-text";
 import { ensureTasklessDirectory } from "../filesystem/directory";
 import { ruleFilePath } from "./engines";
 import { RULE_TESTS_DIRECTORY, RULES_DIRECTORY } from "./layout";
@@ -624,7 +625,11 @@ export async function verifyRule(
     valid: schemaErrors.length === 0,
     errors: schemaErrors,
     violations: [...(parsed.violations ?? []), ...language.violations],
-    notices: [...language.notices, ...traps.notices],
+    notices: [
+      ...language.notices,
+      ...findDroppedText(ruleContent, ["message", "note"]),
+      ...traps.notices,
+    ],
     acknowledged: traps.acknowledged,
   };
 

@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v21)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v22)
 
 <!-- include: commandRule -->
 
@@ -70,7 +70,7 @@ whole rule.
    - `id`: kebab-case, matching the filename (e.g. `no-eval`)
    - `language`: the target language, copied from [Languages](#languages)
    - `severity`: `error`, `warning`, `info`, or `hint`
-   - `message`: a concise single-line explanation
+   - `message`: a concise single-line explanation, quoted
    - `rule`: the ast-grep rule object
 
    Optional but useful: `note` (multi-line guidance, supports markdown),
@@ -186,6 +186,10 @@ in the same shape:
 | a case didn't behave as expected                | fix the rule pattern OR the test case           |
 | the rule's scope excluded a case                | move the fixture to a path `files:` admits      |
 | a pass case showing an exclusion was never read | add a clean file the scope admits to that case  |
+
+Quote a `message` or `note` that holds ` #` or `: `. Unquoted, YAML
+drops everything from ` #` on as a comment, which `validate` reports
+only as a notice, and `: ` is a YAML error.
 
 Every `regex`, at any depth, needs a `kind` beside it, or validation
 fails. That includes `constraints`, `utils`, and every `not`, `has`,

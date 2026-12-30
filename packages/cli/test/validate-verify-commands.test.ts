@@ -110,6 +110,21 @@ async function sgRule(directoryName: string, declaredId: string) {
   );
 }
 
+/** The notices `validate` puts on a valid sg rule whose text fields are `text`. */
+async function sgNotices(text: string): Promise<string[] | undefined> {
+  await sgRule("no-eval", "no-eval");
+  await writeFile(
+    join(cwd, ".taskless", "rules", "sg", "no-eval", "no-eval.yml"),
+    `id: no-eval\nlanguage: TypeScript\nseverity: error\n${text}` +
+      `rule:\n  pattern: eval($ARG)\n`
+  );
+  const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
+  expect(result.exitCode).toBe(0);
+  const rule = (JSON.parse(result.stdout) as Report).rules[0];
+  expect(rule?.ok).toBe(true);
+  return rule?.notices;
+}
+
 const SCOPED = `[*.md]\ntskl) rule = no-simply\nno-simply.no-simply = YES\n`;
 
 describe("validate addresses rules by path", () => {
@@ -365,6 +380,55 @@ describe("validate checks components without requiring tests", () => {
       expect.stringContaining("notice: no-twist/.vale.ini"),
     ]);
     expect(noticeLines[1]).toContain("assigns no-twist.no-twist again");
+  });
+
+  // YAML starts a comment at ` #`, so an unquoted value keeps only what comes
+  // before it. Legal, so never a failure; silent, so always said.
+  describe("text YAML drops from an unquoted value as a comment", () => {
+    it("notices an sg message cut short, naming what was kept", async () => {
+      expect(
+        await sgNotices("message: Do not add #private fields here\n")
+      ).toEqual([
+        'message: is cut short at an unquoted ` #`, which starts a YAML comment. Only "Do not add" is kept, and "#private fields here" is dropped. Quote the whole value to keep it.',
+      ]);
+      const text = await runCli(["validate", `--dir=${cwd}`]);
+      expect(text.exitCode).toBe(0);
+      expect(text.stdout).toContain("notice: message: is cut short");
+    });
+
+    it("notices an sg note, apart from the message", async () => {
+      expect(
+        await sgNotices("message: No eval # one\nnote: Use\n  JSON # two\n")
+      ).toEqual([
+        expect.stringContaining('Only "No eval" is kept'),
+        expect.stringContaining('Only "Use JSON" is kept'),
+      ]);
+    });
+
+    it.each([
+      ["a double-quoted value", 'message: "Do not add #private fields"\n'],
+      ["a comment after a quoted value", "message: 'No eval' # why\n"],
+      ["a block scalar", "message: No eval\nnote: | # why\n  Use #private\n"],
+      ["a # with no space before it", "message: Avoid C#here\n"],
+      ["a comment on the next line", "message: No eval\n# why\n"],
+    ])("says nothing about %s", async (_name, text) => {
+      expect(await sgNotices(text)).toEqual([]);
+    });
+
+    it("notices a Vale message and description", async () => {
+      await valeRule("no-simply", {
+        config: SCOPED,
+        style:
+          "extends: existence\nmessage: Avoid #hashtags\n" +
+          "description: See #style\nlevel: warning\ntokens:\n  - simply\n",
+      });
+      const result = await runCli(["validate", `--dir=${cwd}`, "--json"]);
+      expect(result.exitCode).toBe(0);
+      expect((JSON.parse(result.stdout) as Report).rules[0]?.notices).toEqual([
+        expect.stringContaining('Only "Avoid" is kept'),
+        expect.stringContaining('Only "See" is kept'),
+      ]);
+    });
   });
 
   it("rejects a Vale config whose only YES a later NO overrides", async () => {
