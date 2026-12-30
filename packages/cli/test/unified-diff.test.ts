@@ -50,7 +50,7 @@ describe("parseDiffFiles", () => {
 
   it("reads a plain diff -u without git headers", async () => {
     const parsed = parseDiffFiles(await fixture("plain-unified.diff"));
-    expect(parsed).toEqual({ paths: ["x.txt"], recognized: true });
+    expect(parsed).toMatchObject({ paths: ["x.txt"], recognized: true });
   });
 
   it("takes a pure rename's path from its rename line", () => {
@@ -76,7 +76,7 @@ describe("parseDiffFiles", () => {
         "",
       ].join("\n")
     );
-    expect(parsed).toEqual({ paths: [], recognized: true });
+    expect(parsed).toMatchObject({ paths: [], recognized: true });
   });
 
   it("reads CRLF line endings", () => {
@@ -95,10 +95,61 @@ describe("parseDiffFiles", () => {
     const parsed = parseDiffFiles(
       "src/a.ts --- 1/2 --- TypeScript\n 1 const a = 1;\n"
     );
-    expect(parsed).toEqual({ paths: [], recognized: false });
+    expect(parsed).toMatchObject({ paths: [], recognized: false });
   });
 
   it("reports empty input as recognized nothing", () => {
-    expect(parseDiffFiles("")).toEqual({ paths: [], recognized: false });
+    expect(parseDiffFiles("")).toMatchObject({ paths: [], recognized: false });
+  });
+
+  it("reads the lines each file gains, from git's default output", async () => {
+    const { addedLines } = parseDiffFiles(await fixture("git-default.diff"));
+    expect(Object.fromEntries(addedLines)).toEqual({
+      "added.ts": [{ start: 1, end: 1 }],
+      "café.md": [{ start: 1, end: 1 }],
+      "img.bin": [],
+      "mod.ts": [{ start: 2, end: 2 }],
+      "new-name.ts": [{ start: 5, end: 5 }],
+      "sp ace/f.ts": [{ start: 1, end: 1 }],
+    });
+  });
+
+  it("numbers added lines across context, removals and hunks", () => {
+    const { addedLines } = parseDiffFiles(
+      [
+        "--- a/x.ts",
+        "+++ b/x.ts",
+        "@@ -1,4 +1,5 @@",
+        " one",
+        "-two",
+        "+TWO",
+        "+two and a half",
+        " three",
+        "+three and a half",
+        "-four",
+        "@@ -20,2 +21,1 @@",
+        " twenty",
+        "-twenty-one",
+        "@@ -30,0 +31,2 @@",
+        "+a",
+        "+b",
+        "",
+      ].join("\n")
+    );
+    expect(addedLines.get("x.ts")).toEqual([
+      { start: 2, end: 3 },
+      { start: 5, end: 5 },
+      { start: 31, end: 32 },
+    ]);
+  });
+
+  it("says when a hunk is in the combined format a merge prints", () => {
+    const combined = parseDiffFiles(
+      "diff --cc x.ts\n--- a/x.ts\n+++ b/x.ts\n@@@ -1,1 -1,1 +1,1 @@@\n- a\n -b\n++c\n"
+    );
+    expect(combined.combined).toBe(true);
+    expect(combined.paths).toEqual(["x.ts"]);
+    const one = "--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-a\n+b\n";
+    expect(parseDiffFiles(one).combined).toBe(false);
   });
 });

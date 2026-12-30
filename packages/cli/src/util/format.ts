@@ -33,11 +33,16 @@ function describeSeverities(results: CheckResult[]): string {
  * `hidden` is what the caller filtered out (findings below error, in CI). They
  * are never printed, only counted, so a run that hid them cannot read as one
  * that found nothing to hide.
+ *
+ * `changesOnly` is set when findings on unchanged lines were left out, so a run
+ * with none to print says "on changed lines" and is not read as a clean file.
  */
 export function formatText(
   results: CheckResult[],
-  hidden: CheckResult[] = []
+  hidden: CheckResult[] = [],
+  changesOnly = false
 ): string {
+  const where = changesOnly ? " on changed lines" : "";
   const hiddenLine =
     hidden.length === 0
       ? undefined
@@ -45,8 +50,8 @@ export function formatText(
 
   if (results.length === 0) {
     return hiddenLine === undefined
-      ? "No issues found."
-      : `No errors found. ${hiddenLine}`;
+      ? `No issues found${where}.`
+      : `No errors found${where}. ${hiddenLine}`;
   }
 
   const lines: string[] = [];
@@ -78,9 +83,15 @@ export function formatText(
  *
  * Counts every severity, in CI too: nothing here is a finding to hide, and a
  * summary that dropped the warnings would undercount the rules it lists.
+ * `changesOnly` is as in `formatText`.
  */
-export function formatSummaryText(summary: CheckSummary): string {
-  if (summary.total === 0) return "No issues found.";
+export function formatSummaryText(
+  summary: CheckSummary,
+  changesOnly = false
+): string {
+  if (summary.total === 0) {
+    return `No issues found${changesOnly ? " on changed lines" : ""}.`;
+  }
 
   const lines: string[] = [];
   for (const rule of summary.rules) {

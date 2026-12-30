@@ -1,4 +1,4 @@
-# Topic: ci     (CLI v%(CLI_VERSION)s / topic v14)
+# Topic: ci     (CLI v%(CLI_VERSION)s / topic v15)
 
 <!-- include: commandRule -->
 
@@ -51,7 +51,10 @@ which CI they use. If multiple match, ask which should run Taskless.
 - **Diff scan**: pipe the pull request's diff into
   `%(TASKLESS_CLI)s check --diff`. Checks every file the PR changes,
   whole: a changed file must be clean, including lines the PR did not
-  touch. Faster for PR builds.
+  touch. Faster for PR builds. When changed files already hold many
+  findings, `--changes-only` narrows the report to the lines the PR
+  changed; see [Changed lines only](#changed-lines-only) for what it
+  misses.
 
 **Recommended default:** diff scan on PRs, full scan on pushes to
 main. Read [Scan patterns](#scan-patterns) for each CI's target branch
@@ -155,6 +158,28 @@ Run it from the directory that contains `.taskless/`. `--relative`
 makes git print paths relative to that directory and leaves out files
 outside it, which matters when `.taskless/` belongs to one package of a
 monorepo.
+
+<!-- on-demand -->
+## Changed lines only
+
+`check --diff` fails a PR for every error in a file it touches, old
+ones included. Where a project adopts rules over code that already
+breaks them, offer `--changes-only`:
+
+```
+git diff --no-ext-diff --no-color --relative "origin/<target>...HEAD" | %(TASKLESS_CLI)s check --diff --changes-only
+```
+
+Changed files are still scanned whole, but only findings that overlap a
+line the PR added or modified are reported, and the exit code follows
+those. A notice says how many findings were left out.
+
+**Its limit:** a change can cause a finding on a line it did not touch,
+such as removing a guard that a later line relied on. `--changes-only`
+leaves that out, so the PR passes. Keep the full `check` on pushes to
+the main branch, where such a finding still appears, and tell the user
+about this before adding the flag. Do not add it on your own just to
+turn a red job green.
 
 <!-- on-demand -->
 ## Local check outcomes

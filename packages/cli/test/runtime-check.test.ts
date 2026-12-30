@@ -993,6 +993,30 @@ describe("check: static vs runtime dispatch", () => {
     expect(stdout).toContain("demo");
   });
 
+  it("--changes-only keeps a runtime rule's crash, which is on no changed line", async () => {
+    await writeFile(
+      join(directory, ".taskless", "runtime", "rules", "demo", "check.ts"),
+      'export default async function () { throw new Error("boom"); }\n'
+    );
+    // Removes a line after the only finding, so no line was added.
+    await writeFile(
+      join(directory, "change.patch"),
+      '--- a/src.ts\n+++ b/src.ts\n@@ -1,2 +1,1 @@\n console.log("hi");\n-gone\n'
+    );
+    const { stdout, exitCode } = await runCli([
+      "check",
+      `--dir=${directory}`,
+      "--json",
+      "--dangerously-run-scripts",
+      "--diff=change.patch",
+      "--changes-only",
+    ]);
+    expect(exitCode).toBe(1);
+    const output = parseJson(stdout);
+    expect(output.results.map((r) => r.ruleId)).toEqual(["demo"]);
+    expect(output.results[0]).not.toHaveProperty("about");
+  });
+
   it("a malformed runtime rule is reported and skipped, never fatal", async () => {
     await migrateFixture([`--dir=${directory}`]);
     const broken = join(directory, ".taskless", "rules", "runtime", "broken");

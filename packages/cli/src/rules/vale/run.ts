@@ -326,6 +326,7 @@ function parseErrorResult(file: string, error: ValeConfigError): CheckResult {
       end: { line, column: 0 },
     },
     matchedText: "",
+    about: "not-checked",
   };
 }
 

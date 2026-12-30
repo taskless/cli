@@ -49,6 +49,7 @@ function findingToCheckResult(
     file: finding.file,
     range: { start: { line, column }, end: { line, column } },
     matchedText: "",
+    ...(finding.line === undefined ? { about: "whole-file" } : {}),
   };
 }
 
@@ -66,6 +67,7 @@ function harnessErrorResult(
     file: relative(root, rule.checkFile),
     range: { start: { line: 0, column: 0 }, end: { line: 0, column: 0 } },
     matchedText: "",
+    about: "not-checked",
   };
 }
 

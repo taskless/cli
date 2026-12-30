@@ -12,6 +12,15 @@ export interface CheckResult {
   };
   matchedText: string;
   fix?: string;
+  /**
+   * Set when `range` is a placeholder rather than a place in the file:
+   *
+   * - `whole-file`: the finding is about the file, not a line of it.
+   * - `not-checked`: a rule or file could not be checked at all.
+   *
+   * Internal: the finding schema does not carry it, so `--json` never prints it.
+   */
+  about?: "whole-file" | "not-checked";
 }
 
 /** ast-grep JSONL output schema for a single match */
