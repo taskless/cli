@@ -1,4 +1,4 @@
-# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v14)
+# Topic: validate-rule     (CLI v%(CLI_VERSION)s / topic v15)
 
 <!-- include: commandRule -->
 
@@ -95,7 +95,8 @@ Both commands answer in the same shape, one entry per rule:
   `W101` warning about an assignment placed above any matcher: the rule
   validates, Vale ignores it, and only this field says so. For an `sg`
   rule it names the silent traps the rule's shape matches, such as
-  `$$$` beside a comma. Read it before `ok`, the same as `status`. The
+  `$$$` beside a comma. For both, it names a message that YAML cut
+  short at an unquoted ` #`. Read it before `ok`, the same as `status`. The
   traps are described in
   `%(TASKLESS_CLI)s agent create-sg-rule --section=quirks`,
   `%(TASKLESS_CLI)s agent create-sg-rule --section=pattern-quirks` and

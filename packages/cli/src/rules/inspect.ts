@@ -13,6 +13,7 @@ import {
   type FixtureCaseResult,
   type FixtureFinding,
 } from "./fixtures";
+import { findDroppedText } from "./dropped-text";
 import { describeEmptySgScope } from "./sg-scope";
 import { type EngineName } from "./layout";
 import {
@@ -256,10 +257,6 @@ function judged(passed: boolean): VerificationOutcome {
 
 const NOT_RUN: VerificationOutcome = { status: "not-run" };
 
-async function readYaml(path: string): Promise<unknown> {
-  return parse(await readFile(path, "utf8")) as unknown;
-}
-
 /**
  * ast-grep's validate verdict and the full layer result behind it, from **one**
  * `verifyRule` call.
@@ -377,7 +374,8 @@ async function validateRuleComponents(
     const advisories: string[] = [];
     const stylePath = ruleFilePath(cwd, engine, ruleId);
     try {
-      const style = await readYaml(stylePath);
+      const source = await readFile(stylePath, "utf8");
+      const style: unknown = parse(source);
       // Layer 1 for `vale`, the counterpart of the ast-grep schema layer:
       // `extends`, `message`, `level`, the `scope` grammar, and the per-check
       // field tables, all measured against the pinned binary. It runs here,
@@ -387,7 +385,11 @@ async function validateRuleComponents(
       // rule's findings rather than just this one's.
       const schema = validateValeRule(ruleId, style);
       errors.push(...schema.errors);
-      advisories.push(...schema.advisories);
+      advisories.push(
+        ...schema.advisories,
+        // Vale's `description` is the finding's note, as `note` is ast-grep's.
+        ...findDroppedText(source, ["message", "description"])
+      );
 
       if (typeof style === "object" && style !== null) {
         const record = style as Record<string, unknown>;
