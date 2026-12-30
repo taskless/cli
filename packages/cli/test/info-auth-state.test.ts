@@ -8,6 +8,7 @@ import {
   expect,
   it,
   vi,
+  type Mock,
   type MockInstance,
 } from "vitest";
 
@@ -24,7 +25,7 @@ import { infoCommand } from "../src/commands/info";
 describe("info: auth state", () => {
   let cwd: string;
   let logSpy: MockInstance<(...data: unknown[]) => void>;
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let fetchMock: Mock<typeof fetch>;
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "taskless-info-auth-"));
@@ -33,7 +34,7 @@ describe("info: auth state", () => {
     process.exitCode = undefined;
     logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    fetchMock = vi.fn();
+    fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchMock);
   });
 

@@ -9,7 +9,15 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 import { ensureTasklessDirectory } from "../src/filesystem/directory";
 import { LATEST_SCHEMA_VERSION } from "../src/filesystem/migrate";
@@ -24,7 +32,7 @@ import fixtureCaseDirectories from "../src/filesystem/migrations/0012-fixture-ca
 
 let cwd: string;
 let tasklessDirectory: string;
-let errorSpy: ReturnType<typeof vi.spyOn>;
+let errorSpy: MockInstance<(...data: unknown[]) => void>;
 
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "tskl-0012-"));

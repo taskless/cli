@@ -11,7 +11,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 import { LATEST_SCHEMA_VERSION } from "../src/filesystem/migrate";
 import { readNextAsk, writeNextAsk } from "../src/survey/cadence";
@@ -62,8 +70,8 @@ const VALID = {
 describe("feedback command", () => {
   let cwd: string;
   let configHome: string;
-  let logSpy: ReturnType<typeof vi.spyOn>;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
+  let errorSpy: MockInstance<(...data: unknown[]) => void>;
 
   beforeEach(async () => {
     cwd = await mkdtemp(join(tmpdir(), "tskl-feedback-cwd-"));

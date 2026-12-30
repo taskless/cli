@@ -2,7 +2,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 vi.mock("../src/telemetry", () => ({
   getTelemetry: vi.fn(() =>
@@ -23,7 +31,7 @@ interface RunnableCommand {
 
 describe("a recipe fetched through the project launcher", () => {
   let directory: string;
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
 
   beforeEach(() => {
     process.exitCode = undefined;

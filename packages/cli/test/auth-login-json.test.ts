@@ -2,7 +2,15 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCommand } from "citty";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 import {
   clearPendingLogin,
@@ -38,7 +46,7 @@ const { authCommand } = await import("../src/commands/auth");
 
 let cwd: string;
 let previousToken: string | undefined;
-let logSpy: ReturnType<typeof vi.spyOn>;
+let logSpy: MockInstance<(...data: unknown[]) => void>;
 
 async function run(...args: string[]): Promise<unknown> {
   await runCommand(authCommand, { rawArgs: [...args, `--dir=${cwd}`] });
