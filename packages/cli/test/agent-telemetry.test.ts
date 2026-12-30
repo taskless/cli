@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 // Spy on telemetry by mocking the module the agent command imports. The factory
 // is invoked lazily at import time (same pattern as telemetry.test.ts).
@@ -35,8 +43,8 @@ async function runAgent(rawArguments: string[]): Promise<void> {
 }
 
 describe("agent emits cli_agent { topic }", () => {
-  let logSpy: ReturnType<typeof vi.spyOn>;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
+  let errorSpy: MockInstance<(...data: unknown[]) => void>;
 
   beforeEach(() => {
     capture.mockClear();

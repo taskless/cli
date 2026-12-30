@@ -10,7 +10,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 const capture = vi.fn();
 vi.mock("../src/telemetry", () => ({
@@ -98,8 +106,8 @@ function snapshot(root: string): Record<string, string> {
 
 describe("agent ok", () => {
   let directory: string;
-  let logSpy: ReturnType<typeof vi.spyOn>;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
+  let errorSpy: MockInstance<(...data: unknown[]) => void>;
 
   beforeEach(() => {
     capture.mockClear();

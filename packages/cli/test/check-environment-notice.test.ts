@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { runCommand } from "citty";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 import type { EnvironmentMeasurement } from "../src/install/freshness";
 import { migrateFixture } from "./support/current-project";
@@ -53,8 +61,8 @@ function sorted(results: unknown[]): string[] {
 
 describe("check out-of-date notice", () => {
   let project: string;
-  let logSpy: ReturnType<typeof vi.spyOn>;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
+  let errorSpy: MockInstance<(...data: unknown[]) => void>;
 
   beforeEach(async () => {
     project = await mkdtemp(join(tmpdir(), "taskless-check-environment-"));

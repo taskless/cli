@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 // Spy on the telemetry capture by mocking the telemetry module the agent
 // command imports. The factory is invoked lazily at import time, so the
@@ -29,7 +37,7 @@ interface RunnableCommand {
 }
 
 describe("agent routing topics emit cli_agent intent telemetry", () => {
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: MockInstance<(...data: unknown[]) => void>;
 
   let exitCode: typeof process.exitCode;
 
