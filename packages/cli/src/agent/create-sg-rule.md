@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v21)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v22)
 
 <!-- include: commandRule -->
 
@@ -12,8 +12,7 @@ and follow its decision rather than adapting this recipe.
 Produce a verified ast-grep rule and its test cases, locally, without
 contacting the Taskless service. You derive the rule yourself, write it
 in the canonical on-disk shape, and check it with `validate` and
-`verify` in a feedback loop. The files match what the service writes,
-so every command treats them the same.
+`verify` in a feedback loop.
 
 ## Preconditions
 - `.taskless/` directory exists.
@@ -91,14 +90,12 @@ whole rule.
 
 <!-- slot: writeTests -->
 6. **Write the tests.** Write at least two cases in each bucket under
-   `.taskless/rules/sg/<id>/tests/`. These paths are the same ones the
-   service writes; do not invent a different layout. Read
-   [Fixtures](#fixtures) for how cases are laid out and judged and where
-   to take them from, before writing the first one.
+   `.taskless/rules/sg/<id>/tests/`. Do not invent a different layout.
+   Read [Fixtures](#fixtures) for how cases are laid out and judged and
+   where to take them from, before writing the first one.
 
-   **Both buckets must hold a case, and `verify` fails the rule if either
-   one is empty.** An empty `fail/` is the only thing that demonstrates
-   the rule can fire.
+   **`verify` fails the rule if either bucket is empty.** Only a
+   `fail/` case shows the rule can fire.
 <!-- /slot -->
 
 <!-- slot: runChecks -->
@@ -117,16 +114,20 @@ whole rule.
 <!-- /slot -->
 
 <!-- slot: report -->
-8. **On success, report.** Show the rule directory and what is in it,
-   plus a one-line summary of what the rule detects. Suggest
-   `%(TASKLESS_CLI)s agent check` to validate against the broader codebase.
+8. **On success, try it on real code, then report.**
+   `%(TASKLESS_CLI)s check --json --rule=<id>` prints this rule's
+   findings, and `%(TASKLESS_CLI)s check --json --summary` every rule's
+   count. If a finding is a false positive, narrow the rule, add the
+   code as a `pass` case, and return to step 7. Then show the rule
+   directory and what is in it, plus a one-line summary of what the rule
+   detects.
 <!-- /slot -->
 
 <!-- slot: escalate -->
 9. **On failure, escalate, with confirmation.** If after the feedback
    loop the rule still cannot capture the user's cases:
-   - Delete the candidate `.taskless/rules/sg/<id>/` directory, rule
-     and tests together, so the repo is not left with a broken rule.
+   - Delete the candidate `.taskless/rules/sg/<id>/` directory,
+     rule and tests together.
    - Tell the user the local rule could not capture the cases, and that
      generating via the Taskless service uses a generation and requires
      login.
