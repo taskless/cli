@@ -605,7 +605,8 @@ describe("onboard recipe asks one question and finishes on its own", () => {
     const prepare = step("Prepare the results").replaceAll(/\s+/g, " ");
     expect(prepare).toMatch(/agent report` through its preview/);
     expect(prepare).toMatch(/agent rule-feedback /);
-    expect(prepare).toContain("unless the user declined it");
+    expect(prepare).toContain("If the user declined it, send none");
+    expect(prepare).toMatch(/feedback dismiss`/);
     expect(prepare).toContain("asking the user nothing");
     expect(stdout.indexOf("Mark onboarding complete")).toBeLessThan(
       stdout.indexOf("Prepare the results")

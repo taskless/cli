@@ -118,10 +118,11 @@ and offering a webpage of the report.
 12. **Prepare the results, and send feedback alongside.** Follow
     `%(TASKLESS_CLI)s agent report` through its preview, with the
     runtime candidates from step 8. If it refuses for too few rules,
-    that is step 10's case. In parallel, unless the user declined it,
-    send feedback as
+    that is step 10's case. In parallel, send feedback as
     `%(TASKLESS_CLI)s agent rule-feedback --section=reached-from-onboarding`
-    says, asking the user nothing.
+    says, asking the user nothing. If the user declined it, send none and
+    run `%(TASKLESS_CLI)s feedback dismiss` instead, so that no later
+    recipe asks again soon.
 
 13. **Close in one message, with one question.** In this order:
 
