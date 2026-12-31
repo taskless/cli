@@ -1,25 +1,23 @@
 ## Context
 
-The maintainer decided the shape: results in the conversation, nothing uploaded by default, one question at the end, only a yes publishes. Two points were left open, and this change proposes an answer to each: how the question sits with the CI offer, and how to disclose the feedback.
+The maintainer decided the shape: results in the conversation, nothing uploaded by default, a question before publishing, only a yes publishes. Two points were left open and settled in review: how the question sits with the CI offer, and how to disclose the feedback.
 
 ## Decisions
 
-### The CI offer becomes a statement, above the one question
+### Two closing questions, never in one message
 
-Two questions in one message make a bare "yes" ambiguous, and here a wrong reading publishes a page. Two messages make the end longer, and the second is easily missed. So the closing message holds the results, then the CI recommendation as a statement ("Say 'add it to CI' and I'll set it up"), then the webpage question. A bare "yes" can only mean the page.
-
-The cost is that CI is no longer asked as a question, so fewer users may take it up. The wording stays a strong recommendation to offset that.
+Two questions in one message make a bare "yes" ambiguous, and here a wrong reading publishes a page. So onboarding shows the results and asks only about the webpage, waits, and publishes or does not. Only then does it ask about CI. The page comes first because it is about the results the user has just read.
 
 Alternatives:
 
-- **Both questions in one structured prompt.** Unambiguous where the host has a multi-question tool, ambiguous where it does not.
-- **CI first, then the page in a second message.** Unambiguous, but two rounds, and the page question arrives after the CI work, far from the results.
+- **CI as a statement above a single webpage question.** Unambiguous and one round shorter, but it asks for CI less directly, and CI is what makes the rules useful.
+- **Both questions in one structured prompt.** Unambiguous only where the host has a multi-question tool.
 
 ### The feedback is disclosed in the opening question, with a way to decline
 
-Feedback is sent before the closing question, so consent has to come first. A second closing question would break "one question at the end". The opening introduction says it will be sent and invites the user to decline.
+Feedback is sent before the closing question, so consent has to come first. The opening introduction says it will be sent and invites the user to decline.
 
-It does not call the feedback anonymous. Survey events carry the standard telemetry properties, which include the GitHub owner name, and a signed-in user's events carry their account id. The introduction names the owner name, and says there is no code. The `rule-feedback` recipe now tells the agent to keep code and file names out, so that the statement holds.
+It does not call the feedback anonymous. Survey events carry the standard telemetry properties, which include the GitHub owner name, and a signed-in user's events carry their account id. The introduction says it is tagged with the owner name, and holds no code. The `rule-feedback` recipe now tells the agent to keep code and file names out, so that the statement holds.
 
 ### `--preview` on `--from`, rather than a new default
 

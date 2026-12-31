@@ -7,8 +7,8 @@ Take a user who has just installed Taskless from zero rules to a
 working starter set and a view of what it catches, after asking them
 one question: mine every source you can reach for high-signal rule
 candidates, write every one this repository can enforce locally, show
-the results in the conversation, and close by making the case for CI
-and offering a webpage of the report.
+the results in the conversation, offer a webpage of them, and then
+offer to run the rules in CI.
 
 ## Preconditions
 - `.taskless/` directory exists (Taskless is installed); `onboard`
@@ -36,7 +36,7 @@ and offering a webpage of the report.
 
    I'd look through your repo, your agent files such as CLAUDE.md, any documentation, relevant PRs if I have access, and any additional bug tracking that might help us build a set of rules. From this, I'll create starter rules in `.taskless/` (all local, no login) and show you here what they find.
 
-   I'll also send Taskless feedback on how setup went. It's my own account, with no code in it, and it carries your GitHub owner name like the CLI's other telemetry. Tell me if you'd rather I didn't.
+   I'll also send Taskless feedback on how setup went: my own account, with no code, tagged with your GitHub owner name. Tell me if you'd rather I didn't.
 
    Do you want me to set up Taskless for you?
 
@@ -49,7 +49,8 @@ and offering a webpage of the report.
 
    Do not ask which sources to mine, whether to write each rule, or
    whether to mark onboarding complete. You ask again only when stuck
-   (step 10) and once at the end (step 13).
+   (step 10), and twice at the end, one question at a time (steps 13
+   and 14).
 
 4. **Learn the routing surface before you propose anything.** A
    candidate this repository cannot express is not a candidate:
@@ -124,17 +125,18 @@ and offering a webpage of the report.
     run `%(TASKLESS_CLI)s feedback dismiss` instead, so that no later
     recipe asks again soon.
 
-13. **Close in one message, with one question.** In this order:
+13. **Show the results, and ask only about the webpage.** Follow the
+    report recipe: show the results, end that message with its webpage
+    question, word for word, then stop and wait. Do not mention CI yet.
+    Publish only on a yes to that question, and give the link. On
+    anything else, publish nothing. Finish its clean-up either way.
 
-    - The results, as the report recipe says to show them.
-    - The case for CI, as a statement and not a question. Read
-      [Closing message](#closing-message) for its wording.
-    - Last, the webpage question from step 4 of the report recipe, word
-      for word.
-
-    Then stop and wait. Publish only on a yes to that question;
-    [Closing message](#closing-message) says what to do with each reply.
-    Onboarding is complete whatever the answer.
+14. **Then ask about CI, on its own.** Only once step 13 is finished, ask
+    whether to set up CI, in the words of
+    [Asking about CI](#asking-about-ci), then stop and wait. That section
+    says what to do with the reply. A yes to one of these two questions
+    is never a yes to the other. Onboarding is complete whatever the
+    answers.
 
 <!-- on-demand -->
 ## Worktree check
@@ -308,32 +310,25 @@ they find.
   linter; run that linter for those.
 
 <!-- on-demand -->
-## Closing message
+## Asking about CI
 
-After the results, make the case for CI in these words, filling in the
-CI systems the `ci` field of `detect --json` reported, or "your CI" when
-it reported none:
+Ask this after the webpage question is answered and acted on, never in
+the same message as that question. Name the CI systems the `ci` field of
+`detect --json` reported, or write "your CI" when it reported none. Put
+it through your host's structured question tool if it has one:
 
-These rules only stop agents from reintroducing what's above if something runs them on every change, and every agent's work passes through CI. I strongly recommend adding them to <CI systems>. Say "add it to CI" and I'll set it up.
+I strongly recommend running these rules in CI. They only stop agents from reintroducing what they caught if something runs them on every change, and every agent's work passes through CI.
 
-It is not a question, so that a bare "yes" can only answer the one that
-follows it: the webpage question in step 4 of
-`%(TASKLESS_CLI)s agent report`.
+Would you like me to add them to <CI systems>?
 
-Then act on the reply:
-
-- **A yes to the webpage**: publish, as the report recipe's step 5 says.
-- **A request for CI**: follow `%(TASKLESS_CLI)s agent ci`. It is not a
-  yes to the webpage. If the user gave no answer about the page, do not
-  publish and do not ask again.
-- **Both**: publish first, then follow `%(TASKLESS_CLI)s agent ci`.
-- **A no, or anything else**: publish nothing.
-- **A no to CI**: name `%(TASKLESS_CLI)s agent hooks` in one line, as the
+- **On a yes**, follow `%(TASKLESS_CLI)s agent ci`. It is not a yes to
+  the webpage: if the user declined that, publish nothing.
+- **On a no**, name `%(TASKLESS_CLI)s agent hooks` in one line, as the
   way to run the rules before each commit instead.
 
-In every case, finish the report recipe's clean-up. If you published,
-end your final message with the report link, on its own line as a plain
-URL or a Markdown link, NOT inside a code block. Use the link the
+If you published the report, end your final message with its link either
+way, on its own line as a plain URL or a Markdown link, NOT inside a code
+block, so the user does not have to scroll back for it. Use the link the
 publish printed, never the record in `.taskless/reports/`, which holds
 the URL that deletes the page. Then stop.
 
@@ -355,6 +350,6 @@ the URL that deletes the page. Then stop.
 - `%(TASKLESS_CLI)s agent rule-feedback`: the feedback sent alongside it
 - `%(TASKLESS_CLI)s agent detect`: what this repository already lints
   and authors, which bounds what a candidate can be
-- `%(TASKLESS_CLI)s agent ci`: run the rules in CI, the closing recommendation
+- `%(TASKLESS_CLI)s agent ci`: run the rules in CI, the closing offer
 - `%(TASKLESS_CLI)s agent hooks`: run the rules on staged files before each commit
 - `%(TASKLESS_CLI)s agent info`: inspect the current `.taskless/taskless.json` state
