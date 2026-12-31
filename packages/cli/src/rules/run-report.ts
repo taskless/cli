@@ -36,12 +36,9 @@ import { CLI_VERSION } from "../version";
 /** The longest a finished `check` waits for its report, every step included. */
 export const RUN_REPORT_TIMEOUT_MS = 3000;
 
-/**
- * Whether the service accepts `suppressed`. It refuses a report with a field it
- * does not know, which would lose the whole run, so this stays off until the
- * service that takes it is in production (taskless/cli#772).
- */
-const SERVICE_ACCEPTS_SUPPRESSED: boolean = false;
+/** What the service accepts in `suppressed`. */
+const MAX_SUPPRESSED_RULES = 2000;
+const MAX_RULE_ID_LENGTH = 255;
 
 /** What `check` knows about a finished run. */
 export interface CheckRunFacts {
@@ -91,6 +88,22 @@ function git(cwd: string, arguments_: string[]): Promise<string | undefined> {
   });
 }
 
+/**
+ * Whether the report may carry `suppressed`.
+ *
+ * The service refuses the whole report over a count it does not accept, so one
+ * that is empty or does not fit is left out and the run is still recorded.
+ */
+function isSendable({ total, rules }: SuppressedSummary): boolean {
+  return (
+    total > 0 &&
+    rules.length <= MAX_SUPPRESSED_RULES &&
+    rules.every(
+      ({ ruleId }) => ruleId !== "" && ruleId.length <= MAX_RULE_ID_LENGTH
+    )
+  );
+}
+
 /** Assemble the report body from a run's facts and where it ran. */
 export function buildRunReport(
   facts: CheckRunFacts,
@@ -100,7 +113,6 @@ export function buildRunReport(
     runId: string;
     git: { commit?: string; branch?: string };
     environment?: { ci: boolean; provider?: string };
-    sendSuppressed?: boolean;
   }
 ): RunReportBody {
   const hasGit =
@@ -117,10 +129,7 @@ export function buildRunReport(
     durationMs: Math.max(0, Math.round(facts.durationMs)),
     ruleCount: facts.ruleCount,
     summary: facts.summary,
-    ...((context.sendSuppressed ?? SERVICE_ACCEPTS_SUPPRESSED) &&
-    facts.suppressed.total > 0
-      ? { suppressed: facts.suppressed }
-      : {}),
+    ...(isSendable(facts.suppressed) ? { suppressed: facts.suppressed } : {}),
   };
 }
 

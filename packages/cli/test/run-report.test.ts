@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { RunReportBody } from "../src/api/v2";
 import {
@@ -13,6 +14,8 @@ import {
   sendRunReport,
   type CheckRunFacts,
 } from "../src/rules/run-report";
+import type { SuppressedFinding } from "../src/rules/apply-ignores";
+import { summarizeSuppressed } from "../src/rules/summarize-findings";
 import { CLI_VERSION, CLI_VERSION_HEADER } from "../src/version";
 import { builtCli } from "./support/built-cli";
 import { migrateFixture } from "./support/current-project";
@@ -68,26 +71,113 @@ async function gitRepository(): Promise<string> {
   return directory;
 }
 
+/** `suppressed` as the service accepts it; anything else is a 400. */
+const acceptedSuppressed = z
+  .strictObject({
+    total: z.number().int(),
+    rules: z
+      .array(
+        z.strictObject({
+          engine: z.enum(["sg", "vale", "runtime"]).optional(),
+          ruleId: z.string().min(1).max(255),
+          total: z.number().int().min(1),
+        })
+      )
+      .min(1)
+      .max(2000),
+  })
+  .refine(
+    ({ rules }) =>
+      new Set(rules.map(({ ruleId }) => ruleId)).size === rules.length
+  )
+  .refine(
+    ({ total, rules }) =>
+      total === rules.reduce((sum, rule) => sum + rule.total, 0)
+  );
+
+function ignored(source: string, ruleId: string): SuppressedFinding {
+  const at = { line: 0, column: 0 };
+  return {
+    finding: {
+      source,
+      ruleId,
+      severity: "error",
+      message: "a message",
+      file: "a.ts",
+      range: { start: at, end: at },
+      matchedText: "",
+    },
+    reason: "a reason",
+  };
+}
+
+function reportIgnoring(suppressed: SuppressedFinding[]): RunReportBody {
+  return buildRunReport(
+    { ...FACTS, suppressed: summarizeSuppressed(suppressed) },
+    { orgId: 1, repositoryUrl: REPO, runId: "run", git: {} }
+  );
+}
+
 describe("buildRunReport", () => {
-  it("counts ignored findings apart, once the service takes the field", () => {
-    const suppressed = {
-      total: 2,
-      rules: [{ engine: "sg" as const, ruleId: "no-eval", total: 2 }],
-    };
-    const context = { orgId: 1, repositoryUrl: REPO, runId: "run", git: {} };
-    const facts = { ...FACTS, suppressed };
+  describe("suppressed", () => {
+    it("counts ignored findings per rule, apart from the summary", () => {
+      const body = reportIgnoring([
+        ignored("vale", "no-filler"),
+        ignored("ast-grep", "no-eval"),
+        ignored("taskless-runtime", "no-secret"),
+        ignored("ast-grep", "no-eval"),
+      ]);
+      expect(body.suppressed).toEqual({
+        total: 4,
+        rules: [
+          { engine: "sg", ruleId: "no-eval", total: 2 },
+          { engine: "vale", ruleId: "no-filler", total: 1 },
+          { engine: "runtime", ruleId: "no-secret", total: 1 },
+        ],
+      });
+      expect(body.summary).toEqual(FACTS.summary);
+      expect(acceptedSuppressed.parse(body.suppressed)).toEqual(
+        body.suppressed
+      );
+    });
 
-    const held = buildRunReport(facts, context);
-    expect(held).not.toHaveProperty("suppressed");
+    it("names an id once when two engines share it", () => {
+      const { suppressed } = reportIgnoring([
+        ignored("ast-grep", "shared"),
+        ignored("vale", "shared"),
+        ignored("ast-grep", "shared"),
+        ignored("unknown-engine", "other"),
+      ]);
+      expect(suppressed).toEqual({
+        total: 4,
+        rules: [
+          { ruleId: "shared", total: 3 },
+          { ruleId: "other", total: 1 },
+        ],
+      });
+      expect(acceptedSuppressed.parse(suppressed)).toEqual(suppressed);
+    });
 
-    const sent = buildRunReport(facts, { ...context, sendSuppressed: true });
-    expect(sent.suppressed).toEqual(suppressed);
-    expect(sent.summary).toEqual(FACTS.summary);
+    it("is left out when empty or past what the service accepts", () => {
+      const rules = (count: number) =>
+        Array.from({ length: count }, (_, index) =>
+          ignored("ast-grep", `rule-${String(index)}`)
+        );
+      expect(reportIgnoring([])).not.toHaveProperty("suppressed");
+      expect(reportIgnoring(rules(2001))).not.toHaveProperty("suppressed");
+      expect(
+        reportIgnoring([ignored("ast-grep", "a".repeat(256))])
+      ).not.toHaveProperty("suppressed");
+      expect(reportIgnoring([ignored("ast-grep", "")])).not.toHaveProperty(
+        "suppressed"
+      );
 
-    // A run that ignored nothing says nothing.
-    expect(
-      buildRunReport(FACTS, { ...context, sendSuppressed: true })
-    ).not.toHaveProperty("suppressed");
+      const largest = reportIgnoring([
+        ...rules(1999),
+        ignored("ast-grep", "a".repeat(255)),
+      ]).suppressed;
+      expect(acceptedSuppressed.parse(largest)).toEqual(largest);
+    });
   });
 
   it("carries the server's fields, and only counts", () => {
@@ -419,6 +509,24 @@ describe("check: the run report", () => {
     // Counts only: no path or message anywhere in the body.
     expect(JSON.stringify(report)).not.toContain("src.ts");
     expect(JSON.stringify(report)).not.toContain("avoid console.log");
+  });
+
+  it("counts what a taskless-ignore comment removed, and nothing else about it", async () => {
+    await writeFile(
+      join(directory, "ignored.ts"),
+      'console.log("a"); // taskless-ignore: no-console -- private reason\n',
+      "utf8"
+    );
+    const run = await check(200, ["--json"], { TASKLESS_TOKEN: "fake.token" });
+    const report = run.reports[0]!;
+    expect(report.summary.total).toBe(1);
+    expect(report.suppressed).toEqual({
+      total: 1,
+      rules: [{ engine: "sg", ruleId: "no-console", total: 1 }],
+    });
+    expect(acceptedSuppressed.parse(report.suppressed)).toBeDefined();
+    expect(JSON.stringify(report)).not.toContain("ignored.ts");
+    expect(JSON.stringify(report)).not.toContain("private reason");
   });
 
   it("a failing report changes neither the output nor the exit code", async () => {
