@@ -1,4 +1,4 @@
-# Topic: init     (CLI v%(CLI_VERSION)s / topic v16)
+# Topic: init     (CLI v%(CLI_VERSION)s / topic v17)
 
 <!-- include: commandRule -->
 
@@ -77,10 +77,11 @@ first step, not the whole job.
    dependency changes the lockfile.
 
 4. **Tell the user about telemetry.** When `telemetry.enabled` is
-   `true`, tell the user that Taskless collects anonymous telemetry
-   (which command ran, whether it succeeded, how long it took, and counts
-   of findings, never rule content, prompts, or source) and that they can
-   opt out. Offer the project-wide switch: a top-level
+   `true`, tell the user that Taskless collects telemetry (which
+   command ran, whether it succeeded, how long it took, and counts of
+   findings, never rule content, prompts, or source), that it carries
+   their GitHub owner name and, when they are signed in, their account
+   id, and that they can opt out. Do not call it anonymous. Offer the project-wide switch: a top-level
    `"telemetry": false` in `.taskless/taskless.json`, beside the fields
    already there. That file is committed, so the setting turns telemetry
    off for everyone working in the repository, CI included; say so. For

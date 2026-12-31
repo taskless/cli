@@ -172,6 +172,15 @@ describe("telemetry disabled by the project manifest", () => {
     }
   );
 
+  // Every event carries `ghOwner`, and a signed-in user's is keyed to their
+  // account, so "anonymous" was wrong.
+  it("says what identifies the user, and does not claim to be anonymous", async () => {
+    const { TELEMETRY_NOTICE } = await import("../src/telemetry");
+    expect(TELEMETRY_NOTICE).toContain("GitHub owner name");
+    expect(TELEMETRY_NOTICE).toContain("account id");
+    expect(TELEMETRY_NOTICE).not.toMatch(/anonymous/i);
+  });
+
   it("names Taskless's own opt-outs in the install notice", async () => {
     const { TELEMETRY_NOTICE } = await import("../src/telemetry");
     expect(TELEMETRY_NOTICE).toContain("TASKLESS_TELEMETRY_DISABLED=1");

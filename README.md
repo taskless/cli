@@ -38,7 +38,7 @@ A free [Taskless account](https://docs.taskless.io/getting-started/full-setup/) 
 
 ### Telemetry
 
-The CLI sends anonymous usage events. They hold the CLI version, your OS, the languages your repository uses, counts (rules run, matches found, how long a command took), the GitHub owner name from your git remote, and hashed workspace and repository ids. They never hold your code, your rule content, or what your rules matched.
+The CLI sends usage events. They hold the CLI version, your OS, the languages your repository uses, counts (rules run, matches found, how long a command took), the GitHub owner name from your git remote, hashed workspace and repository ids, and a random id for your machine. When you're signed in, they also hold your Taskless account and organization ids. They never hold your code, your rule content, or what your rules matched.
 
 Any one of these turns telemetry off:
 
