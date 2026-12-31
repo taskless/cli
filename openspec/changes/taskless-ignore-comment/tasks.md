@@ -1,21 +1,21 @@
 ## 1. Settle the design
 
-- [ ] 1.1 Record the maintainer's answer to each open question in `design.md`, and change the specs where an answer differs from the recommendation
+- [x] 1.1 Record the maintainer's answer to each open question in `design.md`, and change the specs where an answer differs from the recommendation
 
 ## 2. Find the comments
 
-- [ ] 2.1 Add `rules/ignore-comments.ts`: parse a directive into its form, ids and reason, and work out the line it covers
-- [ ] 2.2 List comment nodes with one ast-grep scan, with each language's comment kinds pinned in the vendor contract test
-- [ ] 2.3 Read Markdown inline comments, and the per-extension fallback for files ast-grep does not parse
+- [x] 2.1 Add `rules/ignore-comments.ts`: parse a directive into its form, ids and reason, and work out the line it covers
+- [x] 2.2 List comment nodes with one ast-grep scan, with each language's comment kinds pinned by a test
+- [x] 2.3 Read Markdown inline comments, and the per-extension fallback for files ast-grep does not parse
 
 ## 3. Apply them
 
-- [ ] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
-- [ ] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
-- [ ] 3.3 Add `suppressed` to the `check --json` schema, and the notice
-- [ ] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
-- [ ] 3.5 Have the service accept `suppressed` on `POST /cli/api/v2/runs`, then send it in the run report
-- [ ] 3.6 Leave the hints out of the `report` counts
+- [x] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
+- [x] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
+- [x] 3.3 Add `suppressed` to the `check --json` schema, and the notice
+- [x] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
+- [x] 3.5 Build `suppressed` for the run report, and hold it back until the service accepts it on `POST /cli/api/v2/runs`
+- [x] 3.6 Leave the hints out of the `report` counts
 
 ## 4. Tests and docs
 

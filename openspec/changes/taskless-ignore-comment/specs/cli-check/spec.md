@@ -4,7 +4,7 @@
 
 `taskless check` SHALL remove a finding covered by a `taskless-ignore: <rule-id>` or `taskless-ignore-file: <rule-id>` comment that names the finding's rule, whichever engine produced it. The directive SHALL be the first text of the comment. It SHALL accept several ids separated by commas, and a reason after `--`. A directive with no id SHALL suppress nothing.
 
-A `taskless-ignore` comment SHALL cover the line it is on when that line holds other text. Otherwise it SHALL cover the next line that is not only a comment, and SHALL cover nothing when a blank line comes first. A JSX expression holding only the comment SHALL count as the comment alone. A `taskless-ignore-file` comment SHALL cover every finding of the named rules in its file, wherever it sits. A finding SHALL be matched by the line it starts on.
+A `taskless-ignore` comment SHALL cover the line it is on when that line holds other text. Otherwise it SHALL cover its own lines, the lines directly below it that hold only comments, and the first line of code after them. A blank line SHALL end what it covers, except the one a format requires after a comment. A JSX expression holding only the comment SHALL count as the comment alone. A `taskless-ignore-file` comment SHALL cover every finding of the named rules in its file, wherever it sits. A finding SHALL be matched by the line it starts on.
 
 Suppression SHALL apply after the engines run and before `--changes-only` narrows the findings. The exit code, `results` and `summary` SHALL follow the findings that remain, and an engine failure SHALL still fail the run. `verify` SHALL NOT apply it.
 
@@ -21,6 +21,11 @@ Suppression SHALL apply after the engines run and before `--changes-only` narrow
 #### Scenario: Another tool's directive in between
 
 - **WHEN** `// taskless-ignore: no-eval` is followed by `// @ts-expect-error` and then a line `no-eval` reports
+- **THEN** the finding SHALL be suppressed
+
+#### Scenario: Prose in a code comment
+
+- **WHEN** `// taskless-ignore: no-filler` is directly above a comment whose prose the Vale rule `no-filler` reports
 - **THEN** the finding SHALL be suppressed
 
 #### Scenario: A JSX comment on the line above
@@ -89,7 +94,7 @@ A finding that says a rule or a file could not be checked SHALL be reported what
 
 ### Requirement: Check shows what was suppressed
 
-When at least one finding was suppressed by a `taskless-ignore` or `taskless-ignore-file` comment, `check` SHALL print a notice with the number suppressed. Under `--json` it SHALL include `suppressed`, one entry for each with `ruleId`, `file`, `line` and the `reason` when one was given. `--summary` SHALL omit `suppressed` and keep the notice.
+When at least one finding was suppressed by a `taskless-ignore` or `taskless-ignore-file` comment, `check` SHALL print a notice with the number suppressed. Under `--json` it SHALL include `suppressed`, one entry for each with `source`, `ruleId`, `file`, the one-based `line` unless the finding is about the whole file, and the `reason` when one was given. `--summary` SHALL omit `suppressed` and keep the notice. Under `--changes-only` both SHALL cover only the suppressed findings it would have reported.
 
 #### Scenario: Suppressed findings are listed
 
@@ -108,7 +113,7 @@ When an authenticated `check` suppressed at least one finding by a `taskless-ign
 
 ### Requirement: Check reports an ignore comment that does nothing
 
-`check` SHALL report a `taskless-ignore` or `taskless-ignore-file` comment as a finding with `ruleId` `unused-suppression`, `source` `taskless` and severity `hint` when an id in it suppressed nothing, when an id names no rule in the project, or when it has no id. The message SHALL say which, and SHALL name the id. An id whose rule did not run in this run SHALL NOT be reported as unused. `taskless report` SHALL leave these hints out of its counts.
+`check` SHALL report a `taskless-ignore` or `taskless-ignore-file` comment as a finding with `ruleId` `unused-suppression`, `source` `taskless` and severity `hint` when an id in it suppressed nothing, when an id names no rule in the project, or when it has no id. The message SHALL say which, and SHALL name the id. An id whose rule did not run in this run SHALL NOT be reported as unused, nor SHALL a runtime rule's id when the run covers only part of the project, since such a rule can report in a file other than the one it matched. A comment recognized without a parser SHALL NOT be reported. `taskless report` SHALL leave these hints out of its counts.
 
 #### Scenario: A stale comment
 
@@ -118,6 +123,11 @@ When an authenticated `check` suppressed at least one finding by a `taskless-ign
 #### Scenario: A rule that did not run
 
 - **WHEN** a comment names a runtime rule and the run is logged out, so the rule was skipped
+- **THEN** the comment SHALL NOT be reported
+
+#### Scenario: A runtime rule in a scoped run
+
+- **WHEN** a comment names a runtime rule and `check` was given paths or a diff
 - **THEN** the comment SHALL NOT be reported
 
 #### Scenario: A misspelled id
