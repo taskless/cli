@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v22)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v23)
 
 <!-- include: commandRule -->
 
@@ -209,7 +209,7 @@ code, not a change to the rule. Excluding it with `not` or `ignores`
 also excludes code that has no such reason. Use the rule itself only
 for an exception that holds everywhere.
 
-<!-- include: sgSuppression -->
+<!-- include: ignoreComment -->
 
 <!-- on-demand -->
 ## Reading kinds

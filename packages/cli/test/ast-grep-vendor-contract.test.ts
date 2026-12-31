@@ -1547,7 +1547,7 @@ withSg("ast-grep vendor contract", () => {
    * Inline `ast-grep-ignore` comments in SCANNED code, and where the directive
    * has to sit to count. CHANGED AT 0.45.3 (ast-grep/ast-grep#2909).
    *
-   * The recipes document the comment ("Suppressing a finding"), and
+   * The recipes document the comment ("Engine directives"), and
    * suppression-forms.test.ts pins what they say through `check`. `check` scans
    * whatever source a project has, and ast-grep honours the comment wherever it finds
    * one — so a user's code carries this behaviour into `taskless check`

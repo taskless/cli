@@ -21,12 +21,12 @@ Each task is checked off in the layer of the stack that does it.
 
 ## 4. Tests and docs
 
-- [x] 4.1 Extend `suppression-forms.test.ts` with the Taskless forms for each engine and file type
+- [x] 4.1 Test the Taskless forms for each engine and file type
 - [x] 4.2 Test `--rule`, `--diff --changes-only`, `--summary`, a runtime finding in another file, a crashed runtime rule, a failed engine and the run report body
-- [ ] 4.3 Update the `check`, `create-sg-rule`, `create-vale-rule`, `ci` and `hooks` recipes and the README
+- [x] 4.3 Update the `check`, `create-sg-rule`, `create-vale-rule`, `ci` and `hooks` recipes and the README
 
 ## 5. Changeset and verification
 
 - [x] 5.1 Add the `patch` changeset
-- [ ] 5.2 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`
-- [ ] 5.3 Archive the change
+- [x] 5.2 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`
+- [x] 5.3 Archive the change

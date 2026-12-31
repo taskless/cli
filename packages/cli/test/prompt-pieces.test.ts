@@ -61,7 +61,7 @@ const PIECES: Record<string, PieceMap> = {
     },
     fixtures: { fixtureLayout: {}, caseSources: { caseLinters: {} } },
     feedbackLoop: { checkManyRules: {} },
-    suppressingAFinding: { sgSuppression: {} },
+    suppressingAFinding: { ignoreComment: {} },
     readingKinds: {},
     languages: { languageMistakes: {} },
     quirks: {
@@ -203,7 +203,7 @@ const PIECES: Record<string, PieceMap> = {
   caseSources: { caseLinters: {} },
   commandRule: {},
   fixtureLayout: {},
-  sgSuppression: {},
+  ignoreComment: {},
 };
 
 const MARKER = /<!--\s*(?:\/?slot|include)\b/;

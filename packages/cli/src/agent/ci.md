@@ -1,4 +1,4 @@
-# Topic: ci     (CLI v%(CLI_VERSION)s / topic v16)
+# Topic: ci     (CLI v%(CLI_VERSION)s / topic v17)
 
 <!-- include: commandRule -->
 
@@ -113,17 +113,12 @@ Show:
 ## Suppressing a finding
 
 A suppression is a comment in the code, so it travels with the commit
-and CI needs no configuration for it. The form depends on the finding's
-`source`:
-
-- `ast-grep`: `// ast-grep-ignore: <rule-id>` on the line above, in the
-  file's comment syntax.
-- `vale`: `<!-- vale <id>.<id> = NO -->` before the prose and
-  `<!-- vale <id>.<id> = YES -->` after it, each on its own line.
-- `taskless-runtime`: no comment suppresses it.
+and CI needs no configuration for it. Whatever engine the rule uses, put
+`// taskless-ignore: <rule-id> -- <reason>` on the line above the
+finding, in the file's comment syntax.
 
 Read `%(TASKLESS_CLI)s agent check --section=suppressing-a-finding`
-before writing one, for placement and the file types where neither
+before writing one, for placement and the file types where no comment
 works. Suppress only what the user agrees is an exception.
 
 <!-- on-demand -->

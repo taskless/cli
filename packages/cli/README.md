@@ -75,6 +75,17 @@ They never affect the exit code, and nobody reads them in a job log. Pass
 `--include-warnings` to print them anyway. `--json` always carries every
 finding.
 
+To ignore one finding, name its rule in a comment on the line above it or at the
+end of its line. The same comment works for a rule of any engine:
+
+```ts
+// taskless-ignore: no-eval -- the input is a constant
+const total = eval(FORMULA);
+```
+
+`taskless-ignore-file: <rule-id>` covers a whole file. The run says how many
+findings it ignored, and reports a comment that ignores nothing.
+
 Ask your agent to "add taskless to CI" and it will wire this into the CI
 system you already use rather than replacing it.
 
