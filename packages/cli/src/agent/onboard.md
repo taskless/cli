@@ -1,4 +1,4 @@
-# Topic: onboard     (CLI v%(CLI_VERSION)s / topic v17)
+# Topic: onboard     (CLI v%(CLI_VERSION)s / topic v18)
 
 <!-- include: commandRule -->
 
@@ -11,13 +11,11 @@ publish a report showing what they catch, and finish by making the
 case for running them in CI.
 
 ## Preconditions
-- `.taskless/` directory exists (Taskless is installed). The `onboard`
-  subcommand bootstraps it on first run, so this is automatically
-  satisfied.
+- `.taskless/` directory exists (Taskless is installed); `onboard`
+  creates it on first run.
 - A working repository the agent can read.
 - No auth, ever. Onboarding runs logged out from start to finish: do
-  not run `auth login`, and do not offer it. Everything below works
-  without an account.
+  not run `auth login`, and do not offer it.
 - The criterion for where a rule belongs lives in
   `%(TASKLESS_CLI)s agent route` and is not restated here.
 
@@ -40,10 +38,10 @@ case for running them in CI.
 
    Do you want me to set up Taskless for you?
 
-   Do not reword it, add to it, or describe the sources or steps in
-   your own words; this paragraph is the whole introduction. If your
-   host has a structured question tool, ask it through that tool, with
-   the paragraph before the question; otherwise ask it as plain text.
+   Do not reword it or add to it; this paragraph is the whole
+   introduction. If your host has a structured question tool, ask it
+   through that tool, with the paragraph before the question; otherwise
+   ask it as plain text.
    A yes covers everything that follows: mining the repository,
    writing rules, publishing an unlisted report to tskl.es, and
    sending Taskless anonymous feedback about how onboarding went. On
@@ -52,8 +50,8 @@ case for running them in CI.
    This is the only question you script. Do not ask which sources to
    mine, whether to write each rule, or whether to mark onboarding
    complete. Two exceptions follow: clarifying questions when the
-   report cannot be built (step 9), and the CI offer at the very end
-   (step 12).
+   report cannot be built (step 10), and the CI offer at the very end
+   (step 13).
 
 4. **Learn the routing surface before you propose anything.** A
    candidate this repository cannot express is not a candidate:
@@ -64,8 +62,8 @@ case for running them in CI.
    ```
 
    `route` holds the destination criterion; `detect --json` says what
-   this repository has, and under `agent` the commands that check a
-   source is usable, such as `gh` sign-in.
+   this repository has, and under `agent` how to check a source is
+   usable, such as `gh` sign-in.
 
 5. **Mine every source you can reach.** Do not ask the user which;
    use every one in [Sources](#sources) that applies, **Commit history**
@@ -76,14 +74,13 @@ case for running them in CI.
 
 7. **Scan with high-signal filtering.** Read
    [Choosing candidates](#choosing-candidates) before you mine: what
-   makes a candidate, the list to keep, and what to count for the
-   report while you mine. Three high-quality candidates beat ten
-   speculative ones.
+   makes a candidate, the list to keep, and what to count as you go.
+   Three high-quality candidates beat ten speculative ones.
 
 8. **Write the rules.** For every candidate whose destination is
-   `legacy`, `sg`, or `vale`, follow the `route` recipe you already
-   fetched, with the candidate as the rule
-   description, and write it. Do not ask before each one.
+   `legacy`, `sg`, or `vale`, follow the `route` recipe with the
+   candidate as the rule description, and write it. Do not ask before
+   each one.
 
    A `legacy` candidate here only ever enables or configures a rule
    the linter already ships.
@@ -91,20 +88,27 @@ case for running them in CI.
    A runtime candidate is not written; keep it for the report as a
    Taskless Cloud candidate, with how many instances of its pattern you
    saw: the report asks for that estimate.
-   [Legacy and runtime candidates](#legacy-and-runtime-candidates) has
-   the detail for both.
+   [Legacy and runtime candidates](#legacy-and-runtime-candidates)
+   covers both.
 
    `route` and the recipes it sends you to ask the user in places.
    During onboarding you ask none of them: read
    [Questions route asks](#questions-route-asks) for what to do at each.
 
-9. **Clarify only when stuck.** Ask the user something only when you
-   are unsure what rules to write AND the report cannot be built
-   because there are fewer than three working Taskless rules. Ask only
-   what would let you write the missing rules. If you can find good
-   candidates on your own, do that instead.
+9. **Look for false positives.** Run
+   `%(TASKLESS_CLI)s check --json --summary` to see which rules fire and
+   how often, then `%(TASKLESS_CLI)s check --json --rule=<id>` for each
+   rule whose count surprises you, and read its findings. Narrow a rule
+   that fires on code it should leave alone, and repeat, as
+   [Reviewing findings](#reviewing-findings) says.
 
-10. **Mark onboarding complete.** Once the rules are written, run:
+10. **Clarify only when stuck.** Ask the user something only when you
+    are unsure what rules to write AND there are fewer than three
+    working Taskless rules, too few for a report. Ask only what would
+    let you write the missing rules, and only if you cannot find good
+    candidates on your own.
+
+11. **Mark onboarding complete.** Once the rules are written, run:
 
     ```
     %(TASKLESS_CLI)s onboard --mark-complete
@@ -113,32 +117,30 @@ case for running them in CI.
     Do not ask first. The user's yes in step 3 is the consent this
     records, and it does not wait on the report.
 
-11. **Publish the report, and send feedback alongside it.** Follow
+12. **Publish the report, and send feedback alongside it.** Follow
     `%(TASKLESS_CLI)s agent report` to publish the report, with the
     runtime candidates from step 8. In parallel, follow `%(TASKLESS_CLI)s agent rule-feedback` as the
     respondent, reached from onboarding
     (`%(TASKLESS_CLI)s agent rule-feedback --section=reached-from-onboarding`):
     answer from your own account of this session, ask the user nothing,
     and send it. If the report
-    recipe refuses for too few rules, that is step 9's case.
+    recipe refuses for too few rules, that is step 10's case.
 
-12. **Make the case for CI, last.** After the report summary has been
+13. **Make the case for CI, last.** After the report summary has been
     shown, offer to run `%(TASKLESS_CLI)s check` in this repository's CI
     by following `%(TASKLESS_CLI)s agent ci`, naming the CI systems the
     `ci` field of `detect --json` reported, or saying there are none.
     Encourage it strongly: these rules only keep agents from
     reintroducing what the report shows when something runs them on
-    every change, and CI is where every agent's work passes through.
-    On a no, name
-    `%(TASKLESS_CLI)s agent hooks` in one line as the way to run them
-    before each commit instead.
+    every change, and every agent's work passes through CI. On a
+    no, name `%(TASKLESS_CLI)s agent hooks` in one line as the way to
+    run them before each commit instead.
 
     Either way, end your final message with the report link, on its
     own line as a plain URL or a Markdown link, NOT inside a code
-    block. The CI offer pushed the summary out of view, and the user
-    should not have to scroll back for the report. Use the link the
-    summary showed, never the record in `.taskless/reports/`, which
-    holds the URL that deletes the page. Then stop.
+    block. Use the link the summary showed, never the record in
+    `.taskless/reports/`, which holds the URL that deletes the page.
+    Then stop.
 
 <!-- on-demand -->
 ## Worktree check
@@ -272,7 +274,7 @@ the code: the report asks for that estimate.
 ## Questions route asks
 
 `route`, and the recipes it sends you to, ask the user in a few
-places. During onboarding you ask none of them; step 9 is the only
+places. During onboarding you ask none of them; step 10 is the only
 clarifying question, and only in its case. Decide each yourself:
 
 - **`route` offers a local rule or a generation** (its step 7):
@@ -292,18 +294,39 @@ clarifying question, and only in its case. Decide each yourself:
   the candidate and name it the same way.
 
 <!-- on-demand -->
+## Reviewing findings
+
+Do this once every rule is written, and before the report counts what
+they find.
+
+- `check --json --summary` prints counts only, so it stays small on any
+  repository. `summary.rules` lists the rules that fired; a rule it
+  leaves out found nothing.
+- `check --json --rule=<id>` prints one rule's findings. Use it, rather
+  than reading a whole `check --json` or running an engine's binary
+  yourself.
+- Where a finding is code the rule should leave alone, narrow the rule,
+  add that code as a `pass` case, run `%(TASKLESS_CLI)s verify` on the
+  rule, then run the summary again.
+- Stop when the findings you read are ones you would stand behind.
+  Delete a rule you cannot narrow.
+- Neither command runs a rule you wrote into the repository's own
+  linter; run that linter for those.
+
+<!-- on-demand -->
 ## Errors
 
 | code                  | meaning                                      | fix                                                  |
 |-----------------------|----------------------------------------------|------------------------------------------------------|
 | `ALREADY_ONBOARDED`   | `install.onboarded` is true and no `--force` | tell the user onboarding already ran                 |
-| `REPORT_INSUFFICIENT` | fewer than three working Taskless rules      | step 9: write more rules, asking only if you're stuck |
+| `REPORT_INSUFFICIENT` | fewer than three working Taskless rules      | step 10: write more rules, asking only if you're stuck |
 
 <!-- on-demand -->
 ## See Also
 
 - `%(TASKLESS_CLI)s agent route`: the destination criterion; read it
   before proposing candidates, and follow it to write each one
+- `%(TASKLESS_CLI)s agent check`: every `check` flag, and the shape of its JSON
 - `%(TASKLESS_CLI)s agent report`: publish the report onboarding ends with
 - `%(TASKLESS_CLI)s agent rule-feedback`: the feedback sent alongside it
 - `%(TASKLESS_CLI)s agent detect`: what this repository already lints

@@ -432,8 +432,8 @@ describe("onboard recipe asks one question and finishes on its own", () => {
       : stdout.slice(start, start + title.length + next);
   }
 
-  it("is topic v17", () => {
-    expect(stdout).toMatch(/^# Topic: onboard {5}\(CLI v.+ \/ topic v17\)/m);
+  it("is topic v18", () => {
+    expect(stdout).toMatch(/^# Topic: onboard {5}\(CLI v.+ \/ topic v18\)/m);
   });
 
   // v10 (#554): a worktree holds only commits, and `init` commits nothing, so
@@ -521,7 +521,7 @@ describe("onboard recipe asks one question and finishes on its own", () => {
     expect(ask).toContain(
       "\n\n   I'd look through your repo, your agent files such as CLAUDE.md, any documentation, relevant PRs if I have access, and any additional bug tracking that might help us build a set of rules. From this, I'll create starter rules in `.taskless/` (all local, no login) and then generate a report.\n\n   Do you want me to set up Taskless for you?\n\n"
     );
-    expect(ask).toContain("Do not reword it, add to it");
+    expect(ask).toContain("Do not reword it or add to it");
     expect(ask).toContain("structured question tool");
     expect(ask.replaceAll(/\s+/g, " ")).toContain(
       "This is the only question you script."
@@ -569,8 +569,25 @@ describe("onboard recipe asks one question and finishes on its own", () => {
     );
   });
 
+  // #771: an onboarding agent that never read `agent check` found
+  // `check --json` too large and ran the ast-grep binary by hand instead.
+  it("looks for false positives before the report, with both check flags", async () => {
+    const review = step("Look for false positives");
+    expect(review).toMatch(/check --json --summary/);
+    expect(review).toMatch(/check --json --rule=<id>/);
+    expect(await section("reviewing-findings")).toContain(
+      "add that code as a `pass` case"
+    );
+    expect(stdout.indexOf("Write the rules")).toBeLessThan(
+      stdout.indexOf("Look for false positives")
+    );
+    expect(stdout.indexOf("Look for false positives")).toBeLessThan(
+      stdout.indexOf("Mark onboarding complete")
+    );
+  });
+
   it("limits clarifying questions to a refused report", () => {
-    const clarify = step("Clarify only when stuck");
+    const clarify = step("Clarify only when stuck").replaceAll(/\s+/g, " ");
     expect(clarify).toContain("fewer than three working Taskless");
   });
 

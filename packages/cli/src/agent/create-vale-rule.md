@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v27)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v28)
 
 <!-- include: commandRule -->
 
@@ -126,12 +126,18 @@ it.
 <!-- /slot -->
 
 <!-- slot: report -->
-7. **Report.** Show the rule directory you created and what is in it, a
+7. **Try it on real documents, then report.**
+   `%(TASKLESS_CLI)s check --json --rule=<id>` prints this rule's
+   findings, and `%(TASKLESS_CLI)s check --json --summary` every rule's
+   count. If a finding is a false positive, narrow the rule, add the
+   passage as a `pass` case, and return to step 6.
+
+   Then show the rule directory you created and what is in it, a
    one-line summary of what the rule flags, and the glob it is scoped
    to. The scope is a decision the user should see rather than one
-   buried in a config. Note that a whole-project `%(TASKLESS_CLI)s check` skips
-   your fixtures: `.taskless/` is excluded from the project walk, by
-   design. `verify` is what exercises them.
+   buried in a config. Note that a whole-project `%(TASKLESS_CLI)s check`
+   skips your fixtures: `.taskless/` is excluded from the project walk,
+   by design. `verify` is what exercises them.
 <!-- /slot -->
 
 ## Important Notes
