@@ -89,21 +89,39 @@ export function summarizeFindings(
 /** Findings ignored by a comment, counted per rule for the run report. */
 export interface SuppressedSummary {
   total: number;
-  rules: Array<{ engine: Engine; ruleId: string; total: number }>;
+  /**
+   * One entry per rule id. `engine` is absent when rules of two engines share
+   * the id, or when the engine is not known.
+   */
+  rules: Array<{ engine?: Engine; ruleId: string; total: number }>;
 }
 
-/** Count what `taskless-ignore` comments removed, most ignored rule first. */
+/**
+ * Count what `taskless-ignore` comments removed, most ignored rule first.
+ *
+ * `total` is always the sum of `rules`, and an id appears once even when two
+ * engines hold it: the service refuses a report where either is not so.
+ */
 export function summarizeSuppressed(
   suppressed: readonly SuppressedFinding[]
 ): SuppressedSummary {
-  const summary = summarizeFindings(
-    "",
-    suppressed.map(({ finding }) => finding)
-  );
+  const byId = new Map<string, SuppressedSummary["rules"][number]>();
+  for (const { finding } of suppressed) {
+    const { ruleId } = finding;
+    const engine = ENGINE_OF_SOURCE[finding.source];
+    const entry = byId.get(ruleId);
+    const isOneEngine =
+      engine !== undefined && (entry === undefined || entry.engine === engine);
+    byId.set(ruleId, {
+      ...(isOneEngine ? { engine } : {}),
+      ruleId,
+      total: (entry?.total ?? 0) + 1,
+    });
+  }
   return {
-    total: summary.total,
-    rules: summary.rules.flatMap(({ engine, ruleId, total }) =>
-      engine === undefined ? [] : [{ engine, ruleId, total }]
+    total: suppressed.length,
+    rules: [...byId.values()].toSorted(
+      (a, b) => b.total - a.total || a.ruleId.localeCompare(b.ruleId)
     ),
   };
 }
