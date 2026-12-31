@@ -132,8 +132,7 @@ whole rule.
      generating via the Taskless service uses a generation and requires
      login.
    - Only after the user confirms, fetch
-     `%(TASKLESS_CLI)s agent create-remote-rule` and follow it. Do not call the
-     service silently.
+     `%(TASKLESS_CLI)s agent create-remote-rule` and follow it.
 <!-- /slot -->
 
 <!-- on-demand -->
@@ -201,6 +200,16 @@ Pass a directory above a rule and every rule beneath it is checked,
 one entry per rule in the report. `.taskless/rules/sg` covers every
 ast-grep rule; no argument at all covers the project.
 <!-- /slot -->
+
+<!-- on-demand -->
+## Suppressing a finding
+
+One place that breaks the rule for a good reason needs a comment in the
+code, not a change to the rule. Excluding it with `not` or `ignores`
+also excludes code that has no such reason. Use the rule itself only
+for an exception that holds everywhere.
+
+<!-- include: sgSuppression -->
 
 <!-- on-demand -->
 ## Reading kinds

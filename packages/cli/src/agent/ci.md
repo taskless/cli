@@ -1,4 +1,4 @@
-# Topic: ci     (CLI v%(CLI_VERSION)s / topic v15)
+# Topic: ci     (CLI v%(CLI_VERSION)s / topic v16)
 
 <!-- include: commandRule -->
 
@@ -66,7 +66,8 @@ Run `%(TASKLESS_CLI)s check`:
 - Clean pass → proceed.
 - "No rules configured" → stop. Fetch `%(TASKLESS_CLI)s agent route`.
 - Findings → tell the user CI will fail; ask whether to fix,
-  suppress, or proceed knowing the first CI run will be red.
+  suppress, or proceed knowing the first CI run will be red. To
+  suppress one, see [Suppressing a finding](#suppressing-a-finding).
 - Anything else in `failures`, a withheld-rules notice, or an edited
   rule → read [Local check outcomes](#local-check-outcomes) before
   going on. Never add a flag to the CI command to get green.
@@ -105,7 +106,25 @@ Show:
    line for their main config.
 3. `git status` so they can review before committing.
 4. A note that the first CI run exercises rules, if existing
-   matches exist, CI will fail until fixed or suppressed.
+   matches exist, CI will fail until fixed or suppressed
+   ([Suppressing a finding](#suppressing-a-finding)).
+
+<!-- on-demand -->
+## Suppressing a finding
+
+A suppression is a comment in the code, so it travels with the commit
+and CI needs no configuration for it. The form depends on the finding's
+`source`:
+
+- `ast-grep`: `// ast-grep-ignore: <rule-id>` on the line above, in the
+  file's comment syntax.
+- `vale`: `<!-- vale <id>.<id> = NO -->` before the prose and
+  `<!-- vale <id>.<id> = YES -->` after it, each on its own line.
+- `taskless-runtime`: no comment suppresses it.
+
+Read `%(TASKLESS_CLI)s agent check --section=suppressing-a-finding`
+before writing one, for placement and the file types where neither
+works. Suppress only what the user agrees is an exception.
 
 <!-- on-demand -->
 ## CI systems
