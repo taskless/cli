@@ -429,6 +429,30 @@ describe("validate checks components without requiring tests", () => {
         expect.stringContaining('Only "See" is kept'),
       ]);
     });
+
+    // `verify` runs `validate` first, so what it said is on that answer too.
+    it("carries the notice on verify, for both engines", async () => {
+      await sgNotices("message: Do not add #private fields here\n");
+      await valeRule("no-simply", {
+        config: `${SCOPED}no-simply.no-simply = YES\n`,
+        style:
+          "extends: existence\nmessage: Avoid #hashtags\nlevel: warning\n" +
+          "tokens:\n  - simply\n",
+        fixtures: true,
+      });
+      const result = await runCli(["verify", `--dir=${cwd}`, "--json"]);
+      expect(result.exitCode).toBe(0);
+      const { rules } = JSON.parse(result.stdout) as Report;
+      const noticesOf = (id: string) =>
+        rules.find((rule) => rule.ruleId === id)?.notices;
+      expect(noticesOf("no-eval")).toEqual([
+        expect.stringContaining('Only "Do not add" is kept'),
+      ]);
+      expect(noticesOf("no-simply")).toEqual([
+        expect.stringContaining('Only "Avoid" is kept'),
+        expect.stringContaining("assigns no-simply.no-simply again"),
+      ]);
+    });
   });
 
   it("rejects a Vale config whose only YES a later NO overrides", async () => {

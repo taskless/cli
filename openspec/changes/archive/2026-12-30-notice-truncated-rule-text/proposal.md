@@ -5,6 +5,7 @@ In YAML, ` #` starts a comment after an unquoted value. A rule message such as `
 ## What Changes
 
 - `validate` prints a notice when an unquoted `message` or `note` of an `sg` rule, or `message` or `description` of a `vale` rule, is followed by a comment on the same line. It names what was kept and what was dropped, and says to quote the value.
+- `verify` carries that notice for both engines, along with every other notice `validate` has about a `vale` rule, which it used to drop.
 - `create-sg-rule` says when to quote a message, and `validate-rule` lists the notice.
 - Delivery shape: **single PR**. The whole change is one small reviewable diff.
 
