@@ -73,6 +73,9 @@ const places = (output: Output) =>
     )
     .toSorted();
 
+const start = (id: string) => `// taskless-ignore-start: ${id}`;
+const end = (id: string) => `// taskless-ignore-end: ${id}`;
+
 describe("taskless-ignore", () => {
   let project: string;
 
@@ -372,5 +375,219 @@ describe("taskless-ignore", () => {
     });
     expect(output.results).toEqual([]);
     expect(output.suppressed).toBeUndefined();
+  });
+
+  describe("over a region", () => {
+    it.skipIf(findValeBinary().path === undefined)(
+      "is one pair for every engine, and leaves the rest reported",
+      async () => {
+        const { output, exitCode } = await check(
+          {
+            ...SG_RULES,
+            ...VALE_RULES,
+            ...RUNTIME_RULES,
+            "a.ts": [
+              `${start("no-eval, no-secret")} -- generated`,
+              EVAL,
+              "",
+              'secret("");',
+              start("no-filler"),
+              EVAL,
+              end("no-eval"),
+              "// simply prose in a comment",
+              'secret("");',
+              end("no-filler, no-secret"),
+              EVAL,
+              "// simply reported",
+              'secret("");',
+            ],
+          },
+          RUN_SCRIPTS
+        );
+        expect(exitCode).toBe(1);
+        expect(places(output)).toEqual([
+          "a.ts:11 no-eval",
+          "a.ts:12 no-filler",
+          "a.ts:13 no-secret",
+        ]);
+        expect(
+          output.suppressed
+            ?.map(
+              ({ line, ruleId, reason }) =>
+                `${String(line)} ${String(ruleId)} ${String(reason)}`
+            )
+            .toSorted()
+        ).toEqual([
+          "2 no-eval generated",
+          "4 no-secret generated",
+          "6 no-eval generated",
+          "8 no-filler undefined",
+          "9 no-secret generated",
+        ]);
+        expect(output.notices?.join("\n")).toContain("5 findings are ignored");
+      }
+    );
+
+    it("ignores nothing when the end is missing, and says so", async () => {
+      const { output, exitCode } = await check({
+        ...SG_RULES,
+        "a.ts": [
+          start("no-eval"),
+          EVAL,
+          start("no-eval"),
+          EVAL,
+          end("no-eval"),
+        ],
+        "b.ts": [start("no-eval"), EVAL],
+        "c.ts": [end("no-eval"), EVAL],
+      });
+      expect(exitCode).toBe(1);
+      expect(places(output)).toEqual([
+        "a.ts:1 unused-suppression",
+        "a.ts:2 no-eval",
+        "b.ts:1 unused-suppression",
+        "b.ts:2 no-eval",
+        "c.ts:1 unused-suppression",
+        "c.ts:2 no-eval",
+      ]);
+      const hint = (file: string) =>
+        output.results?.find(
+          (result) => result.file === file && result.severity === "hint"
+        )?.message;
+      expect(hint("a.ts")).toContain("before the next start on line 3");
+      expect(hint("b.ts")).toContain("no `taskless-ignore-end: no-eval`");
+      expect(hint("c.ts")).toContain("no `taskless-ignore-start: no-eval`");
+      expect(output.suppressed).toMatchObject([{ file: "a.ts", line: 4 }]);
+    });
+
+    it("reports a pair that ignored nothing once, on its start", async () => {
+      const { output, exitCode } = await check({
+        ...SG_RULES,
+        "a.ts": [
+          start("no-eval"),
+          "safe();",
+          end("no-eval"),
+          start("no-evil"),
+          "safe();",
+          end("no-evil"),
+          "// taskless-ignore-start",
+          "// taskless-ignore-end",
+        ],
+      });
+      expect(exitCode).toBe(0);
+      expect(places(output)).toEqual(
+        [1, 4, 7, 8].map((line) => `a.ts:${String(line)} unused-suppression`)
+      );
+      const messages = output.results?.map(({ message }) => message).join("\n");
+      expect(messages).toContain("has no finding on the lines between");
+      expect(messages).toContain("no rule has the id `no-evil`");
+      expect(messages).toContain("so it ends nothing");
+    });
+
+    it("says a half pair ignores nothing whether or not its rule ran", async () => {
+      const files = {
+        ...SG_RULES,
+        ...RUNTIME_RULES,
+        "a.ts": [
+          start("no-secret"),
+          "safe();",
+          end("no-secret"),
+          start("no-secret"),
+        ],
+      };
+      // `--local` skips the runtime rule, so only the half pair is certain.
+      const { output } = await check(files);
+      expect(places(output)).toEqual(["a.ts:4 unused-suppression"]);
+    });
+
+    it("says so in a file no parser reads", async () => {
+      const { output } = await check(
+        {
+          ...RUNTIME_RULES,
+          "a.ts": ['secret(".env:2");', 'secret("b.env:2");'],
+          ".env": [
+            "# taskless-ignore-start: no-secret",
+            "KEY=1",
+            "# taskless-ignore-end: no-secret",
+          ],
+          "b.env": ["# taskless-ignore-start: no-secret", "KEY=1"],
+        },
+        RUN_SCRIPTS
+      );
+      expect(places(output)).toEqual([
+        "b.env:1 unused-suppression",
+        "b.env:2 no-secret",
+      ]);
+      expect(output.suppressed).toMatchObject([{ file: ".env", line: 2 }]);
+    });
+
+    it("does not cover a runtime finding about the whole file", async () => {
+      const { exitCode } = await check(
+        {
+          ...RUNTIME_RULES,
+          "a.ts": [start("no-secret"), 'secret(":");', end("no-secret")],
+        },
+        RUN_SCRIPTS
+      );
+      expect(exitCode).toBe(1);
+    });
+
+    it("wraps JSX elements", async () => {
+      const { output } = await check({
+        ".taskless/rules/sg/no-b/no-b.yml":
+          "id: no-b\nlanguage: Tsx\nseverity: error\nmessage: no-b\nrule:\n  pattern: <b>$$$</b>\n",
+        "b.tsx": [
+          "const b = (",
+          "  <div>",
+          "    {/* taskless-ignore-start: no-b */}",
+          "    <b>one</b>",
+          "    <p>",
+          "      <b>two</b>",
+          "    </p>",
+          "    {/* taskless-ignore-end: no-b */}",
+          "    <b>reported</b>",
+          "    // taskless-ignore-start: no-b",
+          "  </div>",
+          ");",
+        ],
+      });
+      // Text between elements is not a comment, so the last one is not a start.
+      expect(places(output)).toEqual(["b.tsx:9 no-b"]);
+      expect(output.suppressed).toHaveLength(2);
+    });
+
+    it.skipIf(findValeBinary().path === undefined)(
+      "keeps a Markdown list and table intact",
+      async () => {
+        const { output } = await check({
+          ...VALE_RULES,
+          "a.md": [
+            "<!-- taskless-ignore-start: no-filler -->",
+            "| simply | b |",
+            "| ------ | - |",
+            "| simply | c |",
+            "<!-- taskless-ignore-end: no-filler -->",
+            "",
+            "- simply reported",
+            "  <!-- taskless-ignore-start: no-filler -->",
+            "- simply",
+            "",
+            "  simply",
+            "  <!-- taskless-ignore-end: no-filler -->",
+            "- simply reported",
+            "",
+            "| a |",
+            "| - |",
+            "| simply reported <!-- taskless-ignore-start: no-filler --> |",
+            "| simply |",
+            "| simply reported <!-- taskless-ignore-end: no-filler --> |",
+          ],
+        });
+        expect(places(output)).toEqual(
+          ["13", "17", "19", "7"].map((line) => `a.md:${line} no-filler`)
+        );
+        expect(output.suppressed).toHaveLength(5);
+      }
+    );
   });
 });

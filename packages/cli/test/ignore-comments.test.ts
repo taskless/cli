@@ -43,6 +43,9 @@ describe("parseDirective", () => {
     ["--[[ taskless-ignore: a ]]", { form: "line", ids: ["a"] }],
     ["{- taskless-ignore: a -}", { form: "line", ids: ["a"] }],
     ["// taskless-ignore-file: a", { form: "file", ids: ["a"] }],
+    ["// taskless-ignore-start: a, b", { form: "start", ids: ["a", "b"] }],
+    ["{/* taskless-ignore-end: a */}", { form: "end", ids: ["a"] }],
+    ["<!-- taskless-ignore-start -->", { form: "start", ids: [] }],
     [
       "// taskless-ignore: a -- why -- really",
       { form: "line", ids: ["a"], reason: "why -- really" },
@@ -66,6 +69,7 @@ describe("parseDirective", () => {
     "// `taskless-ignore: a` is how to do it",
     "// taskless-ignore comments are read here.",
     "// taskless-ignored: a",
+    "// taskless-ignore-started: a",
     "// ast-grep-ignore: a",
     "taskless-ignore: a",
   ])("does not read %j", (text) => {
@@ -293,5 +297,38 @@ describe("finding ignore comments", () => {
       { withFindings: ["a.ts"] }
     );
     expect(places(comments)).toEqual(["3>4"]);
+  });
+
+  it("finds both halves of a region when one is hidden from the scan", async () => {
+    const comments = await find({
+      "a.ts": [
+        "// taskless-ignore-start: a",
+        "a();",
+        "// ast-grep-ignore",
+        "// taskless-ignore-end: a",
+      ],
+    });
+    expect(comments.map(({ form }) => form)).toEqual(["start", "end"]);
+  });
+
+  it("reads several comments on one line of a file no parser reads", async () => {
+    const line =
+      "<!-- taskless-ignore-end: a --> <!-- taskless-ignore-start: b -->";
+    const comments = await find(
+      { "a.mdx": [line] },
+      { withFindings: ["a.mdx"] }
+    );
+    expect(comments.map(({ form, ids }) => [form, ...ids])).toEqual([
+      ["end", "a"],
+      ["start", "b"],
+    ]);
+  });
+
+  it("finds a comment once when the paths overlap", async () => {
+    const comments = await find(
+      { "src/a.ts": ["// taskless-ignore-start: a"] },
+      { paths: ["src/a.ts", "src"] }
+    );
+    expect(comments).toHaveLength(1);
   });
 });

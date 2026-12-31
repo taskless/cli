@@ -1,6 +1,7 @@
 import type { CheckResult } from "../types/check";
 import type { EngineOutcome } from "./dispatch";
 import { projectPath, type IgnoreComment } from "./ignore-comments";
+import { pairRegions, type RegionProblem } from "./ignore-regions";
 import type { EngineName } from "./layout";
 import { isUnusedSuppressionHint } from "./unused-suppression";
 
@@ -70,13 +71,27 @@ export function rulesOfRun(options: {
   };
 }
 
+/**
+ * The lines `comment` covers for one rule. A start with no end, and an end,
+ * cover none.
+ */
+type LinesCovered = (
+  comment: IgnoreComment,
+  id: string
+) => { from: number; to: number } | undefined;
+
 /** Whether `comment` covers `finding`, which is in its file. */
-function covers(comment: IgnoreComment, finding: CheckResult): boolean {
+function covers(
+  comment: IgnoreComment,
+  finding: CheckResult,
+  linesCovered: LinesCovered
+): boolean {
   if (!comment.ids.includes(finding.ruleId)) return false;
   if (comment.form === "file") return true;
   if (finding.about === "whole-file") return false;
+  const lines = linesCovered(comment, finding.ruleId);
   const { line } = finding.range.start;
-  return line >= comment.covers.from && line <= comment.covers.to;
+  return lines !== undefined && line >= lines.from && line <= lines.to;
 }
 
 /**
@@ -97,6 +112,11 @@ export function applyIgnores(options: {
   for (const comment of comments) {
     byFile.set(comment.file, [...(byFile.get(comment.file) ?? []), comment]);
   }
+  const regions = pairRegions(comments);
+  const linesCovered: LinesCovered = (comment, id) =>
+    comment.form === "line"
+      ? comment.covers
+      : regions.regions.get(comment)?.get(id);
   const used = new Map<IgnoreComment, Set<string>>();
   const unchecked = new Set<string>();
   const kept: CheckResult[] = [];
@@ -113,7 +133,9 @@ export function applyIgnores(options: {
       finding.source === "ast-grep" && isUnusedSuppressionHint(finding);
     const covering = isEngineHint
       ? []
-      : (byFile.get(file) ?? []).filter((comment) => covers(comment, finding));
+      : (byFile.get(file) ?? []).filter((comment) =>
+          covers(comment, finding, linesCovered)
+        );
     if (covering.length === 0) {
       kept.push(finding);
       continue;
@@ -127,10 +149,10 @@ export function applyIgnores(options: {
   }
 
   for (const comment of comments) {
-    if (!comment.parsed) continue;
     for (const message of problems(comment, {
       rules,
       used: used.get(comment) ?? new Set(),
+      unpaired: regions.unpaired.get(comment) ?? new Map(),
       fileChecked: !unchecked.has(comment.file),
     })) {
       kept.push(unusedHint(comment, message));
@@ -139,36 +161,76 @@ export function applyIgnores(options: {
   return { results: kept, suppressed };
 }
 
+const DIRECTIVES: Record<IgnoreComment["form"], string> = {
+  line: "taskless-ignore",
+  file: "taskless-ignore-file",
+  start: "taskless-ignore-start",
+  end: "taskless-ignore-end",
+};
+
 /** What is wrong with a comment, one message for each id that does nothing. */
 function problems(
   comment: IgnoreComment,
   context: {
     rules: RulesOfRun;
     used: ReadonlySet<string>;
+    /** The ids for which a region comment has no other half. */
+    unpaired: ReadonlyMap<string, RegionProblem>;
     fileChecked: boolean;
   }
 ): string[] {
-  const { rules, used, fileChecked } = context;
-  const directive =
-    comment.form === "file" ? "taskless-ignore-file" : "taskless-ignore";
+  const { rules, used, unpaired, fileChecked } = context;
+  const directive = DIRECTIVES[comment.form];
+  // Text that only looks like a comment may be an example. A half pair that
+  // names a real rule is still worth saying, since it ignores nothing.
+  if (!comment.parsed) {
+    return [...unpaired]
+      .filter(([id]) => rules.known.has(id))
+      .map(([id, problem]) => unpairedMessage(id, problem));
+  }
   if (comment.ids.length === 0) {
+    const effect = comment.form === "end" ? "ends" : "suppresses";
     return [
-      `This comment names no rule, so it suppresses nothing. Write \`${directive}: <rule-id>\`.`,
+      `This comment names no rule, so it ${effect} nothing. Write \`${directive}: <rule-id>\`.`,
     ];
   }
   return [...new Set(comment.ids)].flatMap((id) => {
     if (used.has(id)) return [];
+    const problem = unpaired.get(id);
+    // Its start says whatever is wrong with the pair.
+    if (comment.form === "end" && problem === undefined) return [];
     if (!rules.known.has(id)) {
+      const effect = comment.form === "end" ? "ends" : "suppresses";
       return [
-        `\`${directive}: ${id}\` suppresses nothing: no rule has the id \`${id}\`.`,
+        `\`${directive}: ${id}\` ${effect} nothing: no rule has the id \`${id}\`.`,
       ];
     }
+    if (problem !== undefined) return [unpairedMessage(id, problem)];
     if (!fileChecked || !rules.ran.has(id)) return [];
+    if (comment.form === "start") {
+      return [
+        `\`${directive}: ${id}\` suppresses nothing: \`${id}\` has no finding on the lines between it and its \`${DIRECTIVES.end}\`. Remove both comments, or move them to lines of their own around the finding.`,
+      ];
+    }
     const where = comment.form === "file" ? "in this file" : "here";
     return [
       `\`${directive}: ${id}\` suppresses nothing: \`${id}\` has no finding ${where}. Remove the comment, or move it to the line the finding starts on.`,
     ];
   });
+}
+
+/** Why half a pair does nothing, and what to write. */
+function unpairedMessage(id: string, problem: RegionProblem): string {
+  const start = `\`${DIRECTIVES.start}: ${id}\``;
+  const end = `\`${DIRECTIVES.end}: ${id}\``;
+  if (problem.kind === "no-start") {
+    return `${end} ends nothing: no ${start} is open above it. Remove the comment, or add the start.`;
+  }
+  const before =
+    problem.restartedAt === undefined
+      ? "follows it"
+      : `comes before the next start on line ${String(problem.restartedAt + 1)}`;
+  return `${start} suppresses nothing: no ${end} ${before}. Add the end after the last line to ignore.`;
 }
 
 function unusedHint(comment: IgnoreComment, message: string): CheckResult {
