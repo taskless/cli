@@ -1,4 +1,4 @@
-# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v29)
+# Topic: create-vale-rule     (CLI v%(CLI_VERSION)s / topic v30)
 
 <!-- include: commandRule -->
 
@@ -489,8 +489,10 @@ neighbour's.
 
 **For one line, use `taskless-ignore`,** which works for a rule of any
 engine: end the line with `<!-- taskless-ignore: <id> -->`, or put it on
-the line above, indented to the item's text in a list. The zones below
-are for a longer passage, or for prose Vale also reads outside Taskless.
+the line above, indented to the item's text in a list. For a longer
+passage, put `<!-- taskless-ignore-start: <id> -->` above it and
+`<!-- taskless-ignore-end: <id> -->` below it. The zones below are for
+prose Vale also reads outside Taskless.
 
 **A directive turns any rule off, `raw` included, as of Vale 3.20.0.**
 `<!-- vale <id>.<id> = NO -->` opens a zone and `= YES` closes it.

@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v17)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v18)
 
 <!-- include: commandRule -->
 
@@ -191,7 +191,7 @@ Taskless issued does not run once edited, and `check` fails
 The engines' own comments keep working, and each applies before Taskless
 sees a finding, so `check` does not count what they hide. Prefer
 `taskless-ignore`. Use these where the engine also runs outside
-Taskless, such as in an editor, or for a long passage of prose.
+Taskless, such as in an editor.
 
 **ast-grep:** `// ast-grep-ignore: <rule-id>` directly above the line the
 finding starts on, or at the end of it.
