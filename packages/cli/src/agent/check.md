@@ -193,11 +193,19 @@ sees a finding, so `check` does not count what they hide. Prefer
 `taskless-ignore`. Use these where the engine also runs outside
 Taskless, such as in an editor, or for a long passage of prose.
 
-**ast-grep:** `// ast-grep-ignore: <rule-id>` directly above the line, or
-at the end of it. In JSX only the end of the line works. On the first
-line of a file, followed by a blank line, it covers the file. Markdown
-has no form of it. Never use it for a runtime rule: it hides code from
-the rule's `check.ts` rather than suppressing its finding.
+**ast-grep:** `// ast-grep-ignore: <rule-id>` directly above the line the
+finding starts on, or at the end of it.
+
+- Always name the rule. With no id it silences **every** ast-grep rule
+  there, including rules written later.
+- A comment or a blank line between it and the code stops it working.
+- For a match over several lines, it goes at the first line, not beside
+  the inner line that looks wrong.
+- In JSX only the end of the line works. Markdown has no form of it.
+- On the first line of a file, followed by a blank line, it covers the
+  file.
+- Never use it for a runtime rule: it hides code from the rule's
+  `check.ts` rather than suppressing its finding.
 
 **Vale:** turn the rule off before the prose and on again after it. The
 rule id is written twice, joined by a dot:
