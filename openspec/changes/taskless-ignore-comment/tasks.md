@@ -12,17 +12,17 @@ Each task is checked off in the layer of the stack that does it.
 
 ## 3. Apply them
 
-- [ ] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
-- [ ] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
-- [ ] 3.3 Add `suppressed` to the `check --json` schema, and the notice
-- [ ] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
-- [ ] 3.5 Build `suppressed` for the run report, and hold it back until the service accepts it on `POST /cli/api/v2/runs`
-- [ ] 3.6 Leave the hints out of the `report` counts
+- [x] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
+- [x] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
+- [x] 3.3 Add `suppressed` to the `check --json` schema, and the notice
+- [x] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
+- [x] 3.5 Build `suppressed` for the run report, and hold it back until the service accepts it on `POST /cli/api/v2/runs`
+- [x] 3.6 Leave the hints out of the `report` counts
 
 ## 4. Tests and docs
 
-- [ ] 4.1 Extend `suppression-forms.test.ts` with the Taskless forms for each engine and file type
-- [ ] 4.2 Test `--rule`, `--diff --changes-only`, `--summary`, a runtime finding in another file, a crashed runtime rule, a failed engine and the run report body
+- [x] 4.1 Extend `suppression-forms.test.ts` with the Taskless forms for each engine and file type
+- [x] 4.2 Test `--rule`, `--diff --changes-only`, `--summary`, a runtime finding in another file, a crashed runtime rule, a failed engine and the run report body
 - [ ] 4.3 Update the `check`, `create-sg-rule`, `create-vale-rule`, `ci` and `hooks` recipes and the README
 
 ## 5. Changeset and verification
