@@ -1,4 +1,4 @@
-# Topic: create-runtime-rule     (CLI v%(CLI_VERSION)s / topic v11)
+# Topic: create-runtime-rule     (CLI v%(CLI_VERSION)s / topic v12)
 
 <!-- include: commandRule -->
 
@@ -210,6 +210,9 @@ matches; the last two decide where a match says it is.
   to ship a rule to a team, and suggesting it to work around a login
   turns a deliberate gate into an unreviewed code-execution path on
   someone else's machine.
+- An exception is a comment in the code, not a branch in `check.ts`:
+  `// taskless-ignore: <id>` above the line a finding names, in the file
+  it names. A finding with no `line` needs `taskless-ignore-file: <id>`.
 - Do not author a `check.ts` and leave it in the repository unmentioned.
   A skipped runtime rule reports nothing, which reads exactly like a
   passing one.

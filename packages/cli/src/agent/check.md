@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v16)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v17)
 
 <!-- include: commandRule -->
 
@@ -18,10 +18,10 @@ capture rules plus a `check.ts`). Used standalone (full scan), in CI
   depends on auth state. See [What runs](#what-runs).
 
 ## Flags
-- `--json`: machine output (`{ success, results, summary, skipped?, failures?, notices?, integrity?, entitlement? }`).
+- `--json`: machine output (`{ success, results, summary, suppressed?, skipped?, failures?, notices?, integrity?, entitlement? }`).
 - `--summary`: per-rule counts instead of every finding. With `--json`
-  it omits `results` and keeps `summary`, so the output stays small on
-  any repository. Use it when the question is "how many", not "where".
+  it omits `results` and keeps `summary`, so the output stays small. Use
+  it when the question is "how many", not "where".
 - `--rule=<id>`: run only the named rule (its directory name);
   repeatable. Works with `--json` and `--summary`.
 - `--diff[=<file>]`: scope to a diff ([Diff scope](#diff-scope)).
@@ -164,15 +164,43 @@ When `--json` is set, failures emit `{ ok: false, code, message }`:
 Suppress a finding when the rule is right and this one place is an
 exception, and only with the user's agreement. When a rule is wrong in
 many places, change the rule instead (`%(TASKLESS_CLI)s agent improve-rule`).
-Which comment works depends on the finding's `source`. Run `check`
-again afterwards to see that it is gone.
+One comment works for a rule of any engine. Run `check` again afterwards
+to see that the finding is gone.
 
-**`ast-grep`.**
+<!-- include: ignoreComment -->
 
-<!-- include: sgSuppression -->
+A run that ignored something says how many findings in a notice, and
+`--json` lists each in `suppressed`, with its reason.
 
-**`vale`.** Turn the rule off before the prose and on again after it.
-The rule id is written twice, joined by a dot:
+**A runtime finding** is ignored in the file it names, which can differ
+from the file the rule matched. One with no line is about the whole file
+and needs `taskless-ignore-file`. A rule that failed to run cannot be
+ignored.
+
+**Where no comment works,** in plain text or a format without comments
+such as `package.json`, exclude the file in the rule: `ignores:` in an
+ast-grep rule, or a later `[glob]` section in a Vale rule's `.vale.ini`
+holding `tskl) rule = <id>` and `<id>.<id> = NO`. Without the `tskl)`
+line Vale does not run. Do this only to a rule written locally. A rule
+Taskless issued does not run once edited, and `check` fails
+([An edited rule](#an-edited-rule)), so use `improve-rule` for it.
+
+<!-- on-demand -->
+## Engine directives
+
+The engines' own comments keep working, and each applies before Taskless
+sees a finding, so `check` does not count what they hide. Prefer
+`taskless-ignore`. Use these where the engine also runs outside
+Taskless, such as in an editor, or for a long passage of prose.
+
+**ast-grep:** `// ast-grep-ignore: <rule-id>` directly above the line, or
+at the end of it. In JSX only the end of the line works. On the first
+line of a file, followed by a blank line, it covers the file. Markdown
+has no form of it. Never use it for a runtime rule: it hides code from
+the rule's `check.ts` rather than suppressing its finding.
+
+**Vale:** turn the rule off before the prose and on again after it. The
+rule id is written twice, joined by a dot:
 
 | file             | off                                   | on                                     |
 |------------------|---------------------------------------|----------------------------------------|
@@ -192,17 +220,6 @@ The rule id is written twice, joined by a dot:
 - A pair that suppresses nothing is not reported.
 - Vale reads no marker in Typst, in plain text, or in the comments of a
   source file.
-
-**`taskless-runtime`.** There is no comment for a runtime rule. Fix the
-code or improve the rule. Do not try `ast-grep-ignore`: it hides code
-from the rule's `check.ts` rather than suppressing its finding.
-
-**Where no comment works,** exclude the file in the rule: `ignores:` in
-an ast-grep rule, or a later `[glob]` section in a Vale rule's
-`.vale.ini` holding `tskl) rule = <id>` and `<id>.<id> = NO`. Without
-the `tskl)` line Vale does not run. Do this only to a rule written
-locally. A rule Taskless issued does not run once edited, and `check`
-fails ([An edited rule](#an-edited-rule)), so use `improve-rule` for it.
 
 <!-- on-demand -->
 ## What runs

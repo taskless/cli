@@ -1,4 +1,4 @@
-# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v9)
+# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v10)
 
 <!-- include: commandRule -->
 
@@ -273,10 +273,9 @@ unprotected when the commit is aborted.
 - **No rules**: fetch `%(TASKLESS_CLI)s agent route`. Do not write a hook.
 - **Local `check` fails**: fix, suppress, or agree with the user to
   leave it, before the hook goes in. A hook that fails on code nobody
-  staged blocks every commit. To suppress an `ast-grep` finding, put
-  `// ast-grep-ignore: <rule-id>` on the line above it. For a `vale`
-  finding, wrap the prose in `<!-- vale <id>.<id> = NO -->` and
-  `<!-- vale <id>.<id> = YES -->`. For placement and other file types:
+  staged blocks every commit. To suppress a finding, put
+  `// taskless-ignore: <rule-id>` on the line above it, in the file's
+  comment syntax. For placement:
   `%(TASKLESS_CLI)s agent check --section=suppressing-a-finding`.
 - **The user declines a hook**: stop. `check` then runs only in CI, if
   wired, or when someone runs it.

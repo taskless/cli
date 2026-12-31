@@ -13,7 +13,8 @@ import { migrateFixture } from "./support/current-project";
 const execFileAsync = promisify(execFile);
 
 /**
- * The suppression forms the recipes document under "Suppressing a finding"
+ * The engines' own suppression forms, which the \`check\` recipe documents under
+ * "Engine directives"
  * (taskless/cli#772), each run through the built `check`.
  *
  * The comments belong to the engines, so an engine upgrade can change where one
