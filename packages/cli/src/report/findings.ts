@@ -1,5 +1,6 @@
 import { relative, resolve } from "node:path";
 
+import { TASKLESS_SOURCE } from "../rules/apply-ignores";
 import { isUnusedSuppressionHint } from "../rules/unused-suppression";
 import type { CheckResult } from "../types/check";
 import type { Findings } from "./types";
@@ -54,6 +55,8 @@ export function countFindings(options: {
   const allFiles = new Set<string>();
   const unattributed = new Set<string>();
   for (const result of results) {
+    // A `taskless-ignore` comment that does nothing is not a violation.
+    if (result.source === TASKLESS_SOURCE) continue;
     // Any repository with its own ast-grep setup has these, since a directive
     // naming a rule Taskless does not run suppresses nothing here. If ast-grep
     // rewords the hint, reports go back to unmeasured, not to a wrong count.

@@ -13,6 +13,7 @@ import { getToken } from "../auth/token";
 import type { CheckSummary } from "../schemas/check";
 import { resolveRunEnvironment } from "../util/adoption-dimensions";
 import { resolveRepositoryUrl } from "../util/git-remote";
+import type { SuppressedSummary } from "./summarize-findings";
 import { CLI_VERSION } from "../version";
 
 /**
@@ -35,6 +36,13 @@ import { CLI_VERSION } from "../version";
 /** The longest a finished `check` waits for its report, every step included. */
 export const RUN_REPORT_TIMEOUT_MS = 3000;
 
+/**
+ * Whether the service accepts `suppressed`. It refuses a report with a field it
+ * does not know, which would lose the whole run, so this stays off until the
+ * service that takes it is in production (taskless/cli#772).
+ */
+const SERVICE_ACCEPTS_SUPPRESSED: boolean = false;
+
 /** What `check` knows about a finished run. */
 export interface CheckRunFacts {
   exitCode: number;
@@ -42,6 +50,8 @@ export interface CheckRunFacts {
   /** The same value `cli_check_completed` carries. */
   ruleCount: number;
   summary: CheckSummary;
+  /** What `taskless-ignore` comments removed from the run. */
+  suppressed: SuppressedSummary;
   scope: { diff: boolean; rules: boolean };
 }
 
@@ -90,6 +100,7 @@ export function buildRunReport(
     runId: string;
     git: { commit?: string; branch?: string };
     environment?: { ci: boolean; provider?: string };
+    sendSuppressed?: boolean;
   }
 ): RunReportBody {
   const hasGit =
@@ -106,6 +117,10 @@ export function buildRunReport(
     durationMs: Math.max(0, Math.round(facts.durationMs)),
     ruleCount: facts.ruleCount,
     summary: facts.summary,
+    ...((context.sendSuppressed ?? SERVICE_ACCEPTS_SUPPRESSED) &&
+    facts.suppressed.total > 0
+      ? { suppressed: facts.suppressed }
+      : {}),
   };
 }
 

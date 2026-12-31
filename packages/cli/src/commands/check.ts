@@ -26,7 +26,11 @@ import { discoverRuntimeRules } from "../rules/runtime/discover";
 import { resolveRuleSelection, type RuleSelection } from "../rules/rule-filter";
 import { scanProject } from "../rules/scan-project";
 import { strictFailures } from "../rules/strict";
-import { summarizeFindings } from "../rules/summarize-findings";
+import type { SuppressedFinding } from "../rules/apply-ignores";
+import {
+  summarizeFindings,
+  summarizeSuppressed,
+} from "../rules/summarize-findings";
 import { sendRunReport, type CheckRunFacts } from "../rules/run-report";
 import type { CheckResult } from "../types/check";
 import { isCiEnvironment } from "../util/interactive";
@@ -236,6 +240,41 @@ function excludedPathsNotice(excluded: string[]): string {
 function leftOutNotice(count: number): string {
   const noun = count === 1 ? "finding that is" : "findings that are";
   return `\`--changes-only\` left out ${count} ${noun} not on a line the diff added or modified. Run \`check\` without it to see everything.`;
+}
+
+/**
+ * The notice for findings `taskless-ignore` comments removed. Counted on every
+ * run, so a clean result says what it is not showing.
+ */
+function suppressedNotice(count: number): string {
+  const noun = count === 1 ? "finding is" : "findings are";
+  return `${count} ${noun} ignored by a \`taskless-ignore\` comment. \`check --json\` lists them in \`suppressed\`.`;
+}
+
+/** A suppressed finding as `check --json` prints it. */
+function suppressedEntry({ finding, reason }: SuppressedFinding) {
+  return {
+    source: finding.source,
+    ruleId: finding.ruleId,
+    file: finding.file,
+    ...(finding.about === "whole-file"
+      ? {}
+      : { line: finding.range.start.line + 1 }),
+    ...(reason === undefined ? {} : { reason }),
+  };
+}
+
+/** The suppressed findings `--changes-only` would have reported. */
+function onChangedLines(
+  cwd: string,
+  suppressed: readonly SuppressedFinding[],
+  changedLines: ReadonlyMap<string, readonly LineRange[]>
+): SuppressedFinding[] {
+  const findings = suppressed.map(({ finding }) => finding);
+  const reported = new Set(
+    splitByChangedLines(cwd, findings, changedLines).reported
+  );
+  return suppressed.filter(({ finding }) => reported.has(finding));
 }
 
 /**
@@ -703,7 +742,12 @@ export const checkCommand = defineCommand({
 
       const preserve = Boolean(args["preserve-logs"]);
       try {
-        const { plan, dispatched, runDirectory } = await scanProject(cwd, {
+        const {
+          plan,
+          dispatched,
+          suppressed: allSuppressed,
+          runDirectory,
+        } = await scanProject(cwd, {
           paths: existingPaths,
           anonymous: isLocalMode(args),
           dangerouslyRunScripts: Boolean(args["dangerously-run-scripts"]),
@@ -727,11 +771,19 @@ export const checkCommand = defineCommand({
           changedLines === undefined
             ? { reported: dispatched.results, leftOut: [] }
             : splitByChangedLines(cwd, dispatched.results, changedLines);
-        const leftOutNotices =
-          leftOut.length > 0 ? [leftOutNotice(leftOut.length)] : [];
+        const suppressed =
+          changedLines === undefined
+            ? allSuppressed
+            : onChangedLines(cwd, allSuppressed, changedLines);
+        const narrowingNotices = [
+          ...(leftOut.length > 0 ? [leftOutNotice(leftOut.length)] : []),
+          ...(suppressed.length > 0
+            ? [suppressedNotice(suppressed.length)]
+            : []),
+        ];
         const scanExitCode = dispatchExitCode(results, dispatched.failures);
 
-        for (const notice of [...dispatched.notices, ...leftOutNotices]) {
+        for (const notice of [...dispatched.notices, ...narrowingNotices]) {
           warnNotice(notice);
         }
         const outOfDate = await environment;
@@ -740,7 +792,7 @@ export const checkCommand = defineCommand({
           ...pathNotices,
           ...plan.notices,
           ...dispatched.notices,
-          ...leftOutNotices,
+          ...narrowingNotices,
           ...(outOfDate === undefined ? [] : [outOfDate]),
         ];
         const strict = args.strict
@@ -821,6 +873,11 @@ export const checkCommand = defineCommand({
           const output = checkOutputSchema.parse({
             success: exitCode === 0,
             ...findingsFields(results, summary),
+            ...(suppressed.length > 0 && !summaryOnly
+              ? {
+                  suppressed: suppressed.map((entry) => suppressedEntry(entry)),
+                }
+              : {}),
             ...(plan.skipped.length > 0 ? { skipped: plan.skipped } : {}),
             ...(allFailures.length > 0 ? { failures: allFailures } : {}),
             // BOTH sources. `plan.notices` carries the repair diagnostics —
@@ -872,6 +929,7 @@ export const checkCommand = defineCommand({
           exitCode,
           ruleCount: scanCounts.ruleCount,
           summary,
+          suppressed: summarizeSuppressed(suppressed),
           scope: {
             diff: diffSource !== undefined,
             rules: requestedRules.length > 0,

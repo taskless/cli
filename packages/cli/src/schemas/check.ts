@@ -151,6 +151,24 @@ const skippedRuntimeRuleSchema = z.object({
   reason: z.string().describe("Why the runtime rule was not run"),
 });
 
+/** One finding a `taskless-ignore` comment removed, for `--json`. */
+const suppressedFindingSchema = z.strictObject({
+  source: z.string().describe("The engine that produced it"),
+  ruleId: z.string(),
+  file: z.string().describe("Project-relative path of the finding"),
+  line: z
+    .number()
+    .int()
+    .optional()
+    .describe(
+      "The line it starts on, counted from 1. Absent for a finding about the whole file"
+    ),
+  reason: z
+    .string()
+    .optional()
+    .describe("What the comment gives after `--`, when it does"),
+});
+
 /** Output schema for `taskless check --json` on success */
 export const outputSchema = z.object({
   success: z.boolean(),
@@ -163,6 +181,12 @@ export const outputSchema = z.object({
   summary: checkSummarySchema.describe(
     "Finding counts, overall and per rule. Always present, `--summary` or not"
   ),
+  suppressed: z
+    .array(suppressedFindingSchema)
+    .optional()
+    .describe(
+      "Findings a `taskless-ignore` comment removed. They are in neither `results` nor `summary`. Omitted with `--summary`; a notice still gives the count"
+    ),
   skipped: z
     .array(skippedRuntimeRuleSchema)
     .optional()

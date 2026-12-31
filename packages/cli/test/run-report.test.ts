@@ -41,6 +41,7 @@ const FACTS: CheckRunFacts = {
       },
     ],
   },
+  suppressed: { total: 0, rules: [] },
   scope: { diff: true, rules: false },
 };
 
@@ -68,6 +69,27 @@ async function gitRepository(): Promise<string> {
 }
 
 describe("buildRunReport", () => {
+  it("counts ignored findings apart, once the service takes the field", () => {
+    const suppressed = {
+      total: 2,
+      rules: [{ engine: "sg" as const, ruleId: "no-eval", total: 2 }],
+    };
+    const context = { orgId: 1, repositoryUrl: REPO, runId: "run", git: {} };
+    const facts = { ...FACTS, suppressed };
+
+    const held = buildRunReport(facts, context);
+    expect(held).not.toHaveProperty("suppressed");
+
+    const sent = buildRunReport(facts, { ...context, sendSuppressed: true });
+    expect(sent.suppressed).toEqual(suppressed);
+    expect(sent.summary).toEqual(FACTS.summary);
+
+    // A run that ignored nothing says nothing.
+    expect(
+      buildRunReport(FACTS, { ...context, sendSuppressed: true })
+    ).not.toHaveProperty("suppressed");
+  });
+
   it("carries the server's fields, and only counts", () => {
     const body = buildRunReport(FACTS, {
       orgId: ORG_ID,

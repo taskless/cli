@@ -7,6 +7,7 @@ import { parseRefusal, stripControlCharacters, type Refusal } from "./refusal";
 import { buildLauncherPackage, LAUNCHER_PACKAGES } from "../install/launcher";
 import { resolveRunEnvironment } from "../util/adoption-dimensions";
 import type { CheckSummary } from "../schemas/check";
+import type { SuppressedSummary } from "../rules/summarize-findings";
 import { isRecord } from "../util/is-record";
 import { CLI_VERSION, CLI_VERSION_HEADER } from "../version";
 
@@ -686,6 +687,8 @@ export interface RunReportBody {
   durationMs?: number;
   ruleCount: number;
   summary: CheckSummary;
+  /** Findings a comment ignored, counted apart from `summary`. */
+  suppressed?: SuppressedSummary;
 }
 
 export interface RunReportResult {
