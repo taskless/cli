@@ -265,6 +265,17 @@ describe("finding ignore comments", () => {
     });
   });
 
+  it("reads a comment that touches the code before it, and not a string", async () => {
+    const files = {
+      "a.sql": ["select 1;--taskless-ignore: a"],
+      "a.toml": ['a = "# taskless-ignore: a"'],
+    };
+    const comments = await find(files, { withFindings: Object.keys(files) });
+    expect(comments).toMatchObject([
+      { file: "a.sql", covers: { from: 0, to: 0 } },
+    ]);
+  });
+
   it("parses a file outside the paths when it has a finding", async () => {
     const comments = await find(
       {

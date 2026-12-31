@@ -1,3 +1,5 @@
+Each task is checked off in the layer of the stack that does it.
+
 ## 1. Settle the design
 
 - [x] 1.1 Record the maintainer's answer to each open question in `design.md`, and change the specs where an answer differs from the recommendation
@@ -10,12 +12,12 @@
 
 ## 3. Apply them
 
-- [x] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
-- [x] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
-- [x] 3.3 Add `suppressed` to the `check --json` schema, and the notice
-- [x] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
-- [x] 3.5 Build `suppressed` for the run report, and hold it back until the service accepts it on `POST /cli/api/v2/runs`
-- [x] 3.6 Leave the hints out of the `report` counts
+- [ ] 3.1 Filter in `scanProject` after the engines, and recompute the exit code
+- [ ] 3.2 Report unused, unknown and empty directives as hints, only for rules that ran
+- [ ] 3.3 Add `suppressed` to the `check --json` schema, and the notice
+- [ ] 3.4 Filter runtime findings by the file and line they name, reading files outside the scan's targets
+- [ ] 3.5 Build `suppressed` for the run report, and hold it back until the service accepts it on `POST /cli/api/v2/runs`
+- [ ] 3.6 Leave the hints out of the `report` counts
 
 ## 4. Tests and docs
 
@@ -25,6 +27,6 @@
 
 ## 5. Changeset and verification
 
-- [ ] 5.1 Add the `patch` changeset
+- [x] 5.1 Add the `patch` changeset
 - [ ] 5.2 Run `pnpm typecheck`, `pnpm lint` and `pnpm test`
 - [ ] 5.3 Archive the change
