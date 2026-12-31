@@ -1,9 +1,20 @@
+import { join } from "node:path";
+
 import { assembleEngineConfigs } from "./assemble";
-import { runEngines, type DispatchResult } from "./dispatch";
+import {
+  applyIgnores,
+  rulesOfRun,
+  type SuppressedFinding,
+} from "./apply-ignores";
+import { dispatchExitCode, runEngines, type DispatchResult } from "./dispatch";
+import { listRuleIds } from "./engines";
+import { startIgnoreCommentScan, type IgnoreComment } from "./ignore-comments";
+import type { EngineName } from "./layout";
 import { planCheck, type CheckPlan } from "./plan-check";
 import type { RuleSelection } from "./rule-filter";
 import { openRun } from "./run-directory";
 import { fromProjectRoot } from "./snapshot";
+import { isWholeProjectWalk } from "./walk-scope";
 
 /**
  * The scan `check` performs, callable from any command.
@@ -32,7 +43,10 @@ export interface ScanOptions {
 
 export interface ScanResult {
   plan: CheckPlan;
+  /** What the engines found, without what an ignore comment covers. */
   dispatched: DispatchResult;
+  /** The findings `taskless-ignore` comments removed from `dispatched`. */
+  suppressed: SuppressedFinding[];
   /** The run directory, relative to the project; only kept when `preserve` was set. */
   runDirectory: string;
 }
@@ -82,7 +96,13 @@ export async function scanProject(
       selection === undefined
         ? plan.execute
         : plan.execute.filter((rule) => selection.runtime.includes(rule.name));
-    const dispatched = await runEngines({
+    const ignores = startIgnoreCommentScan({
+      cwd,
+      paths: options.paths,
+      directory: join(run.path, "ignore-comments"),
+      log: (text) => run.logs.engine.write(`ignore comments: ${text}`),
+    });
+    const engines = await runEngines({
       cwd,
       paths: options.paths,
       // An `sg` selection that is empty means no ast-grep rule was named,
@@ -99,8 +119,80 @@ export async function scanProject(
       runtimeTimeoutMs: options.runtimeTimeoutMs,
       logs: run.logs,
     });
-    return { plan, dispatched, runDirectory: run.relativePath };
+    const { dispatched, suppressed } = await withoutIgnored(cwd, engines, {
+      readComments: () => ignores.findFor(engines.results),
+      executed: {
+        sg: await listRuleIds(plan.snapshot.base, "sg"),
+        vale: await listRuleIds(plan.snapshot.base, "vale"),
+        runtime: runtimeExecute.map((rule) => rule.name),
+      },
+      ...(selection === undefined ? {} : { selection }),
+      scoped: !isWholeProjectWalk(options.paths),
+    });
+    return {
+      plan,
+      dispatched,
+      suppressed,
+      runDirectory: run.relativePath,
+    };
   } finally {
     await run.close();
   }
+}
+
+/**
+ * The dispatch without the findings `taskless-ignore` comments cover.
+ *
+ * Comments that cannot be read leave every finding reported and say so, so
+ * trouble here can only make a run stricter.
+ */
+async function withoutIgnored(
+  cwd: string,
+  engines: DispatchResult,
+  options: {
+    readComments: () => Promise<IgnoreComment[]>;
+    executed: Record<EngineName, readonly string[]>;
+    selection?: RuleSelection;
+    scoped: boolean;
+  }
+): Promise<{ dispatched: DispatchResult; suppressed: SuppressedFinding[] }> {
+  let comments: IgnoreComment[];
+  try {
+    comments = await options.readComments();
+  } catch (error) {
+    const notice = `\`taskless-ignore\` comments were not read, so no finding was ignored: ${error instanceof Error ? error.message : String(error)}`;
+    return {
+      dispatched: { ...engines, notices: [...engines.notices, notice] },
+      suppressed: [],
+    };
+  }
+  if (comments.length === 0) return { dispatched: engines, suppressed: [] };
+
+  const [sg, vale, runtime] = await Promise.all([
+    listRuleIds(cwd, "sg"),
+    listRuleIds(cwd, "vale"),
+    listRuleIds(cwd, "runtime"),
+  ]);
+  const { results, suppressed } = applyIgnores({
+    cwd,
+    results: engines.results,
+    comments,
+    rules: rulesOfRun({
+      project: { sg, vale, runtime },
+      executed: options.executed,
+      ...(options.selection === undefined
+        ? {}
+        : { selection: options.selection }),
+      outcomes: engines.outcomes,
+      scoped: options.scoped,
+    }),
+  });
+  return {
+    dispatched: {
+      ...engines,
+      results,
+      exitCode: dispatchExitCode(results, engines.failures),
+    },
+    suppressed,
+  };
 }

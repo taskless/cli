@@ -2,6 +2,7 @@ import { relative, resolve } from "node:path";
 
 import type { CheckSummary } from "../schemas/check";
 import type { CheckResult } from "../types/check";
+import type { SuppressedFinding } from "./apply-ignores";
 import { RUNTIME_SOURCE } from "./runtime/harness";
 
 type Severity = CheckResult["severity"];
@@ -82,5 +83,27 @@ export function summarizeFindings(
     files: allFiles.size,
     severities,
     rules,
+  };
+}
+
+/** Findings ignored by a comment, counted per rule for the run report. */
+export interface SuppressedSummary {
+  total: number;
+  rules: Array<{ engine: Engine; ruleId: string; total: number }>;
+}
+
+/** Count what `taskless-ignore` comments removed, most ignored rule first. */
+export function summarizeSuppressed(
+  suppressed: readonly SuppressedFinding[]
+): SuppressedSummary {
+  const summary = summarizeFindings(
+    "",
+    suppressed.map(({ finding }) => finding)
+  );
+  return {
+    total: summary.total,
+    rules: summary.rules.flatMap(({ engine, ruleId, total }) =>
+      engine === undefined ? [] : [{ engine, ruleId, total }]
+    ),
   };
 }

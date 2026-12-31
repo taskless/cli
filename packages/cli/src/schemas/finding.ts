@@ -30,7 +30,7 @@ export const findingSchema = z.object({
   source: z
     .string()
     .describe(
-      "The engine that produced it: `ast-grep`, `vale` or `taskless-runtime`"
+      "The engine that produced it: `ast-grep`, `vale` or `taskless-runtime`. `taskless` is this CLI, about a `taskless-ignore` comment that suppresses nothing"
     ),
   ruleId: z.string().describe("Rule identifier"),
   severity: z
