@@ -16,12 +16,17 @@ const count = eval(COUNT); // taskless-ignore: no-eval
   or another tool's directive. A blank line ends it.
 - **The line that counts is the one the finding starts on,** which for a
   match over several lines is the first.
+- **For a run of lines,** put `taskless-ignore-start: <rule-id>` above
+  it and `taskless-ignore-end: <rule-id>` below it, each on its own
+  line. A line either shares with other text stays reported. A start
+  with no end, or none before the next start, ignores nothing.
 - **For a whole file,** write `taskless-ignore-file: <rule-id>` in a
   comment anywhere in it.
 - **In JSX,** use `{/* taskless-ignore: <rule-id> */}`.
 - **In Markdown,** use `<!-- taskless-ignore: <rule-id> -->`. At the end
   of the line it is safe in a list item or a table cell. On its own
-  line in a list, indent it to the item's text.
+  line in a list, indent it to the item's text. A start and end go
+  around a table, not between its rows.
 
 A comment that suppresses nothing is reported as an
 `unused-suppression` hint, which never fails a run. Remove the comment,

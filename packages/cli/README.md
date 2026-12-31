@@ -83,6 +83,8 @@ end of its line. The same comment works for a rule of any engine:
 const total = eval(FORMULA);
 ```
 
+For a run of lines, put `taskless-ignore-start: <rule-id>` above it and
+`taskless-ignore-end: <rule-id>` below it. A start with no end ignores nothing.
 `taskless-ignore-file: <rule-id>` covers a whole file. The run says how many
 findings it ignored, and reports a comment that ignores nothing.
 

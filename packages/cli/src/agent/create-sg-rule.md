@@ -1,4 +1,4 @@
-# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v23)
+# Topic: create-sg-rule     (CLI v%(CLI_VERSION)s / topic v24)
 
 <!-- include: commandRule -->
 
