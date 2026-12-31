@@ -1,5 +1,41 @@
 # @taskless/cli
 
+## 0.14.2
+
+[Compare with v0.14.1](https://github.com/taskless/cli/compare/v0.14.1...v0.14.2)
+
+### Patch Changes
+
+- 7234f8b: `taskless check --diff --changes-only` reports only findings that overlap a line the diff added or modified, so a small edit to a file with many existing findings no longer prints them all. Changed files are still scanned whole; the exit code, `--summary` and `--json` follow the findings that are reported, and a notice says how many were left out. A finding over several lines is reported when any of them changed, and a rule or file that could not be checked is always reported. It can miss a finding a change caused on a line it did not touch, so keep a full `check` on your main branch. `--diff` alone is unchanged.
+- 1caf94f: `taskless validate` and `taskless verify` print a notice when YAML cuts a rule's message short. In an unquoted value ` #` starts a comment, so `message: Do not add #private fields` is reported as `Do not add`, and nothing used to say so. The notice shows what was kept and what was dropped. Quote the value to keep all of it. It covers `message` and `note` in ast-grep rules, and `message` and `description` in Vale rules. The rule still validates, and the exit code is unchanged.
+
+  `taskless verify` now also carries every other notice `validate` has about a Vale rule, such as a config key that is set twice. It used to drop them.
+
+- 1b42aac: Onboarding no longer publishes its report without asking. It shows the results in the conversation and asks whether you want a webpage version, which is unlisted and readable by anyone with the link. Only a yes publishes. After that, it asks separately whether to run the rules in CI. `agent report` asks the same question. The opening question now also says that feedback on the setup is sent to Taskless, and that you can decline it. `taskless report --from=<file> --preview` prints the finished results without publishing them; `--from` alone still publishes.
+- 2697bdb: Onboarding now checks its new rules for false positives before the report counts what they find: `agent onboard` has the agent run `check --json --summary`, then `check --json --rule=<id>` for any rule with a surprising count, and narrow the rule. `agent create-sg-rule` and `agent create-vale-rule` name the same two commands for trying a finished rule on real code.
+- 81581bb: `taskless report` no longer publishes a file a rule's scope excludes as the example of what the rule accepts. A `pass/` case that shows an exclusion holds an offending file beside a clean one, and the report could show the offending one. It now takes only files the rule reads, and prefers an ordinary case over one that shows an exclusion.
+
+  The draft names the case each example came from, in `tests.examples`. To publish another, name it in the facts file: `"examples": { "pass": "<case>" }` on the rule's entry, and `"fail"` the same way.
+
+- 9fcdfc9: An `ast-grep-ignore` comment meant for another rule no longer reaches a runtime rule's `check.ts` as a match. ast-grep answers such a comment with an `unused-suppression` hint of its own, and a check that did not branch on `match.rule` reported a finding on the comment.
+- 4a17a9f: `taskless agent ok` says what changed when a newer CLI is available: breaking changes first, then a few others, with a link to the full notes. `taskless check` adds one sentence to its out-of-date notice with the number of breaking changes. The list comes from the newer version's npm manifest, in a new `tasklessChanges` field, and covers every release you skipped. When it cannot be read, both print what they printed before. `CI` and `NO_UPDATE_NOTIFIER` turn it off along with the rest of the version check.
+- 1504e68: `taskless check` no longer prints "Vale did not check N file(s)" for `.xml` and `.dita` files that no Vale rule covers. The notice now names only files a rule's `.vale.ini` matchers reach, so a project whose rules target `*.{js,ts}` is not told about its XML.
+- 992265d: The agent recipes now say how to suppress one finding. `taskless agent check --section=suppressing-a-finding` gives the comment, where it has to go, and the file types where none works. `--section=engine-directives` covers `ast-grep-ignore` and the `vale <id>.<id> = NO` / `= YES` pair, which keep working. `create-sg-rule`, `create-vale-rule`, `create-runtime-rule`, `ci` and `hooks` name the comment at the point where a finding comes up.
+
+  The `hooks` recipe also covers `check --diff --changes-only`, for a repository whose files already hold many findings, and what it misses.
+
+- a31f116: `check` now reads one comment that ignores a finding, whichever engine its rule uses: `// taskless-ignore: <rule-id>`, in the file's own comment syntax. It covers its own line, or the comments and line of code directly below it. `taskless-ignore-file: <rule-id>` covers the whole file. A rule id is required, several are separated by commas, and a reason can follow `--`.
+
+  It works for ast-grep, Vale and runtime rules, including where the engines' own comments do not: above a JSX element, in Markdown for an ast-grep rule, and in code comments for a Vale rule. A run that ignored something prints how many findings, and `check --json` lists them in `suppressed`. A comment that ignores nothing is reported as an `unused-suppression` hint, which never fails a run. `ast-grep-ignore` and the Vale pair keep working.
+
+  When you are logged in, the run report sent to your organization also counts ignored findings per rule. It carries the rule id and the number, never the file, line or reason.
+
+- 1a7fb19: `check` can now ignore a rule over a run of lines: put `// taskless-ignore-start: <rule-id>` above it and `// taskless-ignore-end: <rule-id>` below it, in the file's own comment syntax. It works for ast-grep, Vale and runtime rules. Both comments need a rule id, several are separated by commas, and a reason can follow `--` on the start. Regions for different rules may overlap.
+
+  A start with no end ignores nothing, so a forgotten end never hides the rest of a file. It is reported as an `unused-suppression` hint, as are an end with no start and a pair that ignored nothing. A line that either comment shares with code stays reported. `taskless-ignore` and `taskless-ignore-file` work as before.
+
+- 72834f3: The install notice, `agent init` and both READMEs no longer call telemetry anonymous. They now say that events carry your GitHub owner name and, when you're signed in, your account id; the READMEs also list the organization id and the random per-machine id. What is collected and how to opt out have not changed.
+
 ## 0.14.1
 
 [Compare with v0.14.0](https://github.com/taskless/cli/compare/v0.14.0...v0.14.1)

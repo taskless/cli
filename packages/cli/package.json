@@ -1,6 +1,6 @@
 {
   "name": "@taskless/cli",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -106,6 +106,16 @@
     "@vale-cli/vale-win32-x64": "3.32.0"
   },
   "tasklessChanges": [
+    {
+      "version": "0.14.2",
+      "breaking": [],
+      "changes": [
+        "taskless check --diff --changes-only reports only findings that overlap a line the diff added or modified, so a small edit to a file with many existing…",
+        "taskless validate and taskless verify print a notice when YAML cuts a rule's message short.",
+        "Onboarding no longer publishes its report without asking."
+      ],
+      "more": 9
+    },
     {
       "version": "0.14.1",
       "breaking": [
