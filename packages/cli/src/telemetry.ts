@@ -88,7 +88,9 @@ export async function isTelemetryEnabled(cwd?: string): Promise<boolean> {
  * and naming the switches would read as though it were still on.
  */
 export const TELEMETRY_NOTICE =
-  "Taskless collects anonymous telemetry to help us learn how the CLI is being used.\n" +
+  "Taskless collects telemetry to help us learn how the CLI is being used.\n" +
+  "It includes your GitHub owner name and, when you are signed in, your account id.\n" +
+  "It never includes your code.\n" +
   "You can opt out with `TASKLESS_TELEMETRY_DISABLED=1`\n" +
   'or by setting `"telemetry": false` in `.taskless/taskless.json`.';
 
