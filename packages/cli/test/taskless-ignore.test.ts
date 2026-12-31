@@ -261,6 +261,18 @@ describe("taskless-ignore", () => {
     expect(places(scoped.output)).toEqual(["a.ts:3 unused-suppression"]);
   });
 
+  it("does not call a comment unused when its engine failed", async () => {
+    const { output, exitCode } = await check({
+      ...VALE_RULES,
+      // Refused: the section names no rule.
+      ".taskless/rules/vale/no-filler/.vale.ini":
+        "[*.md]\nno-filler.no-filler = YES\n",
+      "a.md": ["text <!-- taskless-ignore: no-filler -->"],
+    });
+    expect(exitCode).toBe(1);
+    expect(output.results).toEqual([]);
+  });
+
   describe("on a runtime finding", () => {
     it("is read from the file the finding names", async () => {
       const { output, exitCode } = await check(
