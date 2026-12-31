@@ -25,8 +25,11 @@ const DIRECTIVE = "taskless-ignore";
 
 /** What one directive says. */
 export interface Directive {
-  /** `line` covers one line, `file` the whole file. */
-  form: "line" | "file";
+  /**
+   * `line` covers one line, `file` the whole file. `start` and `end` are the
+   * two halves of a region, paired in `ignore-regions.ts`.
+   */
+  form: "line" | "file" | "start" | "end";
   /** The rule ids it names. Empty means it suppresses nothing. */
   ids: string[];
   /** The text after `--`. */
@@ -48,6 +51,8 @@ export interface IgnoreComment extends Directive {
   end: Position;
   /** The lines a `line` directive covers, its own included. */
   covers: { from: number; to: number };
+  /** Whether nothing else is on the comment's lines. */
+  alone: boolean;
   /** Whether a parser found it, so that it is certainly a comment. */
   parsed: boolean;
 }
@@ -71,9 +76,10 @@ export function parseDirective(text: string): Directive | undefined {
   const line = (text.slice(opening.length).split("\n")[0] ?? "")
     .replace(CLOSING, "")
     .trimEnd();
-  const match = /^taskless-ignore(-file)?(?![\w-])\s*(:?)(.*)$/.exec(line);
+  const match =
+    /^taskless-ignore(?:-(file|start|end))?(?![\w-])\s*(:?)(.*)$/.exec(line);
   if (match === null) return undefined;
-  const [, file, colon, rest = ""] = match;
+  const [, form, colon, rest = ""] = match;
 
   const [list = "", ...reasons] = ` ${rest}`.split(/\s--(?=\s|$)/);
   const reason = reasons.join(" --").trim();
@@ -82,7 +88,7 @@ export function parseDirective(text: string): Directive | undefined {
     return undefined;
   }
   return {
-    form: file === undefined ? "line" : "file",
+    form: (form as Directive["form"] | undefined) ?? "line",
     ids:
       colon === ""
         ? []
@@ -171,6 +177,7 @@ function placeComment(
     start,
     end,
     covers,
+    alone,
     parsed,
   };
 }
@@ -234,6 +241,20 @@ async function writeCommentConfig(
   const config = join(directory, "sgconfig.yml");
   await writeFile(config, stringify({ ruleDirs: ["rules"] }), "utf8");
   return relative(cwd, config);
+}
+
+/** Whether a directive is half of a region. */
+export function isRegionComment({ form }: Directive): boolean {
+  return form === "start" || form === "end";
+}
+
+/**
+ * What makes a comment read by line the same as one the parser found. Not the
+ * column: the parser starts a JSX comment at `/*` and the line reader at its
+ * brace.
+ */
+function lineAndIds({ file, start, form, ids }: IgnoreComment): string {
+  return [file, start.line, form, ...ids].join(":");
 }
 
 /** A path in the one spelling comments and findings are matched by. */
@@ -327,13 +348,20 @@ export function startIgnoreCommentScan(options: {
       // Files with a finding that hold the directive somewhere, which the walk
       // did not account for: ignored by git, outside the paths, or unparsed.
       const unaccounted: string[] = [];
+      // One hidden half of a region would make the other look unpaired, so a
+      // file holding a region is looked at whether or not it has a finding.
       const hidden: string[] = [];
+      const withRegions = new Set(
+        comments
+          .filter((comment) => isRegionComment(comment))
+          .map(({ file }) => file)
+      );
       const named = new Set(
         results
           .filter(({ about }) => about !== "not-checked")
           .map(({ file }) => projectPath(cwd, file))
       );
-      for (const file of named) {
+      for (const file of new Set([...named, ...withRegions])) {
         const text = await read(file);
         if (!text.includes(DIRECTIVE)) continue;
         // A bare `ast-grep-ignore` hides our comment from the scan as it hides
@@ -349,19 +377,24 @@ export function startIgnoreCommentScan(options: {
       const reached = new Set(
         again.reached.map((file) => projectPath(cwd, file))
       );
-      const all = [...comments, ...again.comments];
-      const known = new Set(
-        all.map(({ file, start }) => `${file}:${String(start.line)}`)
-      );
+      // Paths that overlap make the scan report a comment twice, and a region's
+      // start seen twice reads as one with no end.
+      const all = [
+        ...new Map(
+          [...comments, ...again.comments].map((comment) => [
+            `${comment.file}:${String(comment.start.line)}:${String(comment.start.column)}`,
+            comment,
+          ])
+        ).values(),
+      ];
+      const known = new Set(all.map((comment) => lineAndIds(comment)));
       const byLine = new Set([
         ...hidden,
         ...unaccounted.filter((file) => !reached.has(file)),
       ]);
       for (const file of byLine) {
         for (const comment of readByLine(file, await read(file))) {
-          if (!known.has(`${file}:${String(comment.start.line)}`)) {
-            all.push(comment);
-          }
+          if (!known.has(lineAndIds(comment))) all.push(comment);
         }
       }
       return all;
@@ -379,31 +412,44 @@ export function readByLine(file: string, text: string): IgnoreComment[] {
   ];
   const comments: IgnoreComment[] = [];
   for (const [index, line] of lines.entries()) {
-    if (!line.includes(DIRECTIVE)) continue;
-    for (const [open, close] of openers) {
-      const at = openingBefore(line, open);
-      if (at === undefined) continue;
-      const end = close === undefined ? -1 : line.indexOf(close, at);
+    // A line can hold several, such as the end of one region and the start of
+    // the next.
+    for (let from = 0; line.includes(DIRECTIVE, from); ) {
+      let next: { at: number; end: number } | undefined;
+      for (const [open, close] of openers) {
+        const at = openingBefore(line, open, from);
+        if (at === undefined || (next !== undefined && next.at <= at)) continue;
+        const closing = close === undefined ? -1 : line.indexOf(close, at);
+        next = {
+          at,
+          end:
+            closing === -1 || close === undefined
+              ? line.length
+              : closing + close.length,
+        };
+      }
+      if (next === undefined) break;
       const comment = placeComment(
         { file, lines, syntax },
-        { line: index, column: codePointCount(line.slice(0, at)) },
-        end === -1 || close === undefined
-          ? line.slice(at)
-          : line.slice(at, end + close.length),
+        { line: index, column: codePointCount(line.slice(0, next.at)) },
+        line.slice(next.at, next.end),
         false
       );
-      if (comment === undefined) continue;
-      comments.push(comment);
-      break;
+      if (comment !== undefined) comments.push(comment);
+      from = next.end;
     }
   }
   return comments;
 }
 
 /** Where `open` starts the comment whose first text is the directive. */
-function openingBefore(line: string, open: string): number | undefined {
+function openingBefore(
+  line: string,
+  open: string,
+  from: number
+): number | undefined {
   for (
-    let at = line.indexOf(open);
+    let at = line.indexOf(open, from);
     at !== -1;
     at = line.indexOf(open, at + 1)
   ) {
