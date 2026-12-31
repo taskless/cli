@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines `taskless report`: the command that turns a repository's Taskless rules, plus what the agent learned in its session, into a redacted ReportV1 published to tskl.es as an unlisted page, and the `report` agent topic that drives it.
+Defines `taskless report`: the command that turns a repository's Taskless rules, plus what the agent learned in its session, into a redacted ReportV1, previews it locally or publishes it to tskl.es as an unlisted page, and the `report` agent topic that drives it.
 
 ## Requirements
 
 ### Requirement: Report subcommand exists with a draft mode, a publish mode, and delete
 
-The CLI SHALL provide a `taskless report` subcommand accepting the standard `--dir` working-directory flag. Invoked with no mode flag it SHALL print a draft. Invoked with `--from=<path>` it SHALL publish. `taskless report --delete=<record>` SHALL delete a previously published report. `--from` and `--delete` SHALL be mutually exclusive; supplying both SHALL exit non-zero with `INVALID_INPUT`. The subcommand SHALL require no authentication in any mode, and SHALL bootstrap `.taskless/` before reading or writing under it.
+The CLI SHALL provide a `taskless report` subcommand accepting the standard `--dir` working-directory flag. Invoked with no mode flag it SHALL print a draft. Invoked with `--from=<path>` it SHALL publish, unless `--preview` is also given, in which case it SHALL show the finished report and publish nothing. `taskless report --delete=<record>` SHALL delete a previously published report. `--from` and `--delete` SHALL be mutually exclusive; supplying both SHALL exit non-zero with `INVALID_INPUT`. The subcommand SHALL require no authentication in any mode, and SHALL bootstrap `.taskless/` before reading or writing under it.
 
 The subcommand SHALL NOT migrate `.taskless/`. In every mode, before bootstrapping, it SHALL refuse a scaffold whose schema version is below the latest migration with `SCAFFOLD_MIGRATION_REQUIRED`, and one whose version is above it with `SCAFFOLD_VERSION_MISMATCH`, exiting non-zero and reporting the code as it reports any other error: on stderr, or as the `{ ok: false, code, message }` envelope under `--json`. Migrations move and delete tracked files, and `taskless init` is the command that runs them. A `.taskless/` that is absent SHALL still be created, since creating a fresh directory rewrites nothing.
 
@@ -425,9 +425,63 @@ ast-grep reports an `ast-grep-ignore` directive that suppresses nothing as a hin
 - **WHEN** one of three local rules has test status `fail`
 - **THEN** the gate SHALL count two local rules
 
-### Requirement: The report recipe drives publishing and deletion
+### Requirement: The payload carries no value inputs
 
-The CLI SHALL embed a `report` recipe following the canonical recipe template. It SHALL instruct the agent to: run `taskless report` and read `missing`; supply each missing fact from its session, writing the facts to `.taskless/.tmp-report.json`; give every rule an `explain` of one or two sentences saying what goes wrong without the rule and what holding it buys, grounded in what the session saw and carrying no counts; count each rule's `surfaced` by the method the recipe states; give every rule `sources` and `evidence`, counted by the method the recipe states; give each cloud candidate an `estimatedViolations` from what it saw while mining; run `taskless report --from` that path; on `REPORT_INSUFFICIENT`, ask the user only what would let it author the rules or establish the facts the refusal names, then retry; on success, show the CLI's summary as printed and tell the user the report can be deleted after review if they ask; delete the facts file; and on a request to delete, run `taskless report --delete` with the record. The recipe SHALL embed the facts schema and SHALL state that tskl.es does not redact, so anything the agent cannot vouch for is to be withheld.
+The CLI SHALL NOT send any value input or rate. tskl.es estimates reviewer time, agent tokens, and dollars itself, from `findings`, each rule's `surfaced`, and each cloud candidate's `estimatedViolations`. The payload SHALL carry no `projection`, and no rule SHALL carry `complexity`. The facts file SHALL NOT accept rates.
+
+#### Scenario: Rates in the facts are not accepted
+
+- **WHEN** the facts file includes a `perMonth` value
+- **THEN** the command SHALL refuse it as an unknown field under `REPORT_INVALID`
+
+#### Scenario: The payload sends no projection
+
+- **WHEN** a report publishes
+- **THEN** it SHALL carry no `projection`
+- **AND** no rule SHALL carry `complexity`
+
+### Requirement: A report can be previewed without publishing
+
+`taskless report --from=<path> --preview` SHALL make every check a publish makes before its network call (the facts schema, the three-rule gate, redaction, the vendored ReportV1 schema, and the size limit), with the same error codes, and SHALL then print the finished results and exit 0. It SHALL NOT contact tskl.es, and SHALL NOT write a record under `.taskless/reports/`.
+
+The results SHALL be rendered from a CLI template: one line per rule giving its title, tier, and evidence counts by kind as the published summary gives them, followed by the problems and files the CLI counted for it, or for a `cloud` candidate its `estimatedViolations` labelled as an estimate; then the published summary's lines for the problems found in the code today and for what review raised over the window; and a line stating that the report has not been published. A rule that was not measured SHALL carry no problem count. With `--json` it SHALL instead print a JSON object carrying `ok: true`, `published: false`, and the rendered results as `summary`.
+
+`--preview` without `--from` SHALL exit non-zero with `INVALID_INPUT`, and SHALL NOT print a draft, publish, or delete anything.
+
+A preview SHALL emit `cli_report_previewed` carrying only what `cli_report_published` carries, and SHALL NOT emit `cli_report_published`.
+
+#### Scenario: A preview publishes nothing
+
+- **WHEN** a user runs `taskless report --from=<path> --preview` with facts that would publish
+- **THEN** the command SHALL exit 0 and print each rule's title with what it found
+- **AND** SHALL state that the report has not been published
+- **AND** no request SHALL reach tskl.es and no record SHALL be written
+
+#### Scenario: A preview refuses what a publish would refuse
+
+- **WHEN** a user previews facts for a repository with two working Taskless rules
+- **THEN** the command SHALL exit non-zero with `REPORT_INSUFFICIENT`
+
+#### Scenario: A previewed report publishes from the same facts
+
+- **WHEN** a preview succeeds and the user then runs `taskless report --from=<path>` with the same facts
+- **THEN** the report SHALL publish
+
+#### Scenario: A candidate's count is labelled as an estimate
+
+- **WHEN** a previewed report carries a `cloud` candidate with `estimatedViolations` of 5
+- **THEN** its line SHALL say that 5 is an estimate
+
+#### Scenario: Preview needs a facts file
+
+- **WHEN** a user runs `taskless report --preview`, or `taskless report --delete=<record> --preview`
+- **THEN** the command SHALL exit non-zero with `INVALID_INPUT` and delete nothing
+
+### Requirement: The report recipe shows the results, publishes on a yes, and deletes on request
+
+The CLI SHALL embed a `report` recipe following the canonical recipe template. It SHALL instruct the agent to: run `taskless report` and read `missing`; supply each missing fact from its session, writing the facts to `.taskless/.tmp-report.json`; give every rule an `explain` of one or two sentences saying what goes wrong without the rule and what holding it buys, grounded in what the session saw and carrying no counts; count each rule's `surfaced` by the method the recipe states; give every rule `sources` and `evidence`, counted by the method the recipe states; give each cloud candidate an `estimatedViolations` from what it saw while mining; run `taskless report --from` that path with `--preview`; on `REPORT_INSUFFICIENT`, ask the user only what would let it author the rules or establish the facts the refusal names, then retry; on success, show the results in the conversation; ask whether the user wants a webpage version; on a yes, and only then, run `taskless report --from` that path and give the user the link, its expiry, and that the page can be deleted if they ask; delete the facts file whether or not it published; and on a request to delete, run `taskless report --delete` with the record. The recipe SHALL embed the facts schema and SHALL state that tskl.es does not redact, so anything the agent cannot vouch for is to be withheld.
+
+The webpage question SHALL be scripted, and the agent SHALL put it to the user word for word, after the results and last in its message. It SHALL say that the page is published to tskl.es, that it is unlisted, that anyone with the link can read it without a login, what it shows, that it expires after 30 days, and that it can be deleted sooner. The recipe SHALL state that only a yes to this question publishes, that an earlier yes such as the one that started onboarding does not, and that on any other answer the agent publishes nothing and does not ask again. The question SHALL be asked even when the user requested a report.
 
 The counting method SHALL be a single procedure: a pull request counts toward a rule's `surfaced.prs` when it merged inside the window and at least one review comment on it asked for the change the rule enforces; a comment counts toward `surfaced.reviewComments` when a reader of that comment would say it asks for that change. Only review comments count toward `surfaced`: the recipe SHALL state that a fix-up commit, a `git blame` date, or a finding in the code today is not a review comment and SHALL NOT be counted toward either field. Every author counts: a comment from a bot account or from the pull request's own author SHALL count the same as a reviewer's, since each one spends cycles, tokens, time, or money. The recipe SHALL direct the agent to judge each comment by reading it, not by matching keywords.
 
@@ -437,10 +491,22 @@ Whenever the agent restates the report's numbers in its own words, the recipe SH
 
 The recipe SHALL NOT ask the agent for any value input: tskl.es estimates reviewer time, agent tokens, and dollars itself.
 
-#### Scenario: The recipe asks questions only on refusal
+#### Scenario: The recipe asks questions only on refusal and before publishing
 
 - **WHEN** the `report` recipe's steps are read
-- **THEN** the only step that permits a question to the user SHALL be the one handling `REPORT_INSUFFICIENT`
+- **THEN** the only steps that permit a question to the user SHALL be the one handling `REPORT_INSUFFICIENT` and the one asking whether to publish
+
+#### Scenario: The question comes between the results and the publish
+
+- **WHEN** the `report` recipe's steps are read
+- **THEN** the step that shows the results SHALL come before the webpage question, and the command that publishes SHALL come after it
+- **AND** the question SHALL say that the page is unlisted and that anyone with the link can read it
+
+#### Scenario: A user who declines has the results
+
+- **WHEN** the user answers the webpage question with anything but a yes
+- **THEN** the recipe SHALL direct the agent to publish nothing and delete the facts file
+- **AND** the results SHALL already have been shown in the conversation
 
 #### Scenario: The recipe embeds the facts schema
 
@@ -476,21 +542,6 @@ The recipe SHALL NOT ask the agent for any value input: tskl.es estimates review
 - **WHEN** an agent runs `taskless agent report`
 - **THEN** the step that supplies facts SHALL direct the agent to give each cloud candidate an `estimatedViolations`
 - **AND** SHALL NOT mention `contextTokens` or `callsPerCatch`
-
-### Requirement: The payload carries no value inputs
-
-The CLI SHALL NOT send any value input or rate. tskl.es estimates reviewer time, agent tokens, and dollars itself, from `findings`, each rule's `surfaced`, and each cloud candidate's `estimatedViolations`. The payload SHALL carry no `projection`, and no rule SHALL carry `complexity`. The facts file SHALL NOT accept rates.
-
-#### Scenario: Rates in the facts are not accepted
-
-- **WHEN** the facts file includes a `perMonth` value
-- **THEN** the command SHALL refuse it as an unknown field under `REPORT_INVALID`
-
-#### Scenario: The payload sends no projection
-
-- **WHEN** a report publishes
-- **THEN** it SHALL carry no `projection`
-- **AND** no rule SHALL carry `complexity`
 
 ### Requirement: The report shows an ordinary example the rule reads
 

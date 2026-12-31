@@ -125,6 +125,14 @@ describe("report telemetry", () => {
     );
 
     await (reportCommand as RunnableCommand).run({
+      args: { dir: cwd, from: factsPath, preview: true, json: false },
+      rawArgs: [],
+    });
+    expect(capture.mock.calls.map(([event]) => event as string)).toEqual([
+      "cli_report_previewed",
+    ]);
+
+    await (reportCommand as RunnableCommand).run({
       args: { dir: cwd, from: factsPath, json: false },
       rawArgs: [],
     });

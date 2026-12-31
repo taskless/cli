@@ -2,7 +2,8 @@ import { sourceCounts, type RuleSource } from "./evidence";
 import type { ReportRule, ReportV1 } from "./types";
 
 /**
- * The brief rule summary printed after a publish.
+ * The brief rule summaries: one printed after a publish, and one for a report
+ * that is only shown.
  *
  * A CLI template rather than prose the agent writes, so every report reads the
  * same and the recipe only has to say "show it". The page on tskl.es carries
@@ -101,6 +102,43 @@ function findingsLine(
   }
   const why = reasons.length === 0 ? "" : ` (${reasons.join("; ")})`;
   return `Found in the code today: not counted${why}. The report shows no problem counts.`;
+}
+
+/** What one rule found, or for a candidate what it is estimated to find. */
+function foundText(rule: ReportRule): string {
+  if (rule.violations !== undefined) {
+    return `found today: ${plural(rule.violations, "problem", "problems")} in ${plural(rule.files ?? 0, "file", "files")}`;
+  }
+  if (rule.estimatedViolations !== undefined) {
+    return `estimated in the code today: ${String(rule.estimatedViolations)}`;
+  }
+  return "";
+}
+
+/**
+ * The results without a page.
+ *
+ * Each rule carries what it found, which the published summary leaves to the
+ * page: a user who declines the page has only this. The last line is a fact
+ * the agent relays, so the user is told there is no page yet.
+ */
+export function renderPreview(report: ReportV1, unmeasured?: string): string {
+  return [
+    "Taskless report",
+    "",
+    `Rules (${String(report.rules.length)}):`,
+    ...report.rules.map((rule) => {
+      const evidence = evidenceSuffix(rule);
+      const found = foundText(rule);
+      const separator = evidence === "" ? ": " : "; ";
+      return `  - ${rule.title} (${tierLabel(rule)})${evidence}${found === "" ? "" : separator + found}`;
+    }),
+    "",
+    findingsLine(report, unmeasured),
+    surfacedLine(report),
+    "",
+    "This report has not been published.",
+  ].join("\n");
 }
 
 export function renderSummary(options: {

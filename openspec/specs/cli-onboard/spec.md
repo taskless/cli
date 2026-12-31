@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `taskless onboard` subcommand: the post-install flow that takes a fresh user from zero rules to a working starter set and a published report. Unlike `taskless init` (which is fast, deterministic, and gets the user _installed_), `onboard` delivers an agent recipe that asks the user one question, "Do you want me to set up Taskless for you?", and on a yes mines the codebase, agent-memory files, review history, and any tracker or engineering context the agent can reach for high-signal rule candidates, writes every one the repository can enforce locally while logged out, publishes a Taskless report, and ends by strongly encouraging running the rules in CI.
+Defines the `taskless onboard` subcommand: the post-install flow that takes a fresh user from zero rules to a working starter set and a view of what it catches. Unlike `taskless init` (which is fast, deterministic, and gets the user _installed_), `onboard` delivers an agent recipe that asks the user one question, "Do you want me to set up Taskless for you?", and on a yes mines the codebase, agent-memory files, review history, and any tracker or engineering context the agent can reach for high-signal rule candidates, writes every one the repository can enforce locally while logged out, shows what they find in the conversation, strongly recommends running them in CI, and ends by asking whether the user wants the report as a webpage. Only a yes to that publishes it.
 
 This capability covers:
 
@@ -179,26 +179,82 @@ Both serving paths SHALL resolve every render option identically, the detected h
 - **WHEN** `taskless onboard --force` and `taskless agent onboard` are run in the same working directory, on the same host
 - **THEN** the printed recipe content SHALL be identical, whichever tools are present and whether or not the repository has a GitHub `origin`
 
-### Requirement: Onboard recipe follows the canonical recipe template and asks one question
+### Requirement: Onboard recipe first checks a worktree has Taskless committed
+
+The onboard recipe's first step SHALL have the agent run `git rev-parse --path-format=absolute --git-dir --git-common-dir`, and SHALL go on when the directory is not a git repository or the two paths match. When they differ, the agent is in a linked worktree, and the recipe SHALL have it run `git ls-files .taskless/taskless.json`. When that prints nothing and the main checkout, the directory holding the common git directory, has a `.taskless/`, the recipe SHALL have the agent stop and tell the user that `init`'s files are most likely uncommitted in their main checkout, to commit `.taskless/` and the skill directories there, and to start a new worktree and ask to onboard again. When the main checkout has no `.taskless/`, the recipe SHALL treat `init` as having run in the worktree and go on.
+
+The step SHALL test whether `.taskless/` is tracked, not whether it exists, because the `onboard` subcommand bootstraps an empty `.taskless/` before it serves the recipe.
+
+#### Scenario: The check comes before reading the manifest
+
+- **WHEN** the onboard recipe is rendered
+- **THEN** its first step SHALL be the worktree check
+- **AND** it SHALL come before the step that reads the manifest
+
+#### Scenario: A worktree cut before init was committed stops onboarding
+
+- **WHEN** the agent is in a linked worktree, `.taskless/taskless.json` is not tracked, and the main checkout has a `.taskless/`
+- **THEN** the recipe SHALL have the agent stop and tell the user to commit `init`'s files in the main checkout and start a new worktree
+
+#### Scenario: Init run inside the worktree continues
+
+- **WHEN** the agent is in a linked worktree, `.taskless/taskless.json` is not tracked, and the main checkout has no `.taskless/`
+- **THEN** the recipe SHALL have the agent go on with onboarding
+
+### Requirement: Onboarding uses only shipped rules from installed packages
+
+When onboarding sends a candidate to a legacy destination, the recipe SHALL limit the agent to enabling or configuring a rule that the linter, or a plugin package the repository already has installed, already ships. Onboarding SHALL NOT write a custom rule in any linter, regardless of how many custom rules the repository has, and SHALL NOT add a dependency.
+
+A candidate that no installed rule solves SHALL continue down the `route` ladder to a Taskless rule, or to the report's `cloud` tier when only a runtime rule could solve it.
+
+#### Scenario: A plugin that is not installed is not added
+
+- **WHEN** the best existing rule for a candidate belongs to a plugin the repository does not depend on
+- **THEN** onboarding SHALL NOT add that plugin
+- **AND** the candidate SHALL continue to a Taskless destination
+
+#### Scenario: Custom-rule examples do not unlock authoring during onboarding
+
+- **WHEN** the repository has five or more custom ESLint rules AND no shipped rule solves a candidate
+- **THEN** onboarding SHALL NOT write a custom ESLint rule for it
+
+### Requirement: Onboarding reviews what its rules find before the report
+
+After the step that writes rules, and before the steps that mark onboarding complete and hand off to the report, the onboard recipe SHALL direct the agent to look for false positives: run `taskless check --json --summary` to see which rules fire and how often, run `taskless check --json --rule=<id>` for each rule whose count is surprising and read that rule's findings, narrow a rule that fires on code it should leave alone, add that code to the rule as a `pass` case, run `taskless verify` on it, and repeat. It SHALL direct the agent to delete a rule it cannot narrow. It SHALL direct the agent to use these commands rather than reading a whole `check --json` or running an engine's binary itself. The step SHALL ask the user nothing.
+
+The recipe SHALL state that these commands do not run a rule written into the repository's own linter.
+
+#### Scenario: Both flags are learned from the onboarding recipe alone
+
+- **WHEN** an agent reads only the outline `taskless agent onboard` prints
+- **THEN** it SHALL contain `check --json --summary` and `check --json --rule=<id>`
+- **AND** both SHALL appear after the step that writes rules and before the step that builds the report
+
+#### Scenario: A rule with a false positive is narrowed
+
+- **WHEN** a rule's findings include code the rule should leave alone
+- **THEN** the recipe SHALL direct the agent to narrow the rule, add that code as a `pass` case, verify the rule, and run the summary again
+
+### Requirement: Onboard recipe follows the canonical recipe template, with one opening and one closing question
 
 The `onboard.md` file SHALL follow the canonical recipe template defined in the `cli-agent` capability (header with CLI version + topic version, `## Goal`, `## Preconditions`, `## Steps`, `## Errors`, `## See Also`). The spec SHALL NOT pin the topic version: it changes with every revision of the recipe, and the recipe header is where it is recorded.
 
 The recipe SHALL instruct the agent to:
 
 1. Read `.taskless/taskless.json` and respect the `install.onboarded` field.
-2. Ask the user exactly one question, "Do you want me to set up Taskless for you?", preceded by a scripted introduction the agent SHALL repeat word for word and SHALL NOT reword or extend, set apart from surrounding text by blank lines, and through the host's structured question tool when the host has one. The introduction SHALL name the sources in general terms (the repository, agent files, documentation, PRs, bug tracking), state that rules are written locally with no login, and state that a report is generated. The recipe SHALL state that a yes covers mining the repository, writing rules, publishing the report, and sending onboarding feedback. On anything but a yes the agent SHALL stop.
+2. Ask the user one opening question, "Do you want me to set up Taskless for you?", preceded by a scripted introduction the agent SHALL repeat word for word and SHALL NOT reword or extend, set apart from surrounding text by blank lines, and through the host's structured question tool when the host has one. The introduction SHALL name the sources in general terms (the repository, agent files, documentation, PRs, bug tracking), state that rules are written locally with no login, state that the results are shown in the conversation, and state that the agent will send Taskless feedback on how setup went, that the feedback holds no code, that it carries the GitHub owner name, and that the user can decline it. The recipe SHALL state that a yes covers mining the repository, writing rules, and sending that feedback unless the user declines it, and that it does not cover publishing the report. On anything but a yes the agent SHALL stop.
 3. Establish the routing surface before proposing any candidate, by fetching the `route` topic for the destination criterion and running `taskless detect --json` for the repository's linters, languages, rule styles, host tools, and `agent` hints.
 4. Mine every reachable source without asking which: codebase TODOs/FIXMEs, agent-memory files (CLAUDE.md, AGENTS.md, .cursorrules, and similar), review comments through whichever host tool `detect` reports present and applicable (pull requests through `gh`, merge requests through `glab`), the commit history of the window being mined, read for fixes that recur, and any MCP the agent has that reaches a bug tracker, an engineering-context tool, or architectural decisions. Whether to run a hinted command such as `gh auth status`, and which MCPs to use, SHALL be left to the agent. Wherever the review-comment source is offered, the recipe SHALL direct the agent to cover the whole window rather than the most recent pull or merge requests, SHALL give commands that rely on the host CLI's own pagination so the agent writes no pagination loop of its own, and, when the window holds more than the agent can fetch review bodies for, SHALL direct it to sample evenly across the whole window and to report counts from a sample as a floor. For GitHub it SHALL name the 1000-result cap of `gh pr list` and `gh search`, give a command that counts the window's merged pull requests and one that lists them by date range, and give the repository-wide review-comments endpoint filtered by `since` for the window's inline comments.
 5. Filter for high-signal candidates: repeated patterns across multiple PRs/files/comments, comments that cite a doc or style guide, and merge-blocking review feedback; drop one-off nits and pure formatting feedback. The recipe SHALL state that a rule's `surfaced` counts review comments alone, and that every other source the agent mines is credited as that kind's evidence for the report instead: commits that made the fix as `commits`, tracker and engineering-context items as `issues`, TODO/FIXME-style comments as `conventions`, agent-memory files as `agent-files`, documentation as `docs`, and tests as `tests`. The recipe SHALL direct the agent to record, while mining, each counted pull request and comment and each call-out from every other source under its candidate, with its kind, scoped to the rule it expects to write, so `surfaced`, `sources`, and `evidence` all come from that record rather than a second read. The recipe SHALL direct the agent to keep only kinds and counts for the report, never paths, file names, commits, or issue titles.
 6. Author every candidate the routing surface sends to a local destination (`legacy`, `sg`, or `vale`) by following the `route` topic, without asking per candidate.
 7. Record, and not author, every candidate the agent judges better solved by a runtime rule, for the report's `cloud` tier, noting how many instances of its pattern the agent saw in the code, which the report takes as that candidate's estimate.
 8. Once the rules are written, run `taskless onboard --mark-complete` without asking.
-9. Hand off to the `report` topic to publish the report, and, in parallel, send onboarding feedback by following the `rule-feedback` topic as the respondent.
-10. Close by showing the report summary, then, as the last thing the agent does, offer to wire `taskless check` into the repository's CI by following the `ci` topic, and strongly encourage it: Taskless checks in CI are what keep agents from reintroducing the patterns these rules catch. The offer SHALL name the CI systems `detect --json` found. On a yes the agent SHALL follow the `ci` topic; on a no it SHALL name the `hooks` topic in one line as the local alternative. Either way, the agent's final message SHALL end with the report link on its own line, as a plain URL or a Markdown link and not inside a code block, and the agent SHALL then stop. The link SHALL be the one the report summary showed, never the contents of the record in `.taskless/reports/`.
+9. Follow the `report` topic through its preview to prepare the results without publishing them, and, in parallel, unless the user declined it, send onboarding feedback by following the `rule-feedback` topic as the respondent.
+10. Close with one message holding, in order: the results; a scripted recommendation to run `taskless check` in CI, naming the CI systems `detect --json` found and stating that checks in CI are what keep agents from reintroducing the patterns these rules catch; and, last, the `report` topic's webpage question, word for word. The CI recommendation SHALL be a statement that tells the user what to say to accept it, and SHALL NOT be a question, so that a bare yes answers only the webpage question. The agent SHALL then stop and wait. It SHALL publish only on a yes to the webpage question. On a request for CI it SHALL follow the `ci` topic, and SHALL NOT treat that request as a yes to publishing. On a no to CI it SHALL name the `hooks` topic in one line as the local alternative. When the report was published, the agent's final message SHALL end with the report link on its own line, as a plain URL or a Markdown link and not inside a code block, and the link SHALL be the one the publish printed, never the contents of the record in `.taskless/reports/`.
 
 The recipe SHALL operate logged out throughout. It SHALL NOT direct the agent to `auth login`, and SHALL NOT author a runtime rule.
 
-Beyond the opening question and the closing CI offer, the recipe SHALL permit a question only when the agent is unsure what rules to write AND the `report` topic's gate has refused for too few Taskless rules. It SHALL limit such a question to what would let the agent write the missing rules.
+Beyond the opening question and the closing webpage question, the recipe SHALL permit a question only when the agent is unsure what rules to write AND the `report` topic's gate has refused for too few Taskless rules. It SHALL limit such a question to what would let the agent write the missing rules.
 
 The recipe SHALL describe a detected tool as present, never as verified, and SHALL NOT instruct the agent to run `command -v` or any equivalent probe for a tool `detect` reports on.
 
@@ -213,13 +269,13 @@ The recipe SHALL NOT restate the destination criterion itself; it SHALL referenc
 - **WHEN** `onboard.md` is read
 - **THEN** the first line SHALL match the canonical header format `# Topic: onboard     (CLI v<x.y.z> / topic v<n>)`
 
-#### Scenario: The opening question is the only scripted question
+#### Scenario: Only the opening and closing questions are scripted
 
 - **WHEN** the recipe `## Steps` section is read
 - **THEN** it SHALL contain the question "Do you want me to set up Taskless for you?"
 - **AND** SHALL precede it with the scripted introduction, and direct the agent not to reword or extend it
 - **AND** SHALL direct the agent to use the host's structured question tool when one exists
-- **AND** no other step SHALL direct the agent to ask the user a question, except the step handling a refused report gate and the closing CI offer
+- **AND** no other step SHALL direct the agent to ask the user a question, except the step handling a refused report gate and the closing webpage question
 
 #### Scenario: Recipe establishes the routing surface before proposing candidates
 
@@ -291,25 +347,42 @@ The recipe SHALL NOT restate the destination criterion itself; it SHALL referenc
 #### Scenario: Onboarding hands off to the report and sends feedback
 
 - **WHEN** the recipe `## Steps` section is read
-- **THEN** a step after mark-complete SHALL direct the agent to the `report` topic
-- **AND** SHALL direct it to follow the `rule-feedback` topic as the respondent
+- **THEN** a step after mark-complete SHALL direct the agent to the `report` topic's preview
+- **AND** SHALL direct it to follow the `rule-feedback` topic as the respondent, unless the user declined the feedback
 
-#### Scenario: CI is offered last and strongly encouraged
+#### Scenario: The opening question discloses the feedback
 
-- **WHEN** the recipe's closing step is read
-- **THEN** it SHALL appear after the report summary is shown and be the last step
-- **AND** it SHALL direct the agent to offer wiring `check` into CI via the `ci` topic, naming the CI systems `detect --json` found
-- **AND** it SHALL direct the agent to strongly encourage a yes, stating that checks in CI keep agents from reintroducing what the rules catch
+- **WHEN** the scripted introduction is read
+- **THEN** it SHALL say that feedback on how setup went will be sent to Taskless, that it holds no code, and that it carries the GitHub owner name
+- **AND** SHALL invite the user to decline it
+
+#### Scenario: The opening yes does not publish
+
+- **WHEN** the user says yes to the opening question
+- **THEN** the recipe SHALL state that this does not cover publishing the report
+
+#### Scenario: CI is recommended before the one closing question
+
+- **WHEN** the recipe's closing step and closing message are read
+- **THEN** the CI recommendation SHALL come after the results and before the webpage question
+- **AND** SHALL name the CI systems `detect --json` found, strongly recommend adding `check` there, and state that checks in CI keep agents from reintroducing what the rules catch
+- **AND** SHALL contain no question mark
+
+#### Scenario: Only a yes to the webpage question publishes
+
+- **WHEN** the user answers the closing message with a no, with a request for CI alone, or with something else
+- **THEN** the recipe SHALL direct the agent to publish nothing
+- **AND** the results SHALL already have been shown
 
 #### Scenario: Declining CI points at hooks
 
-- **WHEN** the user declines the CI offer
-- **THEN** the recipe SHALL direct the agent to name the `hooks` topic in one line, end with the report link, and stop
+- **WHEN** the user declines the CI recommendation
+- **THEN** the recipe SHALL direct the agent to name the `hooks` topic in one line
 
 #### Scenario: The final message ends with the report link
 
-- **WHEN** the recipe's closing step is read
-- **THEN** it SHALL direct the agent to end its final message with the report link on its own line, whether the user accepted or declined CI
+- **WHEN** the report was published
+- **THEN** the recipe SHALL direct the agent to end its final message with the report link on its own line
 - **AND** SHALL direct that the link be a plain URL or a Markdown link, not inside a code block
 - **AND** SHALL direct the agent not to print the record in `.taskless/reports/`, which holds the delete URL
 
@@ -328,59 +401,3 @@ The recipe SHALL NOT restate the destination criterion itself; it SHALL referenc
 
 - **WHEN** the recipe's scan step is read
 - **THEN** it SHALL state that commits that made a rule's fix count as `commits` evidence and never toward `surfaced`
-
-### Requirement: Onboard recipe first checks a worktree has Taskless committed
-
-The onboard recipe's first step SHALL have the agent run `git rev-parse --path-format=absolute --git-dir --git-common-dir`, and SHALL go on when the directory is not a git repository or the two paths match. When they differ, the agent is in a linked worktree, and the recipe SHALL have it run `git ls-files .taskless/taskless.json`. When that prints nothing and the main checkout, the directory holding the common git directory, has a `.taskless/`, the recipe SHALL have the agent stop and tell the user that `init`'s files are most likely uncommitted in their main checkout, to commit `.taskless/` and the skill directories there, and to start a new worktree and ask to onboard again. When the main checkout has no `.taskless/`, the recipe SHALL treat `init` as having run in the worktree and go on.
-
-The step SHALL test whether `.taskless/` is tracked, not whether it exists, because the `onboard` subcommand bootstraps an empty `.taskless/` before it serves the recipe.
-
-#### Scenario: The check comes before reading the manifest
-
-- **WHEN** the onboard recipe is rendered
-- **THEN** its first step SHALL be the worktree check
-- **AND** it SHALL come before the step that reads the manifest
-
-#### Scenario: A worktree cut before init was committed stops onboarding
-
-- **WHEN** the agent is in a linked worktree, `.taskless/taskless.json` is not tracked, and the main checkout has a `.taskless/`
-- **THEN** the recipe SHALL have the agent stop and tell the user to commit `init`'s files in the main checkout and start a new worktree
-
-#### Scenario: Init run inside the worktree continues
-
-- **WHEN** the agent is in a linked worktree, `.taskless/taskless.json` is not tracked, and the main checkout has no `.taskless/`
-- **THEN** the recipe SHALL have the agent go on with onboarding
-
-### Requirement: Onboarding uses only shipped rules from installed packages
-
-When onboarding sends a candidate to a legacy destination, the recipe SHALL limit the agent to enabling or configuring a rule that the linter, or a plugin package the repository already has installed, already ships. Onboarding SHALL NOT write a custom rule in any linter, regardless of how many custom rules the repository has, and SHALL NOT add a dependency.
-
-A candidate that no installed rule solves SHALL continue down the `route` ladder to a Taskless rule, or to the report's `cloud` tier when only a runtime rule could solve it.
-
-#### Scenario: A plugin that is not installed is not added
-
-- **WHEN** the best existing rule for a candidate belongs to a plugin the repository does not depend on
-- **THEN** onboarding SHALL NOT add that plugin
-- **AND** the candidate SHALL continue to a Taskless destination
-
-#### Scenario: Custom-rule examples do not unlock authoring during onboarding
-
-- **WHEN** the repository has five or more custom ESLint rules AND no shipped rule solves a candidate
-- **THEN** onboarding SHALL NOT write a custom ESLint rule for it
-
-### Requirement: Onboarding reviews what its rules find before the report
-
-After the step that writes rules, and before the steps that mark onboarding complete and hand off to the report, the onboard recipe SHALL direct the agent to look for false positives: run `taskless check --json --summary` to see which rules fire and how often, run `taskless check --json --rule=<id>` for each rule whose count is surprising and read that rule's findings, narrow a rule that fires on code it should leave alone, add that code to the rule as a `pass` case, run `taskless verify` on it, and repeat. It SHALL direct the agent to delete a rule it cannot narrow. It SHALL direct the agent to use these commands rather than reading a whole `check --json` or running an engine's binary itself. The step SHALL ask the user nothing.
-
-The recipe SHALL state that these commands do not run a rule written into the repository's own linter.
-
-#### Scenario: Both flags are learned from the onboarding recipe alone
-
-- **WHEN** an agent reads only the outline `taskless agent onboard` prints
-- **THEN** it SHALL contain `check --json --summary` and `check --json --rule=<id>`
-- **AND** both SHALL appear after the step that writes rules and before the step that builds the report
-
-#### Scenario: A rule with a false positive is narrowed
-
-- **WHEN** a rule's findings include code the rule should leave alone
-- **THEN** the recipe SHALL direct the agent to narrow the rule, add that code as a `pass` case, verify the rule, and run the summary again

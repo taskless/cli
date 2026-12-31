@@ -160,8 +160,8 @@ export const COMPLETED_CHOICES = ["Yes", "No", "Unknown"] as const;
  * The recipes that carry the invite. Used by the gate alone; the events do not
  * name the recipe, because the survey contract has no slot for it.
  *
- * `onboard` is not one. Its user agrees to onboarding feedback with the
- * recipe's opening yes, and the recipe sends that feedback itself; an invite
+ * `onboard` is not one. The recipe's opening question tells the user that
+ * onboarding feedback will be sent and lets them decline it, and the recipe sends that feedback itself; an invite
  * appended to it would ask a question that has already been answered.
  */
 export const SURVEYED_TOPICS: ReadonlySet<string> = new Set([

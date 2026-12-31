@@ -1,20 +1,20 @@
-# Topic: report     (CLI v%(CLI_VERSION)s / topic v14)
+# Topic: report     (CLI v%(CLI_VERSION)s / topic v15)
 
 <!-- include: commandRule -->
 
 ## Goal
-Publish a Taskless report: an unlisted page on tskl.es that shows what
-this repository's Taskless rules catch, built from what the CLI can
-measure plus what you learned in this session. Then show the user the
-CLI's short summary and the link. The same recipe regenerates a report
-later and deletes one on request.
+Show the user a Taskless report: what this repository's Taskless rules
+catch, built from what the CLI can measure plus what you learned in this
+session. The results are shown in the conversation. On a yes to one
+question, and only then, publish them as an unlisted page on tskl.es.
+The same recipe regenerates a report later and deletes one on request.
 
 ## Preconditions
 - At least three working Taskless rules: `sg` or `vale` rules under
   `.taskless/rules/`, or rules you wrote into the repository's own
   linter. The CLI enforces this and tells you when it is not met.
-- No auth required. Publishing does not log in and is not tied to an
-  account.
+- No auth required. Showing a report publishes nothing, and publishing
+  does not log in and is not tied to an account.
 - tskl.es does NOT redact anything. Whatever you put in the facts file,
   and every fixture the CLI publishes, is visible to anyone with the
   link. The CLI withholds what its patterns catch; anything you cannot
@@ -37,9 +37,9 @@ later and deletes one on request.
    `violations` and `files` on each rule, and `findings` across all of
    them, counted by the CLI's own scan. You cannot supply or change
    these. When they are absent, `unmeasured` says why, and the report
-   publishes without them. A `legacy` rule in the facts also leaves
-   them out, since the CLI does not run another linter's rules. Not
-   counted is not zero: never tell the user the rules found nothing.
+   says so instead. A `legacy` rule in the facts also leaves them out,
+   since the CLI does not run another linter's rules. Not counted is
+   not zero: never tell the user the rules found nothing.
 
 2. **Supply what is missing.** Write
    `.taskless/.tmp-report.json` following
@@ -75,11 +75,26 @@ later and deletes one on request.
      you choose not to publish. Names of people and customers are
      yours to judge; the CLI's patterns cannot see them.
 
-3. **Generate.** Run:
+3. **Show the results.** Run:
 
    ```
-   %(TASKLESS_CLI)s report --from=.taskless/.tmp-report.json
+   %(TASKLESS_CLI)s report --from=.taskless/.tmp-report.json --preview
    ```
+
+   It makes every check a publish makes, publishes nothing, and prints
+   the results: each rule with its evidence by kind and what it found, the
+   total in the code today (or that it was not counted, and why), and
+   what review raised over the window. Relay it to the user as ordinary
+   chat text, NOT inside a code block or quote. Keep its content and
+   order; do not add, drop, or reword facts, and render the rules as a
+   list.
+
+   If you restate any of the report's numbers in your own words, keep
+   the kinds apart and label each: counts the CLI found **in the code
+   today**, counts mined **from review over the window**, and a cloud
+   candidate's instances, which are **your estimate**. A rule with 75
+   violations today that was raised in 23 pull requests has two
+   different numbers, and neither is the other.
 
    On failure it prints `Error (<code>): <message>`. Handle the code
    as [Errors](#errors) says.
@@ -89,36 +104,42 @@ later and deletes one on request.
    them, and run this step again. Otherwise write the rules without
    asking.
 
-4. **Show the result.** On success the CLI prints a short summary: the
-   rules with each one's evidence by kind, what they found in the code
-   today (or that it was not counted, and why), what review raised over
-   the window, the link, and when it expires. Relay it to the user as ordinary chat text, NOT inside a
-   code block or quote: a fenced block makes the link unclickable and
-   buries the report the whole session led up to. Keep its content
-   and order; do not add, drop, or reword facts. Put the link on its
-   own line as a plain URL or a Markdown link, so the user can open it
-   directly, and render the rules as a list. The summary already says
-   the report can be deleted on request, so do not repeat it.
+4. **Ask before publishing.** Put exactly this to the user, word for
+   word, as the last thing in the message that shows the results:
 
-   If you restate any of the report's numbers in your own words, keep
-   the kinds apart and label each: counts the CLI found **in the code
-   today**, counts mined **from review over the window**, and a cloud
-   candidate's instances, which are **your estimate**. A rule with 75
-   violations today that was raised in 23 pull requests has two
-   different numbers, and neither is the other.
+   Would you like a webpage version of this report? I'd publish it to tskl.es as an unlisted page: anyone with the link can read it, with no login. It names this repository and shows the rules, their example code, and the counts above. It expires after 30 days, and I can delete it sooner if you ask.
 
-5. **Clean up.** Delete `.taskless/.tmp-report.json`. The CLI kept a
-   record of the report in `.taskless/reports/`, which is gitignored
-   because it holds the URL that deletes the page. Do not print or
-   paste that file's contents.
+   If your host has a structured question tool, ask it through that
+   tool. Ask even when the user requested a report: they may not know
+   that it is a public page. Then stop and wait. Only a yes to this
+   question publishes. An earlier yes, such as the one that started
+   onboarding, does not. On anything else, publish nothing, do not ask
+   again, and go to step 6; the results are already shown.
 
-6. **Delete on request.** If the user asks to delete the report, run:
+5. **Publish, on a yes.** Run:
+
+   ```
+   %(TASKLESS_CLI)s report --from=.taskless/.tmp-report.json
+   ```
+
+   Handle a failure as in step 3. On success it prints the summary
+   again, with the link and when it expires. The user has seen the
+   results, so do not repeat them: give the link on its own line, as a
+   plain URL or a Markdown link and NOT inside a code block, with the
+   expiry date, and say that you can delete the page if they ask.
+
+6. **Clean up.** Delete `.taskless/.tmp-report.json`, whether or not
+   you published. After a publish, the CLI keeps a record in
+   `.taskless/reports/`, which is gitignored because it holds the URL
+   that deletes the page. Do not print or paste that file's contents.
+
+7. **Delete on request.** If the user asks to delete the report, run:
 
    ```
    %(TASKLESS_CLI)s report --delete=<record>
    ```
 
-   `<record>` is the file name the summary named, under
+   `<record>` is the file name the publish summary named, under
    `.taskless/reports/`. The record is removed only once tskl.es
    confirms the deletion. Tell the user cached copies of the page may
    be served for up to a day afterwards.
@@ -248,7 +269,7 @@ The `--from` JSON file conforms to:
 ## See Also
 
 - `%(TASKLESS_CLI)s agent onboard`: the onboarding flow that ends by
-  publishing a report
+  showing a report
 - `%(TASKLESS_CLI)s agent route`: how to author a rule, when the report
   needs more of them
 - `%(TASKLESS_CLI)s agent ci`: run the rules in CI, so they keep
