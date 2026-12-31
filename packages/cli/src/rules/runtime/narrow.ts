@@ -11,9 +11,11 @@ import { stringify } from "yaml";
 import {
   buildPath,
   findSgBinary,
+  sgFilterArgv,
   sgWalkArgv,
   stripSgDeprecationBanner,
 } from "../scan";
+import { isUnusedSuppressionHint } from "../unused-suppression";
 import type { Match } from "../../types/runtime-rule";
 import type { LoadedCaptureRule, RuntimeRule } from "./discover";
 
@@ -25,6 +27,7 @@ interface AstGrepStreamMatch {
   text: string;
   file: string;
   ruleId: string;
+  message?: string;
   range: { start: { line: number; column: number } };
   metaVariables?: {
     single?: Record<string, { text?: string }>;
@@ -142,6 +145,9 @@ export async function runNarrow(
         } catch {
           return; // non-JSON status line
         }
+        // The narrow loads only this rule's captures, so a directive naming
+        // any other rule suppresses nothing here and draws a hint.
+        if (isUnusedSuppressionHint(parsed)) return;
         const captures: Record<string, string> = {};
         for (const [key, value] of Object.entries(
           parsed.metaVariables?.single ?? {}
@@ -164,13 +170,17 @@ export async function runNarrow(
     // matched — so run one broad scan per broad capture rule and attribute each
     // file to that rule. (Broad rules are whole-language enumerators, so this is
     // cheap and the common case is a single broad rule.)
+    //
+    // A path has no message to tell an unused-suppression hint by, so the hint
+    // is turned off instead: ast-grep emits none when `--filter` is given.
     for (const broadRule of broad) {
       const config = await writeRuleConfig(
         join(workDirectory, `broad-${broadRule.id}`),
         [broadRule]
       );
       const seen = new Set<string>();
-      await runSg(root, config, ["--files-with-matches"], paths, (line) => {
+      const argv = ["--files-with-matches", ...sgFilterArgv([broadRule.id])];
+      await runSg(root, config, argv, paths, (line) => {
         const file = line.trim();
         if (file === "" || seen.has(file)) return;
         seen.add(file);

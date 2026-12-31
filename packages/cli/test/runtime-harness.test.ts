@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { discoverRuntimeRules } from "../src/rules/runtime/discover";
-import { executeRuntimeRule } from "../src/rules/runtime/harness";
+import {
+  executeRuntimeRule,
+  executeRuntimeRuleDetailed,
+} from "../src/rules/runtime/harness";
+import type { CheckResult } from "../src/types/check";
 
 /** Build a capture `*.yml` with a `metadata.taskless` runtime block. */
 function capture(options: {
@@ -256,6 +260,88 @@ describe("runtime harness", () => {
     expect(results[0]!.severity).toBe("error");
     expect(results[0]!.message).toContain("timed out");
   }, 15_000);
+});
+
+/** Each finding as `file:line`, 1-indexed. */
+function located(findings: CheckResult[]): string[] {
+  return findings.map(
+    (finding) => `${finding.file}:${String(finding.range.start.line + 1)}`
+  );
+}
+
+describe("ast-grep's unused-suppression hints", () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "tskl-unused-suppression-"));
+    // A directive for a static rule. The narrow loads only the runtime rule's
+    // captures, so ast-grep calls the directive unused and says so in a hint.
+    await writeFile(
+      join(root, "suppressed.ts"),
+      '// ast-grep-ignore: no-eval\neval("1");\n',
+      "utf8"
+    );
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function run(options: Parameters<typeof capture>[0]) {
+    await writeRuntimeRule(
+      root,
+      "logs",
+      { "logs.yml": capture(options) },
+      ECHO_CHECK
+    );
+    const [rule] = await discoverRuntimeRules(root);
+    return executeRuntimeRuleDetailed(root, rule!);
+  }
+
+  it("does not invoke check.ts when a hint is all an anchor scan returned", async () => {
+    const execution = await run({
+      id: "logs-a1",
+      name: "logs",
+      pattern: "console.log($A)",
+    });
+    expect(execution).toEqual({ findings: [], invoked: false });
+  });
+
+  it("hands check.ts the real matches without the hint", async () => {
+    await writeFile(join(root, "src.ts"), 'console.log("hi");\n', "utf8");
+    const { findings } = await run({
+      id: "logs-a1",
+      name: "logs",
+      pattern: "console.log($A)",
+    });
+    expect(located(findings)).toEqual(["src.ts:1"]);
+  });
+
+  it("does not count a hint as a broad capture's match", async () => {
+    await writeFile(join(root, "src.ts"), 'console.log("hi");\n', "utf8");
+    const { findings } = await run({
+      id: "logs-b1",
+      name: "logs",
+      pattern: "",
+      match: "broad",
+      rule: "  kind: program\n  has: { pattern: console.log($A), stopBy: end }",
+    });
+    expect(located(findings)).toEqual(["src.ts:1"]);
+  });
+
+  it.each(["anchor", "broad"] as const)(
+    "keeps the matches of a user's own %s capture named unused-suppression",
+    async (match) => {
+      await writeFile(join(root, "src.ts"), 'console.log("hi");\n', "utf8");
+      const { findings } = await run({
+        id: "unused-suppression",
+        name: "unused-suppression",
+        pattern: "console.log($A)",
+        match,
+      });
+      expect(located(findings)).toEqual(["src.ts:1"]);
+      expect(findings[0]?.message).toContain("rule=unused-suppression");
+    }
+  );
 });
 
 describe("an unreadable captures directory", () => {
