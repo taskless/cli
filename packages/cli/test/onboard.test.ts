@@ -519,7 +519,7 @@ describe("onboard recipe asks one question and finishes on its own", () => {
   it("asks the one question, set apart, through a question tool when there is one", () => {
     const ask = step("Ask the one question");
     expect(ask).toContain(
-      "\n\n   I'd look through your repo, your agent files such as CLAUDE.md, any documentation, relevant PRs if I have access, and any additional bug tracking that might help us build a set of rules. From this, I'll create starter rules in `.taskless/` (all local, no login) and show you here what they find.\n\n   I'll also send Taskless feedback on how setup went. It's my own account, with no code in it, and it carries your GitHub owner name like the CLI's other telemetry. Tell me if you'd rather I didn't.\n\n   Do you want me to set up Taskless for you?\n\n"
+      "\n\n   I'd look through your repo, your agent files such as CLAUDE.md, any documentation, relevant PRs if I have access, and any additional bug tracking that might help us build a set of rules. From this, I'll create starter rules in `.taskless/` (all local, no login) and show you here what they find.\n\n   I'll also send Taskless feedback on how setup went: my own account, with no code, tagged with your GitHub owner name. Tell me if you'd rather I didn't.\n\n   Do you want me to set up Taskless for you?\n\n"
     );
     expect(ask).toContain("Do not reword it or add to it");
     expect(ask).toContain("structured question tool");
@@ -613,44 +613,41 @@ describe("onboard recipe asks one question and finishes on its own", () => {
     );
   });
 
-  it("closes with the results, then CI, then the one question", () => {
-    const close = step("Close in one message").replaceAll(/\s+/g, " ");
-    const order = ["- The results", "- The case for CI", "- Last, the webpage"];
-    const places = order.map((text) => close.indexOf(text));
-    expect(places).not.toContain(-1);
-    expect(places).toEqual(places.toSorted((a, b) => a - b));
-    expect(close).toContain("Publish only on a yes to that question");
-  });
-
   // Two questions in one message would make a bare "yes" ambiguous, and a
   // wrong reading publishes a page.
-  it("recommends CI strongly, as a statement and never a question", async () => {
-    const closing = await section("closing-message");
-    const pitch = closing
-      .split("\n")
-      .find((line) => line.startsWith("These rules only stop agents"));
-    expect(pitch).toContain("I strongly recommend adding them to");
-    expect(pitch).toContain('Say "add it to CI"');
-    expect(pitch).not.toContain("?");
-    expect(closing).toContain("`ci` field of `detect --json`");
-    expect(closing).toMatch(/agent ci`/);
-    expect(closing).toMatch(/agent hooks`/);
+  it("asks about the webpage alone, and about CI only afterwards", () => {
+    const page = step("Show the results, and ask only about the webpage");
+    const flat = page.replaceAll(/\s+/g, " ");
+    expect(flat).toContain("then stop and wait. Do not mention CI yet.");
+    expect(flat).toContain("Publish only on a yes to that question");
+    const ci = step("Then ask about CI, on its own").replaceAll(/\s+/g, " ");
+    expect(ci).toContain("Only once step 13 is finished");
+    expect(ci).toContain("is never a yes to the other");
+    expect(stdout.indexOf("13. **Show the results")).toBeLessThan(
+      stdout.indexOf("14. **Then ask about CI")
+    );
   });
 
-  it("publishes only on a yes to the page, never on a yes to CI", async () => {
-    const text = await section("closing-message");
-    const closing = text.replaceAll(/\s+/g, " ");
-    expect(closing).toContain("It is not a yes to the webpage.");
-    expect(closing).toContain("**A no, or anything else**: publish nothing.");
+  it("asks about CI as a strongly recommended question, with hooks on a no", async () => {
+    const asking = await section("asking-about-ci");
+    expect(asking).toContain(
+      "\n\nI strongly recommend running these rules in CI. They only stop agents from reintroducing what they caught if something runs them on every change, and every agent's work passes through CI.\n\nWould you like me to add them to <CI systems>?\n\n"
+    );
+    expect(asking).toContain("`ci` field of");
+    expect(asking).toMatch(/agent ci`/);
+    expect(asking).toMatch(/\*\*On a no\*\*, name `[^`]*agent hooks`/);
+    expect(asking.replaceAll(/\s+/g, " ")).toContain(
+      "It is not a yes to the webpage"
+    );
   });
 
   // #555: the last thing the user reads must be the link.
   it("ends the final message with the report link, not the delete record", async () => {
-    const text = await section("closing-message");
-    const closing = text.replaceAll(/\s+/g, " ");
-    expect(closing).toContain("end your final message with the report link");
-    expect(closing).toContain("NOT inside a code block");
-    expect(closing).toContain("never the record in `.taskless/reports/`");
+    const text = await section("asking-about-ci");
+    const asking = text.replaceAll(/\s+/g, " ");
+    expect(asking).toContain("end your final message with its link either way");
+    expect(asking).toContain("NOT inside a code block");
+    expect(asking).toContain("never the record in `.taskless/reports/`");
   });
 
   it("names its neighbors in See Also", async () => {

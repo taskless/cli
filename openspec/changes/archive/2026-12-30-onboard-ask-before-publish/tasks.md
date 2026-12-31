@@ -6,7 +6,7 @@
 ## 2. Recipes
 
 - [x] 2.1 `report`: show the results, ask, and publish only on a yes
-- [x] 2.2 `onboard`: disclose the feedback, and close with the results, the CI recommendation, and one question
+- [x] 2.2 `onboard`: disclose the feedback, and close with the results and the webpage question, then a separate CI question
 - [x] 2.3 `rule-feedback`: honor a decline from the opening question, and keep code out
 
 ## 3. Docs and tests

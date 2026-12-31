@@ -48,7 +48,7 @@ Any one of these turns telemetry off:
 
 ### The onboarding report
 
-Onboarding shows its results in the conversation. It then asks one question: would you like a webpage version? Nothing is published unless you say yes, and onboarding is complete either way.
+Onboarding shows its results in the conversation. It then asks whether you would like a webpage version. Nothing is published unless you say yes. After that it asks, separately, whether to run the rules in CI. Onboarding is complete whatever you answer.
 
 The page is unlisted, on [tskl.es](https://tskl.es) at a random URL, and anyone with the link can read it without a login. It names your repository and holds your rules, their fixtures, and counts of what they found. It expires after 30 days. A page is a lot easier to read than terminal output, and easy to share with your team.
 
