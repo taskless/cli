@@ -81,15 +81,15 @@ first step, not the whole job.
    command ran, whether it succeeded, how long it took, and counts of
    findings, never rule content, prompts, or source), that it carries
    their GitHub owner name and, when they are signed in, their account
-   id, and that they can opt out. Do not call it anonymous. Offer the project-wide switch: a top-level
-   `"telemetry": false` in `.taskless/taskless.json`, beside the fields
-   already there. That file is committed, so the setting turns telemetry
-   off for everyone working in the repository, CI included; say so. For
-   one person or one machine instead, setting
-   `TASKLESS_TELEMETRY_DISABLED=1` in their environment does the
-   same. Make the manifest edit only when the user
-   asks for it, and leave every other field as it is. When `enabled` is
-   `false`, say nothing about telemetry.
+   id, and that they can opt out. Do not call it anonymous. Offer the
+   project-wide switch: a top-level `"telemetry": false` in
+   `.taskless/taskless.json`, beside the fields already there. That
+   file is committed, so the setting turns telemetry off for everyone
+   working in the repository, CI included; say so. For one person or
+   one machine instead, setting `TASKLESS_TELEMETRY_DISABLED=1` in
+   their environment does the same. Make the manifest edit only when
+   the user asks for it, and leave every other field as it is. When
+   `enabled` is `false`, say nothing about telemetry.
 
 5. **After a version move, reconcile the rules.** When
    `cliVersion.previous` is non-null and differs from `installed`, run
