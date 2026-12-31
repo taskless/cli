@@ -407,8 +407,9 @@ function openingBefore(line: string, open: string): number | undefined {
     at !== -1;
     at = line.indexOf(open, at + 1)
   ) {
-    const startsWord = at === 0 || /\s/.test(line[at - 1] ?? "");
-    if (startsWord && parseDirective(line.slice(at)) !== undefined) return at;
+    // Right after a quote it is the start of a string, not a comment.
+    const isQuoted = /["'`]/.test(line[at - 1] ?? "");
+    if (!isQuoted && parseDirective(line.slice(at)) !== undefined) return at;
   }
   return undefined;
 }
