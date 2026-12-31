@@ -11,15 +11,15 @@ Suppressing one finding means knowing which engine its rule uses: `ast-grep-igno
   const total = eval(FORMULA);
   ```
 
-- `taskless-ignore: <rule-id>` covers one line: its own when it shares the line with other text, otherwise the next one. `taskless-ignore-file: <rule-id>` covers the file. Both need a rule id, take several, and accept a reason after `--`.
+- `taskless-ignore: <rule-id>` covers one line: its own when it shares the line with other text, otherwise the comments below it and the next line of code. `taskless-ignore-file: <rule-id>` covers the file. Both need a rule id, take several, and accept a reason after `--`.
 - A comment that suppresses nothing, names no rule in the project, or has no id is reported as an `unused-suppression` hint. It never changes the exit code.
 - Suppressed findings leave `results`, `summary` and the exit code. A notice counts them and `--json` lists them in `suppressed`.
 - The run report sent to the organization counts ignored findings per rule, once the service accepts the field.
 - `ast-grep-ignore` and the Vale pair keep working.
 - The recipes teach `taskless-ignore` first and keep the engine forms after it.
-- Delivery shape: **single PR**. The parser, the filter, the recipes and their tests fit one reviewable diff.
+- Delivery shape: **stacked, merging forward**. Together it is past what one review can read, and it splits into layers that are each green: finding the comments, applying them in `check`, then the recipes and the archive.
 
-**Not approved yet.** That runtime rules are in scope from the start is settled. Each other point under "To settle" in #772 has a recommended answer in `design.md`. The ones that need the maintainer are listed there under Open Questions.
+Every point under "To settle" in #772 is settled. `design.md` records the answers.
 
 ## Capabilities
 
@@ -34,6 +34,6 @@ None.
 
 ## Impact
 
-- New `packages/cli/src/rules/ignore-comments.ts`; `scan-project.ts`, so `check` and `report` agree; `commands/check.ts`, `schemas/check.ts`, `report/findings.ts`, `rules/run-report.ts`; the `check`, `create-sg-rule`, `create-vale-rule`, `ci` and `hooks` recipes; the README; tests.
+- New `packages/cli/src/rules/ignore-comments.ts`, `comment-syntax.ts` and `apply-ignores.ts`; `scan-project.ts`, so `check` and `report` agree; `commands/check.ts`, `schemas/check.ts`, `report/findings.ts`, `rules/run-report.ts`; the `check`, `create-sg-rule`, `create-vale-rule`, `ci` and `hooks` recipes; the README; tests.
 - The service: `POST /cli/api/v2/runs` accepts a `suppressed` count before the CLI sends one.
 - `patch`: an addition before 1.0.
