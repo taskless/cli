@@ -6,8 +6,8 @@ const check = getRecipe("check");
 if (check === undefined) throw new Error("no recipe for check");
 
 describe("the check recipe", () => {
-  it("is topic v15", () => {
-    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v15\)/m);
+  it("is topic v16", () => {
+    expect(check).toMatch(/^# Topic: check {5}\(CLI v.+ \/ topic v16\)/m);
   });
 
   it("documents --strict where a skip is said to leave the exit code alone", () => {

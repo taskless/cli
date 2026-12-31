@@ -1,4 +1,4 @@
-# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v8)
+# Topic: hooks     (CLI v%(CLI_VERSION)s / topic v9)
 
 <!-- include: commandRule -->
 
@@ -80,6 +80,8 @@ pipe the staged diff into `check --diff`, which checks every file the
 diff adds or modifies and exits 0 when nothing is staged. Either way a
 staged file is checked whole: findings on lines the commit did not
 touch still block it, since the file being committed has to be clean.
+When existing findings make that impractical, offer
+[Changed lines only](#changed-lines-only).
 
 Copy the command for the tool from [Hook commands](#hook-commands), which
 also covers paths with spaces and simple-git-hooks' installer. Tell the
@@ -190,6 +192,27 @@ For simple-git-hooks, rerun its installer after editing the config
 `.git/hooks/`.
 
 <!-- on-demand -->
+## Changed lines only
+
+Where staged files already hold many findings, a one-line commit is
+blocked by all of them. `--changes-only` reports only findings on lines
+the commit adds or modifies:
+
+```sh
+git diff --staged --no-ext-diff --no-color --relative | node .taskless/bin/cli.mjs check --diff --changes-only
+```
+
+It needs `--diff`, so it does not combine with the filenames that
+lint-staged, lefthook and pre-commit pass. Tell the user its limits
+before adding it:
+
+- It misses a finding the commit causes on a line it did not touch. Run
+  a full `check` on the main branch in CI to catch those.
+- The diff's line numbers describe the staged file, and `check` reads
+  the file on disk. With unstaged edits in the same file they may not
+  match, and a finding can be missed.
+
+<!-- on-demand -->
 ## What the hook runs
 
 What the hook runs depends on the developer's login, as for any
@@ -250,7 +273,11 @@ unprotected when the commit is aborted.
 - **No rules**: fetch `%(TASKLESS_CLI)s agent route`. Do not write a hook.
 - **Local `check` fails**: fix, suppress, or agree with the user to
   leave it, before the hook goes in. A hook that fails on code nobody
-  staged blocks every commit.
+  staged blocks every commit. To suppress an `ast-grep` finding, put
+  `// ast-grep-ignore: <rule-id>` on the line above it. For a `vale`
+  finding, wrap the prose in `<!-- vale <id>.<id> = NO -->` and
+  `<!-- vale <id>.<id> = YES -->`. For placement and other file types:
+  `%(TASKLESS_CLI)s agent check --section=suppressing-a-finding`.
 - **The user declines a hook**: stop. `check` then runs only in CI, if
   wired, or when someone runs it.
 

@@ -1,4 +1,4 @@
-# Topic: check     (CLI v%(CLI_VERSION)s / topic v15)
+# Topic: check     (CLI v%(CLI_VERSION)s / topic v16)
 
 <!-- include: commandRule -->
 
@@ -12,8 +12,8 @@ capture rules plus a `check.ts`). Used standalone (full scan), in CI
 ## Preconditions
 - `.taskless/` directory exists.
 - At least one rule exists in `.taskless/rules/sg/` or
-  `.taskless/rules/runtime/`. (If none exist, the CLI exits 0 with a
-  friendly message suggesting `%(TASKLESS_CLI)s rule create`.)
+  `.taskless/rules/runtime/`. (If none exist, the CLI exits 0 and
+  suggests `%(TASKLESS_CLI)s rule create`.)
 - No auth required. Static rules always run; whether runtime rules run
   depends on auth state. See [What runs](#what-runs).
 
@@ -157,6 +157,52 @@ When `--json` is set, failures emit `{ ok: false, code, message }`:
 | `SCAN_FAILED`    | ast-grep scan errored         | Report; check rule YAML validity          |
 | `INVALID_INPUT`  | a path is outside the project | Run from the project that holds the files |
 | `RULE_NOT_FOUND` | a `--rule` id names no rule   | Use the rule's directory name             |
+
+<!-- on-demand -->
+## Suppressing a finding
+
+Suppress a finding when the rule is right and this one place is an
+exception, and only with the user's agreement. When a rule is wrong in
+many places, change the rule instead (`%(TASKLESS_CLI)s agent improve-rule`).
+Which comment works depends on the finding's `source`. Run `check`
+again afterwards to see that it is gone.
+
+**`ast-grep`.**
+
+<!-- include: sgSuppression -->
+
+**`vale`.** Turn the rule off before the prose and on again after it.
+The rule id is written twice, joined by a dot:
+
+| file             | off                                   | on                                     |
+|------------------|---------------------------------------|----------------------------------------|
+| Markdown, HTML   | `<!-- vale <id>.<id> = NO -->`        | `<!-- vale <id>.<id> = YES -->`        |
+| MDX              | `{/* vale <id>.<id> = NO */}`         | `{/* vale <id>.<id> = YES */}`         |
+| reStructuredText | `.. vale <id>.<id> = NO`              | `.. vale <id>.<id> = YES`              |
+| AsciiDoc         | `pass:[<!-- vale <id>.<id> = NO -->]` | `pass:[<!-- vale <id>.<id> = YES -->]` |
+| LaTeX            | `%% vale <id>.<id> = NO`              | `%% vale <id>.<id> = YES`              |
+| Org              | `# vale <id>.<id> = NO`               | `# vale <id>.<id> = YES`               |
+
+- Give each marker its own line. In Markdown the pair also works inside
+  one line, around a few words or in a table cell. In reStructuredText,
+  put a blank line before and after each marker.
+- In a list, indent both markers to the item's text. At the margin they
+  end the list.
+- With no `YES`, the rule stays off for the rest of the file.
+- A pair that suppresses nothing is not reported.
+- Vale reads no marker in Typst, in plain text, or in the comments of a
+  source file.
+
+**`taskless-runtime`.** There is no comment for a runtime rule. Fix the
+code or improve the rule. Do not try `ast-grep-ignore`: it hides code
+from the rule's `check.ts` rather than suppressing its finding.
+
+**Where no comment works,** exclude the file in the rule: `ignores:` in
+an ast-grep rule, or a later `[glob]` section in a Vale rule's
+`.vale.ini` holding `tskl) rule = <id>` and `<id>.<id> = NO`. Without
+the `tskl)` line Vale does not run. Do this only to a rule written
+locally. A rule Taskless issued does not run once edited, and `check`
+fails ([An edited rule](#an-edited-rule)), so use `improve-rule` for it.
 
 <!-- on-demand -->
 ## What runs
