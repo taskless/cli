@@ -103,8 +103,9 @@ system you already use rather than replacing it.
 
 The CLI reports usage: which command ran, whether it succeeded, how long it
 took, and counts of findings. Each event carries your GitHub owner name and a
-random id for your machine, and, when you're signed in, your Taskless account and
-organization ids. It never sends rule content, prompts, or matched source. Disable it by setting an environment variable:
+random id for your machine, and, when you're signed in, your Taskless account
+and organization ids. It never sends rule content, prompts, or matched source.
+Disable it by setting an environment variable:
 
 ```bash
 export TASKLESS_TELEMETRY_DISABLED=1
