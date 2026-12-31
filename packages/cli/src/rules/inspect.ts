@@ -591,7 +591,7 @@ export async function verifyOneRule(
         ruleId,
         errors: [result.outcome.message],
         violations: [],
-        notices: [],
+        notices: validation.notices,
         acknowledged: [],
         findings: [],
         cases: [],
@@ -606,7 +606,9 @@ export async function verifyOneRule(
       ruleId,
       errors,
       violations: [],
-      notices: result.notices,
+      // What `validate` said about the rule, then what running it added, as the
+      // `sg` branch above reports them.
+      notices: collectNotices([...validation.notices, ...result.notices]),
       acknowledged: [],
       findings: result.findings,
       cases: result.cases,
