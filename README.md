@@ -48,9 +48,15 @@ Any one of these turns telemetry off:
 
 ### The onboarding report
 
-Onboarding ends by publishing a report: an unlisted page on [tskl.es](https://tskl.es) at a random URL. Anyone with the link can read it. It holds your rules, their fixtures, and what they found. A page is a lot easier to read than terminal output, and easy to share with your team.
+Onboarding shows its results in the conversation. It then asks one question: would you like a webpage version? Nothing is published unless you say yes, and onboarding is complete either way.
 
-Before publishing, the CLI scans everything in the report for anything that looks like a secret or contact detail (API keys, tokens, private keys, email addresses, host names, IP addresses, phone numbers) and withholds whatever matches. `taskless report --delete=<record>` takes the page down, where `<record>` is its file in `.taskless/reports/`.
+The page is unlisted, on [tskl.es](https://tskl.es) at a random URL, and anyone with the link can read it without a login. It names your repository and holds your rules, their fixtures, and counts of what they found. It expires after 30 days. A page is a lot easier to read than terminal output, and easy to share with your team.
+
+Before publishing, the CLI scans everything in the report for anything that looks like a secret or contact detail (API keys, tokens, private keys, email addresses, host names, IP addresses, phone numbers) and withholds whatever matches. `taskless report --delete=<record>` takes the page down, where `<record>` is its file in `.taskless/reports/`. To see a report without publishing it, add `--preview` to `taskless report --from=<file>`.
+
+### Onboarding feedback
+
+Your agent also sends Taskless feedback on how onboarding went. The opening question says so, and you can decline it there. The agent writes it and is told to leave out code and file names. It carries the same details as the CLI's telemetry, your GitHub owner name included, and turning telemetry off turns it off too.
 
 ### Accounts
 

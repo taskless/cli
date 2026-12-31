@@ -104,8 +104,8 @@ describe("the rule-feedback recipe", () => {
     );
   });
 
-  // Onboarding sends its feedback with no invite: the user's yes to setting
-  // up Taskless already covered it, so the branch asks nothing.
+  // Onboarding sends its feedback with no invite: its opening question already
+  // said so, and let the user decline, so the branch asks nothing.
   it("sends unprompted when reached from onboarding", () => {
     const rendered = getRecipe("rule-feedback", { invocation }) ?? "";
     const branch = rendered
@@ -117,6 +117,10 @@ describe("the rule-feedback recipe", () => {
     expect(branch).toContain("Omit `verbatim`");
     expect(branch).toContain("`none (onboarding)`");
     expect(branch).toContain("there is nothing to ask");
+    // #768: the opening question lets the user decline, and says no code.
+    expect(branch).toContain("If they declined it, send nothing");
+    expect(branch).toContain(`${invocation} feedback dismiss`);
+    expect(branch).toContain("Put no code in any answer");
     // The opt-out still holds.
     expect(branch).toContain("still sends nothing when telemetry is disabled");
   });

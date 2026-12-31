@@ -39,7 +39,7 @@ import {
 } from "../src/report/records";
 import { scanText } from "../src/report/redact";
 import { reportSchemaIssues } from "../src/report/schema";
-import { renderSummary } from "../src/report/summary";
+import { renderPreview, renderSummary } from "../src/report/summary";
 import type { ReportV1 } from "../src/report/types";
 import { CLIError } from "../src/util/cli-error";
 import { builtCli } from "./support/built-cli";
@@ -868,6 +868,34 @@ function summaryOf(
   });
 }
 
+describe("renderPreview", () => {
+  it("labels a candidate's count as an estimate, and leaves an unmeasured rule without one", () => {
+    const report = assembleReport(
+      draftOf(["a", "b", "c"].map((id) => localRule(id))),
+      factsFor(["a", "b", "c"], {
+        cloud: [
+          {
+            id: "d",
+            title: "Rule d",
+            explain: "Holding it keeps every variable set.",
+            language: "TypeScript",
+            estimatedViolations: 5,
+            surfaced: { prs: 0, reviewComments: 0 },
+          },
+        ],
+      })
+    );
+    const preview = renderPreview(report, "the scan failed");
+    expect(preview).toContain(
+      "Rule d (Taskless Cloud candidate): estimated in the code today: 5\n"
+    );
+    expect(preview).toContain(
+      "Rule a (Taskless ast-grep rule): 9 review comments\n"
+    );
+    expect(preview).toContain("not counted (the scan failed)");
+  });
+});
+
 describe("renderSummary", () => {
   it("names each rule and the link, and never the delete URL", () => {
     const report = assembleReport(
@@ -1651,7 +1679,7 @@ describe("taskless report", () => {
     // The counting and estimating guidance is on demand (#672); --full prints it.
     const { stdout, exitCode } = await run(["agent", "report", "--full"]);
     expect(exitCode).toBe(0);
-    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v14\)/m);
+    expect(stdout).toMatch(/^# Topic: report {5}\(CLI v.+ \/ topic v15\)/m);
     const flat = stdout.replaceAll(/\s+/g, " ");
     const counting = flat.slice(flat.indexOf("## Counting evidence"));
     expect(counting).toContain(
@@ -1662,7 +1690,7 @@ describe("taskless report", () => {
     );
     const supply = flat.slice(
       flat.indexOf("**Supply what is missing.**"),
-      flat.indexOf("**Generate.**")
+      flat.indexOf("**Show the results.**")
     );
     expect(supply).toContain("`estimatedViolations`");
     expect(supply).toContain("[Estimating violations](#estimating-violations)");
@@ -1670,8 +1698,8 @@ describe("taskless report", () => {
     expect(supply).not.toContain("contextTokens");
     expect(supply).not.toContain("callsPerCatch");
     const show = flat.slice(
-      flat.indexOf("**Show the result.**"),
-      flat.indexOf("**Clean up.**")
+      flat.indexOf("**Show the results.**"),
+      flat.indexOf("**Ask before publishing.**")
     );
     expect(show).toContain("which are **your estimate**");
   });
@@ -1728,15 +1756,96 @@ describe("taskless report", () => {
     expect(exitCode).toBe(0);
     const flat = stdout.replaceAll(/\s+/g, " ");
     const show = flat.slice(
-      flat.indexOf("**Show the result.**"),
-      flat.indexOf("**Clean up.**")
+      flat.indexOf("**Show the results.**"),
+      flat.indexOf("**Ask before publishing.**")
     );
     expect(show).toContain(
       "Relay it to the user as ordinary chat text, NOT inside a code block or quote"
     );
-    expect(show).toContain("Put the link on its own line");
     expect(show).not.toContain("exactly as printed");
-    expect(show).toContain("so do not repeat it");
+    const publish = flat.slice(
+      flat.indexOf("**Publish, on a yes.**"),
+      flat.indexOf("**Clean up.**")
+    );
+    expect(publish).toContain("give the link on its own line");
+    expect(publish).toContain("NOT inside a code block");
+  });
+
+  // #768: the page is public to anyone with the link, so it needs its own yes.
+  it("asks before publishing, after the results", async () => {
+    const { stdout } = await run(["agent", "report"]);
+    const question =
+      "\n\n   Would you like a webpage version of this report? I'd publish it to tskl.es as an unlisted page: anyone with the link can read it, with no login. It names this repository and shows the rules, their example code, and the counts above. It expires after 30 days, and I can delete it sooner if you ask.\n\n";
+    expect(stdout).toContain(question);
+    const places = [
+      stdout.indexOf("report --from=.taskless/.tmp-report.json --preview\n"),
+      stdout.indexOf(question),
+      stdout.indexOf("report --from=.taskless/.tmp-report.json\n"),
+    ];
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((x, y) => x - y));
+    const flat = stdout.replaceAll(/\s+/g, " ");
+    expect(flat).toContain("Only a yes to this question publishes.");
+  });
+
+  it("previews the finished results and publishes nothing", async () => {
+    const { factsPath, env, requests } = await publishable();
+    const preview = await run(
+      ["report", `--from=${factsPath}`, "--preview"],
+      env
+    );
+    expect(preview.exitCode).toBe(0);
+    expect(preview.stdout).toContain(
+      "Rule alpha (Taskless ast-grep rule): 9 review comments; found today: 2 problems in 1 file\n"
+    );
+    expect(preview.stdout).toContain(
+      "Found in the code today: 4 problems in 2 files."
+    );
+    expect(preview.stdout).toContain("This report has not been published.");
+
+    const json = await run(
+      ["report", `--from=${factsPath}`, "--preview", "--json"],
+      env
+    );
+    expect(JSON.parse(json.stdout)).toEqual({
+      ok: true,
+      published: false,
+      summary: preview.stdout.trimEnd(),
+    });
+    expect(requests).toEqual([]);
+    await expect(recordsIn(cwd)).resolves.toEqual([]);
+
+    // The same facts publish afterwards.
+    const published = await run(["report", `--from=${factsPath}`], env);
+    expect(published.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("refuses a preview of too few rules, as a publish would", async () => {
+    const { factsPath, env } = await publishable();
+    await rm(join(cwd, ".taskless", "rules", "sg", "gamma"), {
+      recursive: true,
+    });
+    await writeFile(factsPath, JSON.stringify(factsFor(["alpha", "beta"])));
+    const { stderr, exitCode } = await run(
+      ["report", `--from=${factsPath}`, "--preview"],
+      env
+    );
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("REPORT_INSUFFICIENT");
+  });
+
+  it("refuses --preview without --from", async () => {
+    for (const args of [[], ["--delete=2026-10-13_142200.json"]]) {
+      const { stdout, stderr, exitCode } = await run([
+        "report",
+        "--preview",
+        ...args,
+      ]);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("INVALID_INPUT");
+      expect(stdout).toBe("");
+    }
   });
 
   it("refuses --from and --delete together", async () => {

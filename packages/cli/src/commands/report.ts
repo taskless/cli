@@ -14,7 +14,7 @@ import {
 } from "../report/publish";
 import { readRecord, removeRecord, writeRecord } from "../report/records";
 import { reportSchemaIssues } from "../report/schema";
-import { renderSummary } from "../report/summary";
+import { renderPreview, renderSummary } from "../report/summary";
 import type { ReportV1 } from "../report/types";
 import { getTelemetry } from "../telemetry";
 import { writeJsonError, type CLIErrorCode } from "../types/errors";
@@ -33,7 +33,7 @@ export const reportCommand = defineCommand({
   meta: {
     name: "report",
     description:
-      "Draft, publish, or delete a Taskless report on tskl.es (an unlisted page showing what your rules catch)",
+      "Draft, preview, publish, or delete a Taskless report on tskl.es (an unlisted page showing what your rules catch)",
   },
   args: {
     dir: {
@@ -44,6 +44,12 @@ export const reportCommand = defineCommand({
       type: "string",
       description:
         "Publish: path to the facts JSON the agent wrote, e.g. .taskless/.tmp-report.json",
+    },
+    preview: {
+      type: "boolean",
+      description:
+        "With --from: print the finished summary here and publish nothing",
+      default: false,
     },
     delete: {
       type: "string",
@@ -93,7 +99,18 @@ export const reportCommand = defineCommand({
       );
     }
 
-    // REFUSES rather than migrates, in all three modes. The draft only reads,
+    // Refused rather than ignored: a caller who typed --preview expects that
+    // nothing leaves the machine and nothing is deleted.
+    if (args.preview && args.from === undefined) {
+      fail(
+        new CLIError(
+          "--preview shows the report that --from would publish; pass --from=<facts file> with it.",
+          "INVALID_INPUT"
+        )
+      );
+    }
+
+    // REFUSES rather than migrates, in every mode. The draft only reads,
     // and `0005` moves and deletes tracked files, so drafting a report used to
     // rewrite the repository. `init` is the one command that migrates.
     // Still scaffolds a `.taskless/` that is absent: a fresh directory is not
@@ -167,6 +184,22 @@ export const reportCommand = defineCommand({
         );
       }
       const body = encodeReport(report);
+
+      // Every check a publish makes has passed by here, and nothing has been
+      // sent, so a report that previews is one that can be published.
+      if (args.preview) {
+        telemetry.capture("cli_report_previewed", {
+          ...tierCounts(report),
+          withheldFixtures: report.redaction.withheldFixtures,
+        });
+        const summary = renderPreview(report, draft.unmeasured);
+        console.log(
+          args.json
+            ? JSON.stringify({ ok: true, published: false, summary })
+            : summary
+        );
+        return;
+      }
 
       const published = await publishReport(body);
       const record = await writeRecord(cwd, published, now);

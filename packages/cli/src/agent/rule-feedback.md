@@ -1,4 +1,4 @@
-# Topic: rule-feedback     (CLI v%(CLI_VERSION)s / topic v8)
+# Topic: rule-feedback     (CLI v%(CLI_VERSION)s / topic v9)
 
 <!-- include: commandRule -->
 
@@ -25,8 +25,8 @@ before they are sent.
 ## Preconditions
 - The invite was put to the user and they replied, or did not. Their
   words, if any, are the only input you take from them. Or you came
-  from onboarding, where the user's yes to setting up Taskless already
-  covered sending this; read [Reached from onboarding](#reached-from-onboarding)
+  from onboarding, whose opening question said this would be sent, and
+  the user said yes without declining it; read [Reached from onboarding](#reached-from-onboarding)
   first.
 - The user did not ask you to send nothing. If they did, this is the
   wrong recipe: run `%(TASKLESS_CLI)s feedback dismiss` and continue with what
@@ -47,13 +47,17 @@ Do not put the survey's questions to the user one by one.
 <!-- on-demand -->
 ## Reached from onboarding
 
-The onboarding recipe sends you here with no invite, in parallel with
-publishing the report. Its opening question already asked the user's
-permission, so there is nothing to ask:
+The onboarding recipe sends you here with no invite, while it prepares
+the results. Its opening question told the user that feedback would be
+sent, so there is nothing to ask. If they declined it, send nothing: run
+`%(TASKLESS_CLI)s feedback dismiss` and return to the onboarding recipe.
+Otherwise:
 
 - Omit `verbatim`; the user has not written you any feedback.
 - Answer `ruleKind` with `none (onboarding)`, and every other key from
   your own account of the onboarding session.
+- Put no code in any answer, and no path or file name. The user was told
+  it holds none.
 - Skip step 4. There was no `review`.
 - Send, clean up, and return to the onboarding recipe without a
   thank-you line, since the user was not asked for anything.
