@@ -744,6 +744,29 @@ withSg("ast-grep vendor contract", () => {
       expect(ruleIdsFor("^(?:no-eval)$")).toEqual(["no-eval"]);
       expect(ruleIdsFor("no-eval")).toEqual(["no-eval", "no-eval-strict"]);
     });
+
+    it("emits no unused-suppression hint when a filter is given", () => {
+      // Depended on by: the runtime narrow's broad scan, which reads paths
+      // only and so cannot tell a hint from a match after the fact. The
+      // unfiltered half shows the directive does draw a hint.
+      const cwd = project({
+        rules: { "no-eval": rule("no-eval") },
+        sources: {
+          "src/a.ts": "// ast-grep-ignore: other-rule\nconst a = 1;\n",
+        },
+      });
+      const files = (...filter: string[]): string =>
+        run(cwd, [
+          "scan",
+          "--config",
+          "sgconfig.yml",
+          "--files-with-matches",
+          ...filter,
+        ]).stdout.trim();
+
+      expect(files()).toBe("src/a.ts");
+      expect(files("--filter", "^(?:no-eval)$")).toBe("");
+    });
   });
 
   /**
@@ -1644,8 +1667,9 @@ withSg("ast-grep vendor contract", () => {
         ["unused-suppression", "hint"],
       ]);
       expect(findings[1]?.note).toBeNull();
-      // `report/findings.ts` matches this wording to keep the hints out of a
-      // report's counts. If it changes here, change it there.
+      // `rules/unused-suppression.ts` matches this wording to keep the hints
+      // out of a report's counts and a runtime rule's matches. If it changes
+      // here, change it there.
       expect(findings[1]?.message).toBe("Unused 'ast-grep-ignore' directive.");
     });
   });
